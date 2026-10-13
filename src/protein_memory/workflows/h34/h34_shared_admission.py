@@ -202,6 +202,8 @@ def campaign(config, edits):
 
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == 'run-panel':
+        if __package__ != '_protea_native_workflow':
+            os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]])
         # Native workers must not import the canonical feature/learning package
         # before their unchanged legacy runtime imports.
         from . import h34_native as native

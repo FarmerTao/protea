@@ -195,4 +195,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if __package__ != "_protea_native_workflow":
+        import sys
+        os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]])
     main()

@@ -38,8 +38,7 @@ def preflight(root, runtime):
 n=types.SimpleNamespace(**runpy.run_path(%r))
 m=n.read(%r)
 n.import_runtime(m['runtime_paths'])
-expected={r['path']:r['sha256'] for r in m['source_files']}
-assert all(expected.get(r['path'])==r['sha256'] for r in n.imported_receipts())
+n.verify_imported_sources(m['source_files'])
 print('NATIVE_IMPORT_SOURCE_MATCH')
 ''' % (str(Path(__file__).with_name('h34_native.py')), str(root / 'source-manifest.json'))
     modern_probe = '''from protein_memory.workflows.h34 import h34_features,h34_learning,h34_experiment,h34_storage_pipeline

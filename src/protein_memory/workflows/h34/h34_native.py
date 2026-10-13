@@ -742,6 +742,20 @@ def verify_runtime_architecture(manifest, gpu_uuid):
         raise ValueError('Leased GPU capability differs from the configuration architecture')
 
 
+def verify_imported_sources(expected_receipts, observed_receipts=None):
+    """Compare physical source identity across archive aliases, with exact hashes."""
+    expected = {}
+    for receipt in expected_receipts:
+        identity = str(Path(receipt['path']).resolve(strict=True))
+        if identity in expected and expected[identity] != receipt['sha256']:
+            raise ValueError('Conflicting sealed source aliases')
+        expected[identity] = receipt['sha256']
+    for receipt in imported_receipts() if observed_receipts is None else observed_receipts:
+        identity = str(Path(receipt['path']).resolve(strict=True))
+        if expected.get(identity) != receipt['sha256']:
+            raise ValueError('Native import differs from sealed sources')
+
+
 def native_backend(reg, spec, gpu_uuid=None):
     if (reg.get('inputs') != study_inputs() or reg.get('limits') != STUDY_LIMITS
             or reg.get('per_input_limits') != PER_INPUT or reg.get('sampling_steps') != 350
@@ -757,9 +771,7 @@ def native_backend(reg, spec, gpu_uuid=None):
     modules = import_runtime(manifest['runtime_paths'])
     # Fail closed if import resolution has selected a source outside the sealed
     # module set (including an unexpected local protein_memory package).
-    expected = {r['path']: r['sha256'] for r in manifest['source_files']}
-    for receipt in imported_receipts():
-        if expected.get(receipt['path']) != receipt['sha256']: raise ValueError('Native import differs from sealed sources')
+    verify_imported_sources(manifest['source_files'])
     panel, prep, bias = modules['panel_backend'], modules['prepare_mpnn_cropped'], modules['bias_backend']
     panel.SOURCE = prep.SOURCE = Path(manifest['source_root'])
     panel.ROOT = prep.ROOT = Path(manifest['legacy_layout'])
@@ -820,6 +832,10 @@ def main():
     run.add_argument('--gpu-uuid')
     commands.add_parser('study-inputs')
     args = parser.parse_args()
+    if args.command in {'prepare', 'run-panel'} and __package__ != '_protea_native_workflow':
+        # Module invocation imports the modern package; start a clean filename worker
+        # before loading registered legacy source modules or touching model inputs.
+        os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]])
     if args.command == 'prepare':
         value = prepare_sources(read(args.config))
         print(canonical(dict(status='prepared_no_inference', manifest=ref(Path(value['root'])/'source-manifest.json'))))

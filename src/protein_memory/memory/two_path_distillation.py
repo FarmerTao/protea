@@ -9,6 +9,8 @@ import itertools
 import copy
 import json
 import math
+import os
+import tempfile
 from pathlib import Path
 
 
@@ -19,11 +21,28 @@ PRE_FIELDS = ("reference_utility", "reference_iptm", "reference_recall",
 
 
 def write_new(path, value):
+    """Publish a complete JSON file atomically without replacing an existing receipt."""
+    payload = json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("x") as stream:
-        json.dump(value, stream, ensure_ascii=False, allow_nan=False, indent=2)
-        stream.write("\n")
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         prefix="." + path.name + ".", delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        # Hard-link publication is atomic and fails if another writer won.
+        os.link(temporary, path)
+        directory = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def read(path):
