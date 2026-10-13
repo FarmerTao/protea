@@ -1,0 +1,62 @@
+const {chromium}=require('playwright');
+const fs=require('node:fs');const path=require('node:path');
+(async()=>{
+ const out=process.env.VISUAL_OUTPUT||path.resolve('benchmark-results/visualization');fs.mkdirSync(out,{recursive:true});
+ const browser=await chromium.launch({channel:'chrome',headless:true});
+ const page=await browser.newPage({viewport:{width:1280,height:1000}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(process.env.VISUAL_URL||'http://127.0.0.1:8767/memory-explainer.html');
+ await page.screenshot({path:path.join(out,'overview.png'),fullPage:true});
+ const check=async(condition,message)=>{if(!await condition)throw Error(message)};
+ for(const scene of ['loop','retrieve','evolve','connect','proposal']){
+   await page.locator(`[data-scene="${scene}"]`).click();
+   await check(page.locator('.node').count().then(n=>n===6),'six nodes '+scene);
+   await page.locator('#next').click();
+   await check(page.locator('#counter').textContent().then(t=>t.includes('02')),'next step');
+   await page.locator('#prev').click();await page.locator('#diagram .node').last().click();await page.locator('#reset').click();
+ }
+ await page.locator('[data-scene="proposal"]').click();
+ await check(page.locator('#proposal-detail').isVisible(),'proposal marked as draft');
+ await check(page.locator('#scene-title').textContent().then(t=>t.includes('尚未实现')),'proposal status');
+ await page.screenshot({path:path.join(out,'retrieval-proposal.png'),fullPage:true});
+ await page.locator('[data-scene="evolve"]').click();
+ await page.locator('#support').click();
+ await check(page.locator('#skill-state').textContent().then(s=>s==='无可用技能'),'evidence alone does not promote');
+ await page.locator('#jev-approve').click();
+ await check(page.locator('#skill-state').textContent().then(s=>s==='候选 Skill'),'candidate threshold');
+ for(let i=0;i<3;i++)await page.locator('#validate').click();
+ await check(page.locator('#skill-state').textContent().then(s=>s==='已发布 Skill ✓'),'publish threshold');
+ await page.screenshot({path:path.join(out,'evolution.png'),fullPage:true});
+ await page.locator('#refute').click();
+ await check(page.locator('#skill-state').textContent().then(s=>s==='无可用技能'),'counterexample withdrawal');
+ await page.locator('#support').click();await page.locator('#jev-approve').click();await page.locator('#fail').click();
+ await check(page.locator('#validate').isDisabled(),'failure blocks publication');
+ await page.locator('[data-scene="connect"]').click();
+ for(const tab of ['codex','python','http'])await page.locator(`[data-code="${tab}"]`).click();
+ await page.locator('[data-code="codex"]').click();await page.screenshot({path:path.join(out,'connect.png'),fullPage:true});
+ await page.locator('#play').click();await page.waitForTimeout(2300);
+ await check(page.locator('#counter').textContent().then(t=>t.includes('02')),'play advances');await page.locator('#play').click();
+ for(let i=0;i<5;i++){
+   await page.locator(`[data-inspect="${i}"]`).click();
+   await check(page.locator(`[data-inspect="${i}"]`).getAttribute('aria-pressed').then(x=>x==='true'),'layer selected '+i);
+   await check(page.locator('#layer-title').textContent().then(x=>x.startsWith('0'+(i+1))),'layer content '+i);
+   await check(page.locator('#layer-example').textContent().then(x=>!!JSON.parse(x)),'valid example JSON '+i);
+   await check(page.locator('[data-store="sqlite"]').evaluate(n=>n.classList.contains('active')),'shared SQLite '+i);
+ }
+ await page.locator('[data-inspect="1"]').click();
+ await check(page.locator('.store-box.active').count().then(n=>n===3),'episodic storage mapping');
+ await page.locator('#layers-detail').screenshot({path:path.join(out,'storage-details.png')});
+ await page.locator('#jev-map').screenshot({path:path.join(out,'jev-map.png')});
+ await check(page.locator('.jev-card').count().then(n=>n===4),'four Jev call sites');
+ await page.setViewportSize({width:390,height:844});await page.locator('[data-scene="loop"]').click();
+ await check(page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile page overflow');
+ await page.screenshot({path:path.join(out,'mobile.png'),fullPage:true});
+ await page.locator('[data-inspect="3"]').click();
+ await check(page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile details overflow');
+ await page.locator('#layers-detail').screenshot({path:path.join(out,'storage-mobile.png')});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await check(page.locator('.edge.active').evaluateAll(ns=>ns.every(n=>getComputedStyle(n).animationName==='none')),'reduced motion');
+ if(errors.length)throw Error(errors.join('\n'));await browser.close();
+ fs.writeFileSync(path.join(out,'browser-checks.json'),JSON.stringify({passed:true,layers:5,jevCallSites:4,scenes:5,desktop:[1280,1000],mobile:[390,844],consoleErrors:errors},null,2));
+ console.log('PASS: five scenes, playback, publication/withdrawal, integration tabs, mobile, reduced motion');
+})().catch(e=>{console.error(e);process.exit(1)});

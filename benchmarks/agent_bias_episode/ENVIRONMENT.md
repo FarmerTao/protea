@@ -1,0 +1,1 @@
+H9 isolated runtime on host05, GPU1 text and GPU4 full, UUID leases and >=24000MiB free. Same existing provider/model, Laya8093 and frozen H4 history18827. Independent SQLite per identity. MKL=GNU. H8 GPU6 unchanged.

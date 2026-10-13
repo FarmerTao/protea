@@ -1,0 +1,10 @@
+[plugin]
+id = "protein-memory-dual"
+version = "0.3.0"
+display_name = "EverOS user memory + protein memory"
+opendde_harness = ">=0.0.4"
+enabled_by_default = true
+
+[[plugin.contributes.memory_backends]]
+name = "protein-memory-dual"
+factory = "protein_memory.adapters.dual_memory:make_backend"

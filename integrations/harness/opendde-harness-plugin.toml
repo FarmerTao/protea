@@ -1,0 +1,10 @@
+[plugin]
+id = "protein-memory"
+version = "0.3.0"
+display_name = "Protein memory (EverOS)"
+opendde_harness = ">=0.0.4"
+enabled_by_default = true
+
+[[plugin.contributes.memory_backends]]
+name = "protein-memory"
+factory = "protein_memory.harness:make_backend"

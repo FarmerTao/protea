@@ -1,0 +1,7 @@
+# H10 existing runtime
+
+Host zkln-05. Python /data/tyy/protea-diffusion-loop-20261003/local-memory-runtime/laya-venv/bin/python. Numerical generation, MPNN and refold runtimes/weights are inherited unchanged from the frozen H9 experiment. Existing Harness science dependencies: /home/zkln/.opendde_harness/protea/antibody-panel-20261004/science-deps; Harness /data/tyy/dev/release/OpenDDE-Harness. Existing Node /data/tyy/protea-diffusion-loop-20261003/runtime/node-v22.20.0. Existing private configuration /home/zkln/.opendde_harness/config.json is read only and never exported. Real configured provider model deepseek/deepseek-v4-flash.
+
+Existing local Laya service on 127.0.0.1:8093 and existing history services/indices are reused. No model/service deployment or dependency installation occurs. Source files, dependency references and numerical vendor files are SHA256 checked by freeze and guard. GPU 1 and GPU 4 each retain the established exclusive UUID lease, at least 24000 MiB available on three fresh samples, and one owned scientific worker. No other user's process is terminated, no host 10 is used.
+
+The configured repository-wide pytest command was run in the existing environment and its dependency-related failures preserved separately; 23 trigger/lifecycle/numerical/schema tests pass. No claim of a green full suite is made. No engineering output is counted as scientific improvement.
