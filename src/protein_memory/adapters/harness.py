@@ -7,8 +7,7 @@ import json
 import logging
 from pathlib import Path
 
-from .__main__ import configured_store
-from .evidence import canonical
+from protein_memory.storage.evidence import canonical
 
 
 def design_payload(messages: list[dict], metadata: dict, session_id: str) -> dict | None:
@@ -67,6 +66,13 @@ def design_payload(messages: list[dict], metadata: dict, session_id: str) -> dic
         sources=sources,
         metadata={"session_id": session_id, "messages": messages, "context": metadata, "design_case": case},
     )
+
+
+def configured_store(*args, **kwargs):
+    # Keep legacy import aliases from preloading the CLI's __main__ module.
+    from protein_memory.__main__ import configured_store as factory
+
+    return factory(*args, **kwargs)
 
 
 class HarnessBackend:

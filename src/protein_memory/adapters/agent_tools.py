@@ -12,7 +12,7 @@ import inspect
 import types
 from typing import Union, get_args, get_origin, get_type_hints
 
-from .everos import EverOSMemory
+from protein_memory.storage.everos import EverOSMemory
 
 API_VERSION = "1.0"
 OPERATIONS = frozenset(
@@ -41,7 +41,7 @@ DESCRIPTIONS = {
     "checkpoint": "Read or CAS-update goal, constraints, progress, next_step and evidence_ids before compaction.",
     "context": "Restore governed memory within a UTF-8 byte budget.",
     "maintain": "Sweep expiry, refresh lessons, and review due advice with Laya; original evidence remains auditable.",
-    "evolve": "Observe structured runs, normalize interventions, consolidate, report adherence or validate skills. See data schema.",
+    "evolve": "Observe runs, refresh lessons, explicitly dream procedural candidates, retrieve advisory text, report adherence or validate legacy skills. See data schema.",
     "consult": "Get same-target advice. Optional retrieval uses ESM/Foldseek sources then Laya applicability; only applicable items are returned. Unknown does not mean safe.",
     "export_skill": "Return SKILL.md only for an active validated skill; check live status before each use.",
 }
@@ -78,7 +78,7 @@ def evolution_data_schema():
             "notes",
         )
     }
-    from .judgment import VOCABULARY
+    from protein_memory.judging.judgment import VOCABULARY
 
     observe.update(
         conditions={"type": "object"},
@@ -113,17 +113,21 @@ def evolution_data_schema():
                 observe,
                 ["run_id", "target", "conditions", "evaluation", "scores"],
             ),
-            obj("dream: completed task-local evidence only; creates unvalidated advisory procedures",
-                {"task_id": text, "child_ids": {"type": "array", "items": text, "minItems": 1, "maxItems": 30},
-                 "algorithm": {"type": "string", "enum": ["template-v2", "procedure-v3", "procedure-v4", "procedure-v5"], "description": "Default template-v2 supports 15 observations; procedure-v3/v4/v5 support 30; v4 adds Laya review/publication; v5 adds semantic episodes, method relations, and use-time applicability"},
-                 "as_of": {"type": "string", "description": "Timezone-aware evidence cutoff, not in the future"}},
-                ["task_id", "child_ids", "as_of"]),
+            obj("dream: enqueue completed trajectories for the independent trajectory worker",
+                {"development": {"type": "array", "items": {"type": "object"}, "minItems": 1},
+                 "protocol": text,
+                 "validation": {"type": "array", "items": {"type": "object"}},
+                 "budget": {"type": "integer", "minimum": 1},
+                 "candidates": {"type": "integer", "minimum": 1, "maximum": 4},
+                 "max_calls": {"type": "integer", "minimum": 1}},
+                ["development", "protocol"]),
+            obj("dream_skills or dream_status: inspect one registered trajectory protocol",
+                {"protocol": text}, ["protocol"]),
             obj("procedural_advice: current registered parent; text only, no action override",
                 {"parent_id": text, "intervention": {"type": "string", "enum": list(VOCABULARY)},
                  "max_bytes": {"type": "integer", "minimum": 0, "maximum": 24000}},
                 ["parent_id", "intervention"]),
             obj("normalize", {"description": text}, ["description"]),
-            obj("trial_skills", {"target": text, "sequence": text, "evaluation": EVALUATION_SCHEMA, "conditions": {"type": "object"}, "limit": {"type": "integer", "minimum": 1, "maximum": 10}}, ["target", "sequence", "evaluation", "conditions"]),
             obj(
                 "consolidate",
                 {
@@ -185,7 +189,7 @@ def operation_schema(operation):
         }
         required.append("data")
     if operation == "evolve":
-        properties["action"]["enum"] = ["observe", "normalize", "consolidate", "feedback", "validate", "trial_skills", "dream", "procedural_advice"]
+        properties["action"]["enum"] = ["observe", "normalize", "consolidate", "feedback", "validate", "dream", "dream_skills", "dream_status", "procedural_advice"]
         properties["data"] = evolution_data_schema()
     if operation == "consult":
         properties["evaluation"] = copy.deepcopy(EVALUATION_SCHEMA)

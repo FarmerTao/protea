@@ -1,0 +1,188 @@
+{
+  "workflow_sources": [
+    {
+      "module": "protein_memory.workflows.h34.h34_experiment",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_experiment.py",
+      "source_sha256": "6d5a4ad5943cbf5433c700a158dca432a5848af7024dd5449c96d148b8b45bd6"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_campaign",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_campaign.py",
+      "source_sha256": "9e31b07dcd4f9e39c672cda0af61aebe3b73dd153d86d3f196384701d0cb4829"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_model_import_witness",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_model_import_witness.py",
+      "source_sha256": "29eb05590235a4b71d7158efd62d7b6556c2388272c5ba678eda0b0c3f298a6b"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_3di",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_3di.py",
+      "source_sha256": "ae2a74e3fd92f05a4b00ff63474e1eaeba83cd5abc47bfa248b6e866b4191b98"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_register_study",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_register_study.py",
+      "source_sha256": "107739d433ac535a02a20de804cea74387279a98facbf8d1ca835e7bba44d674"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_native",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_native.py",
+      "source_sha256": "a38950eb63a31a738fc1837d8adb92f39552dcad6b423fd352b629de5e47bba0"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_retrieval_witness",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_retrieval_witness.py",
+      "source_sha256": "9008f4e53ab059c33efd5c0ea7e17b4da1d40de0816f6bbed69434e6a67a5d04"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_compression_recall",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_compression_recall.py",
+      "source_sha256": "fe409548291eecd58f88a36c5a6c2e2d46733040c41ee3a987c4c4f4caa56151"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_learning",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_learning.py",
+      "source_sha256": "5fe33f861c166bd6f7e6da384fc161721787ea85bcf953d57839772f33eeaaa8"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_configure_once",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_configure_once.py",
+      "source_sha256": "fec39cc69903d0166e9c13a238d3a9a46c5d2413fa9c9208a2a08471c7ad1bc5"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_cpu_config",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_cpu_config.py",
+      "source_sha256": "7d6fb5ac7dd6455b62d0f05ea2ef6f63443dd579d2529f30f2123700de463fca"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_storage_pipeline",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_storage_pipeline.py",
+      "source_sha256": "e04f7506787a46d0242a92865f08fd07b531ed04d09865f2ccbe9c0feb9278f7"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_preflight",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_preflight.py",
+      "source_sha256": "5f4442ff870b92b850a96b7a00a3e09b167aad01c96a248e38792e54329a93ff"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_replay",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_replay.py",
+      "source_sha256": "0b3f0e52d44312bb64a8c726e67e1609d6694fc3711633ee58c38be088631492"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_scheduler",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_scheduler.py",
+      "source_sha256": "af4dacc45e18b31b13293e81c306b865bcc5348ccc57e3666de6b24adf0809c2"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_common",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_common.py",
+      "source_sha256": "3f04ac4c6ddec8914e25835feea9ce3e1d796b4fa3bd35ae268f2408f05dc942"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_cdr_calibrate",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_cdr_calibrate.py",
+      "source_sha256": "8a57d7a67f96490dffda2dd232ed0b9aa383a3ebc2ae08ca5e27f60d207fd4e8"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_cdr",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_cdr.py",
+      "source_sha256": "c41b04b25afd9a1feaba1ce9edadabe045f1dab3538e648663cc5fb165e51656"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_features",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_features.py",
+      "source_sha256": "c1efc95d1d8945091643bd7e3c1d07b8b9c36260f58536d6149f1bab05785534"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_report",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_report.py",
+      "source_sha256": "cd157ae9144e816f6d7a37da1b4da172d1a826d41e48c265220241af8289a4bd"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_storage_witness",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_storage_witness.py",
+      "source_sha256": "4df786793ca2a01a26ac9068700e6b37589791fce008285a95b419d0938c2175"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_processes",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_processes.py",
+      "source_sha256": "a007ae48b9516bd9aef10c016e8f4102ccc06dfe351b08fb7c4abc9a23895f33"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_postprocess",
+      "source": "/data/tyy/protea-h34b-20261012/runtime-v1/staging/h34_postprocess.py",
+      "source_sha256": "616e77d6be73b3ca7c29aebacb69d7a65163311c95371f87e83278b56cd3a1f5"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34b_iterative",
+      "source": "/Users/tao/Documents/ChatGPT/Protein Design Memory/implementations/h34b-skill-distillation-20261013/h34b_iterative.py",
+      "source_sha256": "720d9963b03b07fbda5f2c42483008ba10510653414599ac395429a8fa04259f"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34b_continuous",
+      "source": "/Users/tao/Documents/ChatGPT/Protein Design Memory/implementations/h34b-skill-distillation-20261013/h34b_continuous.py",
+      "source_sha256": "cc54dd23c342644afe8e42bc785bd027076b25dc7754da74b2b4a3d471d17c2b"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34b_distill",
+      "source": "/Users/tao/Documents/ChatGPT/Protein Design Memory/implementations/h34b-skill-distillation-20261013/h34b_distill.py",
+      "source_sha256": "deb7c6814e012194a41d97eaae46b00b6fee6c48df48df6374831bbeeca7a853"
+    },
+    {
+      "module": "protein_memory.workflows.h34.h34_shared_admission",
+      "source": "/Users/tao/Documents/ChatGPT/Protein Design Memory/implementations/h34b-memory-evolution-20261012/shared-admission07-v1/h34_shared_admission.py",
+      "source_sha256": "25774a7f46c0c7eebc76a1f9d893f36ac18b0cd53aee41ef405ccf06820ed69e"
+    }
+  ],
+  "core_source": "local protein-memory/src as of 2026-10-13",
+  "selected_test_files": [
+    "test_agent_adapters.py",
+    "test_comparative_dream.py",
+    "test_continuous_core.py",
+    "test_contrastive_dream.py",
+    "test_cooperative_dream.py",
+    "test_design_bridge.py",
+    "test_design_telemetry.py",
+    "test_discovery.py",
+    "test_everos.py",
+    "test_everos_extension.py",
+    "test_evidence_dream.py",
+    "test_evolution.py",
+    "test_experiment_manifest.py",
+    "test_five_layers.py",
+    "test_foldseek_interface.py",
+    "test_h34_3di.py",
+    "test_h34_cards.py",
+    "test_h34_cdr.py",
+    "test_h34_compression_recall.py",
+    "test_h34_cpu_config.py",
+    "test_h34_experiment.py",
+    "test_h34_features.py",
+    "test_h34_learning.py",
+    "test_h34_model_import_witness.py",
+    "test_h34_native.py",
+    "test_h34_neighborhood.py",
+    "test_h34_processes.py",
+    "test_h34_registration.py",
+    "test_h34_replay.py",
+    "test_h34_report.py",
+    "test_h34_scheduler.py",
+    "test_h34_skills.py",
+    "test_h34_storage_pipeline.py",
+    "test_h34_storage_witness.py",
+    "test_interfaces.py",
+    "test_iterative_distillation.py",
+    "test_laya.py",
+    "test_live_everos.py",
+    "test_native_index.py",
+    "test_native_services_contract.py",
+    "test_offline_dream.py",
+    "test_optional_esm.py",
+    "test_shared_admission.py",
+    "test_store.py",
+    "test_trajectory_dream.py",
+    "test_two_path_distillation.py"
+  ]
+}

@@ -123,24 +123,3 @@ def test_truncated_context_is_rejected_before_inference():
                              load=lambda _: EncodingAgent(), predict=lambda *a, **k: pytest.fail('must not infer'))
     with pytest.raises(ValueError):
         CompleteContextRouter(router).predict([1, 2, 3, 4], QUESTIONS)
-
-
-def test_context_override_bounds_and_metadata():
-    from types import SimpleNamespace
-    from unittest.mock import patch
-
-    agent = SimpleNamespace(cfg={"max_len": 1024, "head_max_len": 256},
-                            model=SimpleNamespace(encoder=SimpleNamespace(config=SimpleNamespace(max_position_embeddings=8192))))
-    router = SimpleNamespace(route=lambda *a, **k: SimpleNamespace(model="multilingual"),
-                             load=lambda *a: agent, predict=lambda *a, **k: {})
-    with patch("protein_memory.laya_server.check_context") as guard:
-        result = CompleteContextRouter(router, max_len=2048).predict({}, QUESTIONS)
-        guard.assert_called_once_with(agent, {}, QUESTIONS)
-    assert agent.cfg["max_len"] == 2048
-    assert result["context_max_len"] == 2048
-    for size in (8193, 256):
-        with pytest.raises(ValueError):
-            CompleteContextRouter(router, max_len=size).predict({}, QUESTIONS)
-    for size in (0, -1, True, "2048"):
-        with pytest.raises(ValueError):
-            CompleteContextRouter(router, max_len=size)

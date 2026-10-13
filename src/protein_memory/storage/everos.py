@@ -12,8 +12,8 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-from .evidence import EvidenceStore, canonical, timestamp
-from .governance import Governance
+from protein_memory.memory.governance import Governance
+from protein_memory.storage.evidence import EvidenceStore, canonical, timestamp
 
 
 class EverOSError(RuntimeError):
@@ -111,12 +111,12 @@ class EverOSMemory:
                 PRIMARY KEY(id, scope))""")
 
         self.governance = Governance(self)
-        from .evolution import Evolution
+        from protein_memory.memory.evolution import Evolution
 
         self.evolution = Evolution(self, judgment)
 
     def evolve(self, action: str, **data):
-        if action not in {"observe", "consolidate", "feedback", "validate", "normalize", "trial_skills", "dream", "dream_skills", "dream_status", "procedural_advice", "observe_typed", "typed_procedural_advice", "observe_context", "context_procedural_advice"}:
+        if action not in {"observe", "consolidate", "feedback", "validate", "normalize", "dream", "dream_skills", "dream_status", "procedural_advice"}:
             raise ValueError("Unknown evolution operation")
         return getattr(self.evolution, action)(**data)
 

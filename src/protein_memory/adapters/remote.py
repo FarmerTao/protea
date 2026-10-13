@@ -2,8 +2,8 @@
 
 import inspect
 
-from .agent_tools import OPERATIONS
-from .everos import EverOSClient, EverOSMemory, safe_id
+from protein_memory.adapters.agent_tools import OPERATIONS
+from protein_memory.storage.everos import EverOSClient, EverOSMemory, safe_id
 
 
 class RemoteMemoryStore:

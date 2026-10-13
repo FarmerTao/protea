@@ -141,13 +141,14 @@ def test_interrupted_job_is_visible_not_automatically_retried(tmp_path):
 
 def test_actual_store_tool_scope_and_round_delivery(tmp_path):
     from protein_memory.storage.everos import EverOSMemory
-    from protein_memory.adapters.current_tools import AgentTools
+    from protein_memory.adapters.agent_tools import AgentTools
     from protein_memory.adapters.design_bridge import DesignMemoryBridge
     s=EverOSMemory(tmp_path/'evidence.db',scope='test',base_url='http://127.0.0.1:9')
     tools=AgentTools(s)
-    definition=next(x for x in tools.definitions() if x['function']['name']=='memory_dream')
-    assert 'development' in definition['function']['parameters']['required']
-    assert tools.call('memory_dream',dict(development=[tree()],protocol='p1',budget=2))['status']=='queued'
+    definition=next(x for x in tools.definitions() if x['function']['name']=='memory_evolve')
+    choices=definition['function']['parameters']['properties']['data']['anyOf']
+    assert any('development' in choice['required'] and 'protocol' in choice['required'] for choice in choices)
+    assert tools.call('memory_evolve',dict(action='dream',data=dict(development=[tree()],protocol='p1',budget=2)))['status']=='queued'
     q=s.evolution._trajectory_queue('p1')
     assert q.scope!=s.scope
     assert q.work_once(judgment=Judge(),agent=Agent())['status']=='completed'
@@ -155,7 +156,7 @@ def test_actual_store_tool_scope_and_round_delivery(tmp_path):
     bridge.set_parent(target='PDL1',parent={},cycle=1)
     assert 'stop' in bridge.begin_round('design')
     bad=tree('bad');bad['scope']='other'
-    with pytest.raises(ValueError):tools.call('memory_dream',dict(development=[bad],protocol='p1'))
+    with pytest.raises(ValueError):tools.call('memory_evolve',dict(action='dream',data=dict(development=[bad],protocol='p1')))
 
 
 def test_trigger_summary_keeps_large_prompt_out_of_laya():

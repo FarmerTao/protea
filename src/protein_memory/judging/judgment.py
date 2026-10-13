@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 
-from .evidence import canonical
+from protein_memory.storage.evidence import canonical
 
 VOCABULARY = (
     "add_disulfide",
@@ -102,8 +102,6 @@ class LayaJudgment:
                 raise ValueError("Invalid response object")
             if not isinstance(raw.get("model", self.model), str):
                 raise ValueError("Invalid model identity")
-            if raw.get("context_complete") is False:
-                raise ValueError("Incomplete Laya context")
             answers = raw["answers"]
             if not isinstance(answers, dict):
                 raise ValueError("Invalid answers object")
@@ -124,22 +122,13 @@ class LayaJudgment:
                     raise ValueError("Unknown choice")
             result.update(
                 provider="laya", model=raw.get("model", self.model), answers=answers,
-                usage=raw.get("usage", {}), routing=raw.get("routing", {}),
-                context_complete=raw.get("context_complete"), context_max_len=raw.get("context_max_len"),
-                status="completed"
+                usage=raw.get("usage", {}), routing=raw.get("routing", {})
             )
         except urllib.error.HTTPError as exc:
             result["fallback"] = "HTTPError"
             result["http_status"] = exc.code
-            result["status"] = "judgment_error"
-            # Classify only known transport errors; never store a server echo of private inputs.
-            detail = exc.read(4096).decode("utf-8", errors="replace")
-            result["error_code"] = (
-                "context_budget_exceeded" if "context budget exceeded" in detail.lower() else "http_error"
-            )
         except (OSError, ValueError, TypeError, KeyError) as exc:
             result["fallback"] = type(exc).__name__
-            result["status"] = "judgment_error"
         finally:
             result["seconds"] = time.monotonic() - started
         return result

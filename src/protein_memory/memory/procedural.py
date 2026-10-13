@@ -79,14 +79,11 @@ def collect(engine, task_id, child_ids, as_of):
                          position_1based=pos, old=old, new=new, parent_loss=before, child_loss=after,
                          delta=after-before, intervention=spec['intervention'],
                          source_class=CLASSES[old], destination_class=CLASSES[new],
-                         basis=evaluation['basis'], available_at=child['available_at'],
-                         population_action=spec.get('admission', {}).get('population_action', 'unknown'),
-                         gate_passed=spec.get('admission', {}).get('gate_passed'),
-                         decision_context=spec.get('decision_context', {})))
+                         basis=evaluation['basis']))
     return sorted(rows, key=lambda r: r['evidence_id']), first
 
 
-def synthesize_legacy(engine, *, task_id, child_ids, as_of):
+def synthesize(engine, *, task_id, child_ids, as_of):
     """Called only by explicit Dream; writes candidate suggestions, never validation."""
     rows, first = collect(engine, task_id, child_ids, as_of)
     key = digest([VERSION, engine.scope, rows, engine.judgment.identity])
@@ -154,32 +151,16 @@ def advice(engine, *, parent_id, intervention, max_bytes=6000):
         ancestors.add(cursor)
         cursor = records[cursor]['metadata']['evolution']['parent_id']
     items, pieces, skipped = [], [], []
-    from protein_memory.memory.procedure_skills import advice_items
-    for item in advice_items(engine, parent, snap, intervention):
-        piece = canonical(item)
-        if len(('\n'.join(pieces + [piece])).encode()) > max_bytes:
-            skipped.append(item['skill_id'])
-            continue
-        pieces.append(piece)
-        items.append(item)
     for ident, record in sorted(snap[0].items()):
         spec = record.get('metadata', {}).get('memory_design', {})
         dream = spec.get('procedural_dream')
-        if not dream or dream.get('version') in {'procedure-v3', 'procedure-v4', 'procedure-v5', 'procedure-v6'} or snap[3].get(ident) not in {'candidate', 'active'}:
+        if not dream or snap[3].get(ident) not in {'candidate', 'active'}:
             continue
-        if dream.get('version') == 'procedural-dream-v2':
-            with engine.evidence._db() as db:
-                family = db.execute('SELECT payload FROM pm_dream_families WHERE scope=? AND name=?', (engine.scope, spec['name'])).fetchone()
-            committed = json.loads(family[0]) if family else {}
-            if committed.get('record_id') != ident or committed.get('archived'):
-                continue
         # Source lifecycle and complete protocol binding are checked on every read.
         if (record['target'] != parent['target'] or record['conditions'] != parent['conditions']
                 or dream['evaluation'] != parent['metadata']['evolution']['evaluation']
                 or any(snap[3].get(s) != 'active' for s in spec['source_ids'])
                 or dream['operator'][0] != intervention):
-            continue
-        if dream.get('restriction') == 'exact_parent' and sequence_sha(sequence) not in {r['parent_sequence_sha256'] for r in dream['evidence']}:
             continue
         source_class = dream['operator'][1]
         if not any(CLASSES.get(x) == source_class for x in sequence):
@@ -213,8 +194,3 @@ def advice(engine, *, parent_id, intervention, max_bytes=6000):
             bytes=len(text.encode()), intervention=intervention))
     return dict(items=items, text=text, bytes=len(text.encode()), skipped_budget=skipped,
                 selected_action=None, effect_established=False)
-
-
-def synthesize(engine, **kwargs):
-    from protein_memory.memory.dream_updates import synthesize as update
-    return update(engine, **kwargs)

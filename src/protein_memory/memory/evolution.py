@@ -9,9 +9,9 @@ import math
 import uuid
 from pathlib import Path
 
-from .evidence import canonical, sequence_text, timestamp
-from .governance import required
-from .judgment import VOCABULARY, LayaJudgment
+from protein_memory.judging.judgment import VOCABULARY, LayaJudgment
+from protein_memory.memory.governance import required
+from protein_memory.storage.evidence import canonical, sequence_text, timestamp
 
 
 def finite(value, name, minimum=None):
@@ -96,8 +96,6 @@ class Evolution:
         structure_path=None,
         notes="",
         skill_trial=None,
-        admission=None,
-        decision_context=None,
     ):
         """Register a tool-produced result. New evidence automatically refreshes lessons."""
         required(run_id, "run_id")
@@ -126,17 +124,6 @@ class Evolution:
         procedure = procedure or []
         if not isinstance(procedure, list) or any(not isinstance(s, str) or not s.strip() for s in procedure):
             raise ValueError("procedure must contain explicit performed steps")
-        if admission is not None:
-            if (not isinstance(admission, dict) or set(admission) != {"population_action", "gate_passed"}
-                    or not isinstance(admission["population_action"], str)
-                    or len(admission["population_action"]) > 120
-                    or (admission["gate_passed"] is not None and type(admission["gate_passed"]) is not bool)):
-                raise ValueError("Invalid evaluator admission evidence")
-        if decision_context is not None:
-            allowed = {"hypothesis", "expected_outcome", "strategy", "gate_reason"}
-            if (not isinstance(decision_context, dict) or not set(decision_context) <= allowed
-                    or any(not isinstance(v, str) or len(v.encode()) > 8000 for v in decision_context.values())):
-                raise ValueError("Invalid recorded decision context")
         records, _ = self.records()
         if parent_id:
             if parent_id not in records:
@@ -165,10 +152,6 @@ class Evolution:
             procedure=procedure,
             scores=scores,
         )
-        if admission is not None:
-            spec["admission"] = dict(admission)
-        if decision_context is not None:
-            spec["decision_context"] = dict(decision_context)
         outcome = {"run_id": run_id, "evidence_type": evaluation["basis"], "scores": scores}
         if skill_trial is not None:
             if (
@@ -258,8 +241,6 @@ class Evolution:
             if parent is None or s.get("skill_trial"):
                 continue
             p = parent["metadata"]["evolution"]
-            if s["evaluation"]["settings"].get("strategy_policy") == "loss-only-trial-v1":
-                continue
             key_data = [child["target"], child["conditions"], s["evaluation"], s["intervention"], s["procedure"]]
             group = groups.setdefault(
                 digest(key_data),
@@ -337,32 +318,6 @@ class Evolution:
     def dream_status(self, *, protocol):
         return self._trajectory_queue(protocol).status()
 
-    def observe_context(self, **data):
-        from protein_memory.memory.context_dream import observe
-        with open(str(self.evidence.path) + ".context-observe.lock", "a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            try:
-                return observe(self, **data)
-            finally:
-                fcntl.flock(lock, fcntl.LOCK_UN)
-
-    def context_procedural_advice(self, **data):
-        from protein_memory.memory.context_dream import advice
-        return advice(self, **data)
-
-    def observe_typed(self, **data):
-        from protein_memory.memory.typed_dream import observe
-        with open(str(self.evidence.path) + ".typed-observe.lock", "a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            try:
-                return observe(self, **data)
-            finally:
-                fcntl.flock(lock, fcntl.LOCK_UN)
-
-    def typed_procedural_advice(self, **data):
-        from protein_memory.memory.typed_dream import advice
-        return advice(self, **data)
-
     def procedural_advice(self, *, parent_id, intervention, max_bytes=6000):
         from .procedural import advice
 
@@ -381,12 +336,10 @@ class Evolution:
                 fcntl.flock(lock, fcntl.LOCK_UN)
 
     def _consolidate(self, retry_pending=False):
-        from .loss_trials import consolidate
-        trial_updates = consolidate(self)["updates"]
         groups = self.aggregate()
         with self.evidence._db() as db:
             existing = {
-                r["key"]: dict(r) for r in db.execute("SELECT * FROM pm_evolution WHERE scope=?", (self.scope,)) if not r["key"].startswith("loss-trial:")
+                r["key"]: dict(r) for r in db.execute("SELECT * FROM pm_evolution WHERE scope=?", (self.scope,))
             }
         summaries = []
         for key in sorted(set(existing) | set(groups)):
@@ -484,8 +437,10 @@ class Evolution:
                             "UPDATE pm_policy SET state='active' WHERE scope=? AND id=? AND state='archived'",
                             (self.scope, lesson_id),
                         )
-                # Deterministic templates use performed steps only; Laya does not generate procedures.
-                if group["evaluation"]["metric"] != "loss" and group["procedure"] and self.governance.describe(lesson_id)["state"] == "active":
+                # Legacy non-loss workflows retain their existing behavior.
+                # Protein loss workflows create new skills only at explicit Dream.
+                if (group["evaluation"]["metric"] != "loss"
+                    and group["procedure"] and self.governance.describe(lesson_id)["state"] == "active"):
                     name = "evolved-" + key[:16]
                     with self.evidence._db() as db:
                         version = db.execute(
@@ -519,6 +474,7 @@ class Evolution:
                         spec, canonical(spec), group["target"], group["conditions"], [lesson_id], "candidate"
                     )
                     skill_id = skill["id"]
+
             with self.evidence._db() as db:
                 db.execute(
                     "INSERT OR REPLACE INTO pm_evolution VALUES(?,?,?,?,?)",
@@ -534,11 +490,7 @@ class Evolution:
                     "judgment": judgment,
                 }
             )
-        return {"updates": summaries + trial_updates}
-
-    def trial_skills(self, **data):
-        from .loss_trials import retrieve
-        return retrieve(self, **data)
+        return {"updates": summaries}
 
     def consult(self, *, target, conditions, intervention, evaluation, top_k=5, retrieval=None, design_context=""):
         required(target, "target")

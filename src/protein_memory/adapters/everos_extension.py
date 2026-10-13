@@ -10,9 +10,9 @@ import os
 import threading
 from pathlib import Path
 
-from .agent_tools import OPERATIONS
-from .everos import EverOSMemory, safe_id
-from .protein import ESMEmbedder, FoldseekSearch
+from protein_memory.adapters.agent_tools import OPERATIONS
+from protein_memory.retrieval.protein import ESMEmbedder, FoldseekSearch
+from protein_memory.storage.everos import EverOSMemory, safe_id
 
 
 class NativeServices:
@@ -69,7 +69,7 @@ def install(
 
     if getattr(app.state, "protein_memory_extension", False):
         raise ValueError("Protein extension already installed")
-    from .native_index import NativeProteinIndex
+    from protein_memory.retrieval.native_index import NativeProteinIndex
 
     protein_index = protein_index if protein_index is not None else NativeProteinIndex()
     root = Path(root).resolve()
@@ -96,7 +96,7 @@ def install(
 
     @router.get("/capabilities")
     def capabilities():
-        from .agent_tools import API_VERSION, tool_definitions
+        from protein_memory.adapters.agent_tools import API_VERSION, tool_definitions
 
         return {
             "data": {

@@ -55,6 +55,53 @@ def validate_tree(tree, scope, protocol):
     return tree
 
 
+def replay(tree, skills, choose, *, budget):
+    """choose sees only revealed nodes; no unvisited outcome or branch summary."""
+    validate_tree(tree, tree['scope'], tree['protocol'])
+    if type(budget) is not int or budget < 1:
+        raise ValueError('Positive replay budget required')
+    visible = [{'id': 'root', 'observation': copy.deepcopy(tree['initial_observation']),
+                'utility': tree['initial_utility']}]
+    seen = {'root'}
+    best = tree['initial_utility']
+    curve, trace = [], []
+    status, error = 'budget_exhausted', None
+    for _ in range(budget):
+        # Only the next historical continuation per revealed parent is available.
+        continuations = {}
+        for node in tree['nodes']:
+            if node['id'] not in seen and node['parent_id'] in seen:
+                continuations.setdefault(node['parent_id'], node)
+        if not continuations:
+            status = 'history_exhausted'
+            break
+        view = dict(observed=copy.deepcopy(visible), available_parents=list(continuations),
+                    remaining_budget=budget-len(trace), direction=tree['direction'],
+                    limitation='Choose a recorded continuation, not a new sequence/configuration. Hidden outcomes unavailable.')
+        decision = choose(copy.deepcopy(skills), view)
+        if set(decision) != {'action', 'parent_id', 'reason'} or not isinstance(decision['reason'], str):
+            status, error = 'unsupported', 'Invalid action schema'
+            break
+        if decision['action'] == 'stop' and decision['parent_id'] is None:
+            status = 'stopped'
+            break
+        if decision['action'] != 'continue' or decision['parent_id'] not in continuations:
+            status, error = 'unsupported', 'No recorded continuation for this choice'
+            break
+        node = continuations[decision['parent_id']]
+        seen.add(node['id'])
+        visible.append(copy.deepcopy(node))
+        if node['utility'] is not None:
+            best = (max if tree['direction'] == 'higher' else min)(best, node['utility'])
+        curve.append(best)
+        trace.append(dict(decision=decision, revealed=copy.deepcopy(node), best_so_far=best))
+    curve.extend([best]*(budget-len(curve)))
+    return dict(trajectory_id=tree['id'], status=status, error=error, direction=tree['direction'],
+                budget=budget, calls=len(trace), failures=sum(t['revealed']['status']=='failed' for t in trace),
+                recorded_cost=sum(t['revealed']['cost'] for t in trace), final_best=best,
+                mean_best_so_far=None if status == 'unsupported' else sum(curve)/budget,
+                trace=trace, new_fold_calls=0, new_mpnn_calls=0,
+                evidence_type='conditional_recorded_tree_replay', online_benefit_established=False)
 
 
 class NativeAgent:
@@ -143,111 +190,61 @@ def validate_skills(skills, allowed_refs):
     return skills
 
 
-def replay(tree, skills, choose, *, budget):
-    validate_tree(tree,tree['scope'],tree['protocol'])
-    if type(budget) is not int or budget<1:raise ValueError('Invalid replay budget')
-    visible=[{'id':'root','observation':copy.deepcopy(tree['initial_observation']),'utility':tree['initial_utility']}]
-    seen={'root'};best=tree['initial_utility'];trace=[];curve=[];requests=0;status='budget_exhausted';error=None
-    for step in range(budget):
-        # Retain the same next-recorded-child-per-parent semantics as H18.
-        next_by_parent={}
-        for node in tree['nodes']:
-            if node['id'] not in seen and node['parent_id'] in seen:next_by_parent.setdefault(node['parent_id'],node)
-        choices={n['id']:n for n in next_by_parent.values()}
-        if not choices:status='history_exhausted';break
-        view={'observed':copy.deepcopy(visible),'available_continuations':[{'node_id':n['id'],'parent_id':n['parent_id'],'action':copy.deepcopy(n['action'])} for n in choices.values()],
-              'remaining_budget':budget-step,'direction':tree['direction'],'instruction':'Each listed node is a REAL AVAILABLE next recorded evaluation. root is the initial state and DOES have the listed continuations. To observe one, return action=continue and its node_id. Outcomes are hidden until chosen. stop with node_id=null is allowed only as your explicit policy choice, never because root is not expandable. No new protein computation.'}
-        requests+=1;decision=choose(copy.deepcopy(skills),view)
-        if set(decision)!={'action','node_id','reason'} or not isinstance(decision['reason'],str):status='unsupported';error='Invalid replay schema';break
-        if decision['action']=='stop' and decision['node_id'] is None:status='policy_stop';break
-        if decision['action']!='continue' or decision['node_id'] not in choices:status='unsupported';error='Unknown continuation';break
-        node=choices[decision['node_id']];seen.add(node['id']);visible.append(copy.deepcopy(node))
-        if node['utility'] is not None:best=(max if tree['direction']=='higher' else min)(best,node['utility'])
-        curve.append(best);trace.append({'decision':decision,'revealed':copy.deepcopy(node),'best_so_far':best})
-    curve.extend([best]*(budget-len(curve)))
-    return {'trajectory_id':tree['id'],'status':status,'error':error,'direction':tree['direction'],'budget':budget,'revealed_nodes':len(trace),'provider_requests':requests,
-            'failures':sum(t['revealed']['status']=='failed' for t in trace),'recorded_cost':sum(t['revealed']['cost'] for t in trace),'final_best':best,
-            'mean_best_so_far':None if status=='unsupported' else sum(curve)/budget,'trace':trace,'new_fold_calls':0,'new_mpnn_calls':0,'evidence_type':'conditional_recorded_tree_replay','online_benefit_established':False}
-
-
-def policy_facts(development):
-    facts={}
-    for tree in development:
-        for node in tree['nodes']:
-            evidence=node['observation'].get('paired_evidence')
-            if not evidence:continue
-            ref=tree['id']+':'+node['id']
-            facts[ref]={'action_id':evidence['action_id'],'parameter_changes':evidence['action']['parameter_changes'],
-                        'reward':evidence['reward'],'original_utility':evidence['original_utility'],'changed_utility':evidence['changed_utility'],
-                        'backbone_id':node['observation']['canonical_pair_facts']['backbone_id'],'same_backbone_within_pair':node['observation']['canonical_pair_facts'].get('same_backbone_within_pair')}
-    return facts
-
-
-def compile_policies(policies, facts, catalog):
-    if not isinstance(policies,list) or len(policies)>2:raise ValueError('At most2 policies')
-    skills=[];seen=set()
-    for p in policies:
-        if not isinstance(p,dict) or set(p)!={'action_id','evidence_ids','stance'}:raise ValueError('Invalid policy fields')
-        aid=p['action_id'];stance=p['stance'];refs=p['evidence_ids']
-        if aid not in catalog or aid in seen or stance not in ('prefer','avoid','explore'):raise ValueError('Invalid policy identity/stance')
-        seen.add(aid)
-        if not isinstance(refs,list) or not refs or len(set(refs))!=len(refs) or not set(refs)<=set(facts):raise ValueError('Invalid policy evidence IDs')
-        allrefs=[k for k,v in facts.items() if v['action_id']==aid];obs=[facts[k]['reward'] for k in allrefs];valid=[v for v in obs if v is not None]
-        mean=sum(valid)/len(valid) if valid else None
-        if stance!='explore':
-            if set(refs)!=set(allrefs) or len(valid)<2 or len(valid)!=len(obs):raise ValueError('Directional policy requires all same-action measured evidence and n>=2')
-            if (stance=='prefer')!=(mean>0):raise ValueError('Policy direction contradicts observed mean')
-        changes={k:{'before':{'temperature':.2,'mode':'none','strength':0,'site_scope':'all_cdr'}[k],'after':v} for k,v in catalog[aid].items() if {'temperature':.2,'mode':'none','strength':0,'site_scope':'all_cdr'}[k]!=v}
-        summary={'observed_n':len(valid),'missing_n':len(obs)-len(valid),'mean_reward':mean,'nonpositive_evidence_ids':[k for k in allrefs if facts[k]['reward'] is not None and facts[k]['reward']<=0],
-                 'distinct_backbone_ids':sorted({facts[k]['backbone_id'] for k in allrefs}),'parameter_changes':changes,'all_same_action_evidence_ids':allrefs}
-        skill={'id':'policy-'+aid+'-'+stance,'title':stance+' catalog '+aid,'when_to_use':'PDL1 same registered task; advisory selection among executable catalog actions',
-               'steps':['UNVERIFIED prospective strategy: '+stance+' '+aid+' when choosing a catalog action. Free text cannot change executor configuration.',
-                        'Program-derived configuration and complete observed action statistics: '+encoded(summary)],
-               'evidence_ids':refs,'counterexamples':[encoded({'evidence_id':k,**facts[k]}) for k in allrefs if facts[k]['reward'] is None or facts[k]['reward']<=0],
-               'limitations':'Program-rendered facts, not model-authored factual assertions. Paired original/changed share one backbone; different pairs can have different backbones. Structural proxy only; coupled parameter changes cannot establish a single-axis causal effect. Tiny chronological heldout recorded-tree screening is not biological validation.'}
-        skills.append(skill)
-    validate_skills(skills,set(facts));return skills
-
-
-POLICY_SCHEMA={'type':'object','additionalProperties':False,'required':['candidates'],'properties':{'candidates':{'type':'array','maxItems':1,'items':{'type':'object','additionalProperties':False,'required':['id','policies'],'properties':{'id':{'type':'string'},'policies':{'type':'array','maxItems':2,'items':{'type':'object','additionalProperties':False,'required':['action_id','evidence_ids','stance'],'properties':{'action_id':{'type':'string'},'evidence_ids':{'type':'array','items':{'type':'string'},'minItems':1},'stance':{'enum':['prefer','avoid','explore']}}}}}}}}}
-REPLAY_SCHEMA={'type':'object','additionalProperties':False,'required':['action','node_id','reason'],'properties':{'action':{'enum':['continue','stop']},'node_id':{'type':['string','null']},'reason':{'type':'string'}}}
-
-
-def improve(development, validation, incumbent, agent, *, budget, candidates=1):
-    if candidates!=1:raise ValueError('H19 exactly one candidate opportunity')
-    trees=development+validation
-    for t in trees:validate_tree(t,trees[0]['scope'],trees[0]['protocol'])
-    if len({t['id'] for t in trees})!=len(trees):raise ValueError('Duplicate trees')
-    if len(trees)<2:return {'selected':{'id':'incumbent','skills':incumbent},'selection':{'reason':'await distinct chronological heldout block'},'validation':'insufficient_blocks','replays':[],'new_fold_calls':0,'new_mpnn_calls':0}
-    # Latest newly completed block withheld from proposal; older history is development.
-    dev=trees[:-1];held=trees[-1:];facts=policy_facts(dev);catalog=dev[0]['initial_observation']['catalog']
-    raw=agent.ask('propose',{'development_trajectories':dev,'current_skills':incumbent,'canonical_evidence':facts,'catalog':catalog,
-       'instructions':'Return only candidates [{id,policies:[{action_id,evidence_ids,stance}]}], at most1 candidate and2 policies. IDs cannot be incumbent. Empty candidates means preserve incumbent. No title, steps, notes or other prose fields. All policy text/facts will be rendered from actual records. prefer/avoid requires all same-action evidence, at least2 observed rewards, mean respectively positive/nonpositive; otherwise use explore (UNVERIFIED). Latest heldout trajectory is intentionally absent.'},POLICY_SCHEMA)
-    if not isinstance(raw,dict) or set(raw)!={'candidates'} or not isinstance(raw['candidates'],list) or len(raw['candidates'])>1:raise ValueError('Invalid candidate sets')
-    sets=[{'id':'incumbent','skills':incumbent}]
-    for c in raw['candidates']:
-        if not isinstance(c,dict) or set(c)!={'id','policies'} or not isinstance(c['id'],str) or not c['id'].strip() or c['id']=='incumbent':raise ValueError('Invalid candidate identity')
-        sets.append({'id':c['id'],'skills':compile_policies(c['policies'],facts,catalog)})
+def improve(development, validation, incumbent, agent, *, budget, candidates=2):
+    """The same Skill text is evaluated and committed, without a second judge."""
+    if type(candidates) is not int or not 1<=candidates<=4:
+        raise ValueError('Candidate count must be 1..4')
+    scope, protocol = development[0]['scope'], development[0]['protocol']
+    identities=set()
+    for tree in development+validation:
+        validate_tree(tree, scope, protocol)
+        if tree['id'] in identities:
+            raise ValueError('Development/validation trees must be disjoint and unique')
+        identities.add(tree['id'])
+    if len({t['direction'] for t in development+validation})!=1:
+        raise ValueError('Incomparable score direction')
+    refs={t['id']+':'+n['id'] for t in development for n in t['nodes']}
+    refs.update(t['id']+':root' for t in development)
+    refs.update(r for s in incumbent for r in s['evidence_ids'])
+    proposed=agent.ask('propose', dict(trajectories=development, current_skills=incumbent,
+        candidate_limit=candidates, evidence_reference_format='trajectory_id:node_id', legal_evidence_ids=sorted(refs),
+        output_constraints='Exactly the declared fields. No evidence_ids_note or extra fields. Whole Skill set <=6000 UTF-8 bytes. Prefer 1-2 concise actionable Skills.',
+        objective='Improve quality/cost of recorded exploration; include failures and counterexamples. '
+        'Produce whole candidate Skill sets, retaining, modifying or adding Skills. Empty candidates means no change.'),
+        dict(candidates=[dict(id='unique name other than incumbent',skills=[dict(id='string',title='string',when_to_use='string',steps=['instruction'],evidence_ids=['exact legal_evidence_id'],counterexamples=['observed adverse evidence, or explicitly labelled untested limitation'],limitations='uncertainty and scope')])], _contract_note='This is a shape description. Do NOT output _contract_note. No extra fields anywhere.'))
+    if set(proposed)!={'candidates'} or not isinstance(proposed['candidates'],list) or len(proposed['candidates'])>candidates:
+        raise ValueError('Invalid candidate sets')
+    sets=[dict(id='incumbent',skills=incumbent)]
+    names={'incumbent'}
+    for candidate in proposed['candidates']:
+        if set(candidate)!={'id','skills'} or not isinstance(candidate['id'],str) or candidate['id'] in names:
+            raise ValueError('Invalid candidate identity')
+        names.add(candidate['id'])
+        validate_skills(candidate['skills'], refs)
+        sets.append(candidate)
     reports=[]
-    for c in sets:
-        for split,tt in [('development',dev),('heldout',held)]:
-            for t in tt:
-                def choose(skills,view):return agent.ask('replay_action',{'skills':skills,**view},REPLAY_SCHEMA)
-                reports.append({'candidate_id':c['id'],'split':split,**replay(t,c['skills'],choose,budget=budget)})
-    def aggregate(cid,split):
-        rr=[x for x in reports if x['candidate_id']==cid and x['split']==split]
-        if any(x['status']=='unsupported' for x in rr):return None
-        return sum(x['mean_best_so_far'] for x in rr)/len(rr)
-    eligible=['incumbent'];screen=[]
-    for c in sets[1:]:
-        cd,ch=aggregate(c['id'],'development'),aggregate(c['id'],'heldout');bd,bh=aggregate('incumbent','development'),aggregate('incumbent','heldout')
-        visits=all(x['revealed_nodes']>0 for x in reports if x['candidate_id']==c['id'] and x['split']=='heldout')
-        passed=all(v is not None for v in [cd,ch,bd,bh]) and visits and ch>bh+1e-12 and cd>=bd-1e-12
-        screen.append({'id':c['id'],'development_mean':cd,'heldout_mean':ch,'incumbent_development_mean':bd,'incumbent_heldout_mean':bh,'passes':passed})
-        if passed:eligible.append(c['id'])
-    choice=agent.ask('select',{'candidates':sets,'screen':screen,'eligible_ids':eligible,'instruction':'Choose incumbent or one eligible candidate. A tie or regression cannot publish new Skills. Scores measure recorded trajectories only, not online benefit.'},{'type':'object','additionalProperties':False,'required':['candidate_id','reason'],'properties':{'candidate_id':{'enum':eligible},'reason':{'type':'string'}}})
-    if set(choice)!={'candidate_id','reason'} or choice['candidate_id'] not in eligible or not isinstance(choice['reason'],str):raise ValueError('Invalid Dream selection')
-    return {'selected':next(x for x in sets if x['id']==choice['candidate_id']),'selection':choice,'candidates':sets,'replays':reports,'screen':screen,'validation':'chronological_heldout_recorded_tree_only','new_fold_calls':0,'new_mpnn_calls':0,'online_benefit_established':False}
+    for candidate in sets:
+        for split, trees in [('development',development),('validation',validation)]:
+            for tree in trees:
+                def choose(skills, view):
+                    return agent.ask('replay_action',dict(skills=skills,**view),
+                        dict(action='continue or stop',parent_id='visible parent ID, or null to stop',reason='text'))
+                result=replay(tree,candidate['skills'],choose,budget=budget)
+                reports.append(dict(candidate_id=candidate['id'],split=split,**result))
+    # The selector sees comparison statistics, never untouched validation observations.
+    summaries=[{k:v for k,v in r.items() if k!='trace'} for r in reports]
+    eligible={c['id'] for c in sets if all(r['status']!='unsupported' for r in reports if r['candidate_id']==c['id'])}
+    eligible.add('incumbent')  # preserving existing text never depends on successful replay
+    choice=agent.ask('select',dict(candidates=sets, results=summaries,eligible_ids=sorted(eligible),
+        instruction='Choose the Skill set to persist, or retain incumbent. Consider failures, coverage, costs '
+        'and validation when available; development-only evidence is retrospective, not generalization proof.'),
+        dict(candidate_id='one eligible ID',reason='evidence-based explanation'))
+    if set(choice)!={'candidate_id','reason'} or choice['candidate_id'] not in eligible or not isinstance(choice['reason'],str):
+        raise ValueError('Invalid Dream selection')
+    selected=next(c for c in sets if c['id']==choice['candidate_id'])
+    return dict(selected=selected, selection=choice, candidates=sets, replays=reports,
+        validation='selection_validation' if validation else 'retrospective_only',
+        new_fold_calls=0,new_mpnn_calls=0,online_benefit_established=False)
 
 
 def trigger_summary(tree):
@@ -364,7 +361,7 @@ class DreamQueue:
                 # and the newly added trajectories, never a fixed count/round rule.
                 state=dict(new_events=[trigger_summary(t) for t in payload['development'] if t['id'] in payload['new_ids']],
                            new_validation_ids=[t['id'] for t in payload['validation'] if t['id'] in payload['new_ids']],
-                           current_skills={'revision':current['revision'],'count':len(current['skills']),'ids':[x['id'] for x in current['skills']]},completed_development_trees=len(payload['development']),
+                           current_skills=current,completed_development_trees=len(payload['development']),
                            available_budget=dict(replay_steps=payload['budget'],model_calls=payload['max_calls']),
                            instruction='Decide whether new evidence warrants background trajectory analysis now. '
                            'Failures and counterexamples can warrant Dream; no minimum count or required success.')

@@ -10,7 +10,7 @@ import hashlib
 import json
 from datetime import datetime, timedelta, timezone
 
-from .evidence import canonical, timestamp
+from protein_memory.storage.evidence import canonical, timestamp
 
 
 def required(value, name):

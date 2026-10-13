@@ -284,7 +284,7 @@ def design_runner_class(base_class, *, memory_factory, audit_path, run_id, telem
                 return super().run()
             import logging
 
-            from .design_telemetry import FoldMeter, HostTokenHandler, RunLedger, summarize
+            from protein_memory.diagnostics.design_telemetry import FoldMeter, HostTokenHandler, RunLedger, summarize
 
             ledger = RunLedger(telemetry_path)
             handler = HostTokenHandler(ledger)
@@ -373,3 +373,61 @@ class TrajectoryDesignLoop:
         trajectory = self.online(context['prompt'])
         event = self.queue.submit([trajectory], **self.budgets)
         return dict(loaded_revision=context['revision'],trajectory_id=trajectory['id'],dream=event)
+
+
+class CooperativeDesignLoop:
+    """One immutable Skill snapshot per online round; independent evidence worker.
+
+    online(prompt, queries) owns execution and returns {action_id, outcome}.
+    Query objects contain only pre-action identity/condition fields. A separate
+    process calls worker.work_once(); run_round never waits for Dream.
+    """
+    def __init__(self, worker, online, *, audit_path, max_advice_bytes=12000):
+        if type(max_advice_bytes) is not int or max_advice_bytes < 2:
+            raise ValueError('Invalid advice byte budget')
+        self.worker, self.online = worker, online
+        self.audit_path = Path(audit_path)
+        self.audit_path.parent.mkdir(parents=True, exist_ok=True)
+        self.max_advice_bytes = max_advice_bytes
+
+    def run_round(self, prompt, queries, *, evidence_snapshot=None):
+        from ..memory.cooperative_dream import retrieve
+        from ..memory.evidence_dream import FEATURES, compact_advice
+        allowed = {'id', 'context_id', 'group', 'scope', 'protocol', 'action_id', 'condition'}
+        if not isinstance(prompt, str) or not queries:
+            raise ValueError('Prompt and pre-action queries required')
+        for query in queries:
+            if set(query)-allowed:
+                raise ValueError('Queries must contain pre-action fields only')
+            if not isinstance(query.get('condition'), dict) or set(query['condition'])-set(FEATURES)-{'epitope', 'contact_positions'}:
+                raise ValueError('Unknown/post-action condition fields')
+            if (query['scope'], query['protocol']) != (self.worker.scope, self.worker.protocol):
+                raise ValueError('Online scope/protocol mismatch')
+        snapshot = self.worker.current()
+        supplied, omitted, seen = [], [], set()
+        for query in queries:
+            for skill in retrieve(snapshot['skills'], query, snapshot['anchors']):
+                if skill['id'] in seen:
+                    continue
+                seen.add(skill['id'])
+                item = compact_advice(skill)
+                proposed = json.dumps(supplied+[item], ensure_ascii=False)
+                if len(proposed.encode()) <= self.max_advice_bytes:
+                    supplied.append(item)
+                else:
+                    omitted.append(skill['id'])
+        addition = '\n\nVerified retrospective Skills (advisory; host decides):\n'+json.dumps(supplied, ensure_ascii=False)
+        output = self.online(prompt+addition, plain(queries))
+        if not isinstance(output, dict) or not {'action_id', 'outcome'} <= set(output):
+            raise ValueError('Online host must return action_id and outcome')
+        if output['action_id'] is not None and output['action_id'] not in {q['action_id'] for q in queries}:
+            raise ValueError('Host chose an unregistered query action')
+        event = None
+        if evidence_snapshot is not None:
+            event = self.worker.submit(**evidence_snapshot)
+        record = dict(event='cooperative_online_round', revision=snapshot['revision'],
+                      supplied_skill_ids=[s['id'] for s in supplied], omitted_skill_ids=omitted,
+                      queries=plain(queries), host_output=plain(output), queued_job=event)
+        with self.audit_path.open('a') as stream:
+            stream.write(json.dumps(record, ensure_ascii=False, allow_nan=False)+'\n')
+        return record

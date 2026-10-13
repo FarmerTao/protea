@@ -10,7 +10,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from .evidence import sequence_text
+from protein_memory.storage.evidence import sequence_text
 
 
 class ESMEmbedder:

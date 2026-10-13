@@ -19,11 +19,8 @@ def check_context(agent, state, questions):
 
 
 class CompleteContextRouter:
-    def __init__(self, router, *, max_len=None):
-        if max_len is not None and (type(max_len) is not int or max_len <= 0):
-            raise ValueError("max_len must be a positive integer")
+    def __init__(self, router):
         self.router = router
-        self.max_len = max_len
 
     @property
     def loaded(self):
@@ -32,18 +29,9 @@ class CompleteContextRouter:
     def predict(self, state, questions, *, model=None):
         decision = self.router.route(state, questions, model=model)
         agent = self.router.load(decision.model)
-        if self.max_len is not None:
-            ceiling = getattr(agent.model.encoder.config, "max_position_embeddings", None)
-            if not isinstance(ceiling, int) or self.max_len > ceiling:
-                raise ValueError("Requested Laya context exceeds the encoder position limit")
-            if self.max_len <= agent.cfg.get("head_max_len", 192):
-                raise ValueError("Laya context must leave room beyond the question head")
-            agent.cfg["max_len"] = self.max_len
         check_context(agent, state, questions)
         result = self.router.predict(state, questions, model=decision.model)
         result["context_complete"] = True
-        if self.max_len is not None:
-            result["context_max_len"] = self.max_len
         return result
 
 
@@ -65,9 +53,7 @@ def main():
         router.preload([name.strip() for name in os.environ["LAYA_MODELS"].split(",") if name.strip()])
     else:
         router = build_router()
-    configured_length = os.getenv("LAYA_MAX_LEN")
-    max_len = int(configured_length) if configured_length is not None else None
-    app = create_app(CompleteContextRouter(router, max_len=max_len))
+    app = create_app(CompleteContextRouter(router))
     uvicorn.run(app, host=os.environ["LAYA_HOST"], port=_resolve_port(), log_level="info")
 
 

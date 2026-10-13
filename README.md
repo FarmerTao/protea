@@ -1,78 +1,44 @@
-# PROTEA — protein design memory
+# Protea / Protein Memory
 
-Current code: `/data/tyy/dev/protein_memory`. New work uses the entry below.
-The five responsibilities remain: working state, immutable experiences,
-conditional knowledge, reusable procedures, and governance across them.
+Current development source for evidence-backed protein memory and the H34/H34b workflow.
 
-## One current entry
+## Layout
 
-```bash
-PYTHONPATH=src python -m protein_memory.current tools
-PYTHONPATH=src python -m protein_memory.current --scope PROJECT --everos-url URL recall < request.json
+```text
+src/protein_memory/
+  storage/          evidence, cards, compression and EverOS
+  retrieval/        sequence/structure indexes and neighborhood retrieval
+  memory/           skill contracts, consolidation and iterative Dream
+  workflows/h34/    current H34/H34b execution and continuous controller
+  adapters/         agent and design integrations
+  judging/          typed judgment and serving
+  diagnostics/      telemetry and replay diagnostics
+tests/              package and current workflow regression tests
+docs/               source provenance, migration and operations
 ```
 
-New package installs map `protein-memory` to this CLI. Existing installed console
-scripts and running services are not rewritten by a source edit. For immediate
-use, run the module command above. JSON tool payloads use the advertised schema;
-`manage` receives `{ "action": "...", "data": { ... } }`.
+Historical experiment launchers, benchmark copies and outputs live outside this development checkout at `/data/tyy/protea/legacy-code/pre-cleanup-20261013`. Historical experiment directories are under `/data/tyy/protea/experiments`. The old `/data/tyy/protea-*` paths are compatibility symlinks for frozen receipts and runtimes.
 
-Python integrations use `protein_memory.adapters.current_tools.AgentTools(store)`.
-The current surface is **remember, recall, get, checkpoint, context, sync, status,
-manage, export_skill**. The supplied store retains its identity, project and native
-EverOS connection; this adapter does not create a parallel memory bank.
-Native conversation interfaces and sequence/structure retrieval remain available.
-The current API does not expose automatic `maintain` → old consolidation, generic
-`consult` suggestions, or a menu of historical `evolve` algorithms.
+## Use
 
-## Design loop
+```sh
+python -m pip install -e .
+python -m protein_memory.workflows.h34.h34b_continuous --help
+protea-continuous status --service /data/tyy/protea/experiments/protea-h34b-skill-distillation-20261013/continuous-v1
+```
 
-1. Construct conditioning context (target, fixed/redesigned regions, actual input
-   artifacts, evaluator); a parent is optional and must be actually consumed.
-2. Retrieve prior design cases with sources, outcomes and counterexamples.
-3. Let the design Agent choose an operation or an optional bias.
-4. Evaluate with the registered tools and retain every attempted slot and failure.
-5. Update conditional hypotheses only from completed evidence.
+For the pre-existing server environment, use `scripts/continuous.sh status`. This uses this checkout's `src` without any experiment-specific Python overlay. Agent request/response generation remains orchestrated by the chat heartbeat. No model computation happens on import.
 
-### Current experimental bias path
+Other current workflow commands are available as `python -m protein_memory.workflows.h34.<module> --help`, including `h34_campaign`, `h34_experiment`, `h34b_iterative`, and `h34b_distill`. Configured native computation requires the previously registered model/tool runtimes; source cleanup does not rerun scientific experiments. `h34_shared_admission` preserves the recorded H34b resource amendment and remains specific to its registered host and placement.
 
-`src/protein_memory/memory/design_bias.py` owns the shared H7 bias schema,
-Agent prompts, editable-position checks, evidence-ID checks, sampler conversion
-and isolated ledger. `benchmarks/agent_bias_v1` owns the registered experiment,
-tool execution, Laya/Dream scheduling and budget. Its `bias.py` is an import shim,
-not a second implementation. Existing frozen experiment copies remain unchanged.
+## Validation
 
-Agent-authored preferences use `b = temperature * strength * log(weight)` for
-MPNN. The Agent may decline them. Relative weights are **sampling preferences**,
-not measured success probabilities. Candidate versions are not automatically
-validated or published. Laya/Dream remain in the explicit full-system runner;
-ordinary conversations do not trigger them. The current simplified CLI does not
-claim to expose that experimental lifecycle as a production API.
+```sh
+PYTHONPATH=src python -m pytest -q
+```
 
-## What the evidence supports
+Development tests need pytest, FastAPI/HTTPX, NumPy, SciPy and Gemmi. Optional live EverOS, ESM and MCP checks require their own dependencies or explicit configuration. See `docs/REORGANIZATION.md` for actual verification results and recovery instructions.
 
-- Historical text access improved A20 in three same-target warm-start repeats
-  (mean 13.62% lower); this does not prove unseen-target generalization.
-- Native sequence/structure retrieval is retained as a core research capability;
-  a stable advantage over strong text memory has not been established here.
-- Old broad residue-class tips and replay preferences have not shown reliable
-  improvement and are excluded from the new default Agent interface.
-- The latest Agent-learned amino-acid bias is **experimental**, not proven useful.
-- Provenance, identity isolation and budget checks have engineering evidence;
-  passing these checks is not biological efficacy.
+## Evidence status
 
-## Compatibility and reproduction
-
-Historical algorithms, old import aliases and benchmark launchers are not current
-API choices. They remain in place because registered H5 work still hashes main
-source files. H6/H7 run isolated snapshots. Do not delete or migrate those bytes
-while their registrations are active. Never rerun a historical launcher as part
-of upgrading the API.
-
-`protein-memory-legacy` (after install), or `python -m protein_memory`, explicitly
-accesses the old interface. Native backend setup and historical API documentation
-are preserved in [the legacy guide](docs/LEGACY_GUIDE_20261005.md); its former
-candidate-promotion and gate descriptions do not define current defaults.
-
-See [the simplification record](docs/SIMPLIFICATION_20261005.md) for the exact
-boundary and remaining cleanup. No experiment, raw evidence or negative result
-is deleted by this change.
+Continuous Dream has no total round cap; two independent lanes resume on new authorized training evidence. Reused development feedback is adaptive evidence, not an independent test. Existing audits and heldout records are excluded from continuous adaptation. This cleanup changes source organization and import paths, not result contents, model settings or scientific conclusions.

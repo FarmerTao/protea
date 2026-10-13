@@ -1,12 +1,14 @@
-# Source organization
+# Source layout
 
-Implementation files live in six directories:
+- `storage/`: immutable evidence, EverOS client and store compatibility.
+- `memory/`: governance, evolution, Dream procedure construction and advisory retrieval.
+- `retrieval/`: sequence/structure representations and indexes.
+- `judging/`: typed Laya/Jev-compatible judgments and local serving.
+- `adapters/`: tool schema/dispatcher, remote client, design and Harness integration.
+- `diagnostics/`: telemetry, manifests and recorded-tree replay diagnostics.
 
-- storage: evidence and memory backends
-- memory: governance, evolution, Dream and loss trials
-- retrieval: representations and search indexes
-- judging: judgment client and Laya service
-- adapters: Agent tools, Harness, HTTP and EverOS integration
-- diagnostics: telemetry and experiment manifests
-
-Root module symlinks preserve existing imports and frozen experiment source hashes. They are links to the implementation files, not duplicated source. Group imports resolve to the same module objects, preserving monkeypatch compatibility. Keep these links while existing frozen experiments reference them. Editing a grouped file also changes its root compatibility path: do not edit runtime behavior during a frozen experiment.
+`__init__.py` exposes the public API. Its `_LEGACY_MODULES` table maps old imports
+(e.g. `protein_memory.evolution`) to the same canonical module object. New code
+must import from the subpackages. `__main__.py` and `server.py` remain CLI/MCP
+entry points; `laya_server.py` and `offline_dream.py` are thin legacy launch shims.
+No database migration or import-time model initialization is introduced.
