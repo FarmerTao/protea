@@ -11,10 +11,10 @@ if not __package__:
 import argparse
 from pathlib import Path
 
-from .h34_common import exclusive, read, digest, utcnow
-from .h34_native import ref, verify
-from .h34_3di import ThreeDiExtractor
-from .h34_storage_pipeline import exact_interface
+from ..discovery.common import exclusive, read, digest, utcnow
+from .infrastructure.native import ref, verify
+from .structure_3di import ThreeDiExtractor
+from .storage_pipeline import exact_interface
 from protein_memory.storage.cards import EvidenceCardStore
 from protein_memory.storage.compression import ChainwiseFoldcomp, FoldcompCodec
 
@@ -91,5 +91,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
     args = parser.parse_args()
-    from .h34_native import canonical
+    from .infrastructure.native import canonical
     print(canonical(run(read(args.config))))

@@ -1,7 +1,7 @@
 """Synthetic checks for CDR scope, source-only calibration and joint novelty."""
 import copy
 import pytest
-from protein_memory.workflows.h34 import h34_cdr as cdr
+from protein_memory.workflows.protein import cdr
 
 
 def mapping(sequence='ACDEFG', positions=((0,1),(3,),(5,))):

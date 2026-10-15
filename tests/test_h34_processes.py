@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from protein_memory.workflows.h34 import h34_processes as processes
+from protein_memory.workflows.protein.infrastructure import processes
 
 
 @pytest.fixture

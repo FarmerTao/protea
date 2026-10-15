@@ -18,8 +18,8 @@ from pathlib import Path
 import subprocess
 import time
 
-from .h34_common import exclusive, utcnow
-from .h34_native import prepare_sources, ref
+from .common import exclusive, utcnow
+from .infrastructure.native import prepare_sources, ref
 
 
 def configure(config):

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from protein_memory.workflows.h34 import h34_features as features
+from protein_memory.workflows.protein import features
 
 
 def saved(folder, name, value):

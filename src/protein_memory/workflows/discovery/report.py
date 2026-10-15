@@ -15,9 +15,9 @@ import csv
 import math
 from pathlib import Path
 
-from .h34_common import exclusive, read
-from .h34_replay import mean
-from . import h34_native as native
+from .common import exclusive, read
+from .replay import mean
+from ..protein.infrastructure import native
 
 ARMS = ('base', 'p', 'd', 'pd', 'retrieval_only', 'card_store_exact_fact_control')
 LABELS = dict(base='Base', p='P', d='D', pd='P+D', retrieval_only='Retrieval only',

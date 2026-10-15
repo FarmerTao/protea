@@ -17,7 +17,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from . import h34_native as native
+from ..protein.infrastructure import native
 
 
 def preflight(root, runtime):
@@ -41,7 +41,8 @@ n.import_runtime(m['runtime_paths'])
 n.verify_imported_sources(m['source_files'])
 print('NATIVE_IMPORT_SOURCE_MATCH')
 ''' % (str(Path(__file__).with_name('h34_native.py')), str(root / 'source-manifest.json'))
-    modern_probe = '''from protein_memory.workflows.h34 import h34_features,h34_learning,h34_experiment,h34_storage_pipeline
+    modern_probe = '''from protein_memory.workflows.protein import features, storage_pipeline
+from protein_memory.workflows.discovery import learning, experiment
 from protein_memory.memory import falsifiable
 from protein_memory.retrieval import neighborhood
 from protein_memory.storage import cards,compression

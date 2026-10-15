@@ -5,8 +5,8 @@ import subprocess
 
 import pytest
 
-from protein_memory.workflows.h34 import h34_3di as three_di
-from protein_memory.workflows.h34.h34_features import ref
+from protein_memory.workflows.protein import structure_3di as three_di
+from protein_memory.workflows.protein.features import ref
 
 
 class Runner:

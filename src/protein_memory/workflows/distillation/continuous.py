@@ -21,8 +21,8 @@ import json
 from pathlib import Path
 import uuid
 
-from .h34b_distill import checked, normalize, sha
-from .h34b_iterative import durable
+from .distill import checked, normalize, sha
+from .iterative import durable
 from protein_memory.memory.two_path_distillation import (
     cluster_interfaces, make_requests, read, replay_skill, validate_responses, write_new,
 )

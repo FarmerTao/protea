@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from protein_memory.workflows.h34.h34_common import Journal, audit_journal
-from protein_memory.workflows.h34.h34_replay import run_episode, baseline_curves, evaluate_episode
+from protein_memory.workflows.discovery.common import Journal, audit_journal
+from protein_memory.workflows.discovery.replay import run_episode, baseline_curves, evaluate_episode
 
 CAT = {f"a{i}": dict(temperature=.1 + (i % 3) * .1, strength=(i % 2) * .5,
                       site_scope="all_cdr" if i % 2 else "contact_cdr", mode="none") for i in range(1, 10)}

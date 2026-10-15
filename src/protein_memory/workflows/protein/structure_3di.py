@@ -26,7 +26,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from .h34_features import digest, exclusive, ref, verify
+from .features import digest, exclusive, ref, verify
 
 
 SCHEMA='h34-3di-v1'

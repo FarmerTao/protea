@@ -23,7 +23,7 @@ import subprocess
 import sys
 import time
 
-from . import h34_processes as processes
+from . import processes
 
 
 class WitnessError(RuntimeError):

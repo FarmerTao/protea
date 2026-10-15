@@ -21,7 +21,7 @@ import re
 import time
 import uuid
 
-from . import h34_native as native
+from .infrastructure import native
 from protein_memory.storage.cards import EvidenceCardStore, quantize_plddt, dequantize_plddt, interface_pae
 from protein_memory.storage.compression import ChainwiseFoldcomp, FoldcompCodec
 
@@ -442,7 +442,7 @@ def main():
     args=parser.parse_args(); config=native.read(args.config)
     three_di=None
     if config.get('foldseek'):
-        from .h34_3di import ThreeDiExtractor
+        from .structure_3di import ThreeDiExtractor
         three_di=ThreeDiExtractor(Path(config['root'])/'3di',foldseek=config['foldseek'])
     pipeline=H34StoragePipeline(config['root'],native_registration_receipt=config['native_registration_receipt'],
                                 foldcomp=config['foldcomp'],three_di_extractor=three_di)

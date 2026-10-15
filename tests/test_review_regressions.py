@@ -7,8 +7,8 @@ import pytest
 
 from protein_memory.judging.judgment import LayaJudgment
 from protein_memory.memory import two_path_distillation as distill
-from protein_memory.workflows.h34 import h34_native as native
-from protein_memory.workflows.h34.h34b_iterative import durable
+from protein_memory.workflows.protein.infrastructure import native
+from protein_memory.workflows.distillation.iterative import durable
 
 QUESTIONS={'decision':dict(type='choice',criteria={'promote':'Promote','hold':'Hold'})}
 

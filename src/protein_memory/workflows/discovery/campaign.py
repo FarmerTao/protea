@@ -16,10 +16,10 @@ import signal
 import subprocess
 import sys
 
-from .h34_common import exclusive, status, utcnow
-from .h34_experiment import configuration
-from .h34_processes import process_identity
-from . import h34_native as native
+from .common import exclusive, status, utcnow
+from .experiment import configuration
+from .infrastructure.processes import process_identity
+from ..protein.infrastructure import native
 
 
 def run(path):

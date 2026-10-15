@@ -51,7 +51,7 @@ def training_sources(root):
 
 def interface_geometry(panel):
     import gemmi
-    from .h34_features import _native_manifest, structure_chains
+    from ..protein.features import _native_manifest, structure_chains
     inp = panel["original"]["retrieval_input"]
     manifest, _, hierarchy = _native_manifest(inp, panel["input"]["target"], structure_chains)
     mapping = checked(inp["prepared_chain_mapping"])
@@ -158,7 +158,7 @@ def prepare(source_root, output):
             raise ValueError("Registered input changed")
         rows.append(normalize(raw, sources[i]))
     clustering = cluster_interfaces(rows)
-    from .h34_native import ACTIONS as catalog
+    from .infrastructure.native import ACTIONS as catalog
     requests = make_requests(rows, clustering, catalog)
     write_new(output / "DISCOVERY.json", rows)
     write_new(output / "INTERFACE_CLUSTERS.json", clustering)

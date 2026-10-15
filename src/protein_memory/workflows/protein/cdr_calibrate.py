@@ -15,8 +15,8 @@ from datetime import datetime,timezone
 import json
 from pathlib import Path
 
-from .h34_cdr import calibrate,cosine_distance
-from .h34_features import digest,exclusive,read_ref,ref,runtime_index,source_record,verify
+from .cdr import calibrate,cosine_distance
+from .features import digest,exclusive,read_ref,ref,runtime_index,source_record,verify
 
 
 def calibration(config):

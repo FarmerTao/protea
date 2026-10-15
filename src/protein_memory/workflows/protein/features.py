@@ -25,7 +25,7 @@ from pathlib import Path
 import subprocess
 
 from protein_memory.retrieval.neighborhood import collect_channel_hits, fit_condition_scaler, retrieve_neighbors, _interface_hit
-from .h34_cdr import REGIONS, SCOPE as CDR_SCOPE, ScopedESM, cluster_contexts
+from .cdr import REGIONS, SCOPE as CDR_SCOPE, ScopedESM, cluster_contexts
 
 
 FEATURE_NAMES = ('contact_fraction', 'coverage', 'mean_alternative_probability',

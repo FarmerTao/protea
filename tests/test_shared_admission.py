@@ -1,6 +1,6 @@
 from pathlib import Path
 import pytest
-from protein_memory.workflows.h34 import h34_shared_admission as shared
+from protein_memory.workflows.protein.infrastructure import shared_admission as shared
 
 
 @pytest.mark.parametrize('used,free,expected', [(42553,38600,True),(42843,38310,True),

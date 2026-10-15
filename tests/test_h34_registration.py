@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from protein_memory.workflows.h34 import h34_experiment as experiment
-from protein_memory.workflows.h34 import h34_native as native
-from protein_memory.workflows.h34 import h34_register_study as registration
-from protein_memory.workflows.h34.h34_common import verify_sources
+from protein_memory.workflows.discovery import experiment
+from protein_memory.workflows.protein.infrastructure import native
+from protein_memory.workflows.discovery import register_study as registration
+from protein_memory.workflows.discovery.common import verify_sources
 
 
 def save(path, value):

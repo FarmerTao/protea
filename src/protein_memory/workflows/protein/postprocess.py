@@ -12,10 +12,10 @@ if not __package__:
 import argparse
 from pathlib import Path
 
-from . import h34_native as native
-from .h34_experiment import PanelBank, configuration
-from .h34_compression_recall import audit_compression_recall
-from .h34_report import report
+from .infrastructure import native
+from .experiment import PanelBank, configuration
+from .compression_recall import audit_compression_recall
+from .report import report
 from protein_memory.storage.compression import ChainwiseFoldcomp, FoldcompCodec
 
 

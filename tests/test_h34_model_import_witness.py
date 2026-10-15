@@ -8,7 +8,7 @@ import types
 
 import pytest
 
-from protein_memory.workflows.h34 import h34_model_import_witness as witness
+from protein_memory.workflows.protein.infrastructure import model_import as witness
 
 
 WORKER = '''import sys

@@ -536,7 +536,7 @@ def configuration_environment(config):
         cpu = config['cpu_configuration']
         for key in ('receipt', 'bridge', 'launcher'):
             verify(cpu[key])
-        from .h34_cpu_config import validate_receipt
+        from .infrastructure.cpu_config import validate_receipt
         validate_receipt(cpu['receipt']['path'], cpu['receipt']['sha256'])
         return dict(CUDA_VISIBLE_DEVICES='', H34_CPU_CONFIG_RECEIPT=cpu['receipt']['path'],
                     H34_CPU_CONFIG_SHA256=cpu['receipt']['sha256'], WANDB_MODE='disabled',
@@ -731,7 +731,7 @@ def verify_runtime_architecture(manifest, gpu_uuid):
     info = manifest.get('configuration_hardware_query', {})
     if info.get('mode') != 'cpu_declared_architecture':
         return
-    from .h34_cpu_config import validate_receipt
+    from .infrastructure.cpu_config import validate_receipt
     receipt = info['receipts']['receipt']
     declared = validate_receipt(receipt['path'], receipt['sha256'])
     expected = declared['architecture']
@@ -764,7 +764,7 @@ def native_backend(reg, spec, gpu_uuid=None):
         raise ValueError('Native registration differs from frozen H34 study')
     # Install ownership before any runtime import can launch a native child.
     # The scheduler supplies the per-input directory and inherited GPU lease.
-    from .h34_processes import install
+    from .infrastructure.processes import install
     install()
     manifest = reg['source_manifest']; validate_manifest(manifest)
     verify_runtime_architecture(manifest, select_gpu(reg, gpu_uuid))

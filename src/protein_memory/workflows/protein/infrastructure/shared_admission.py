@@ -84,9 +84,9 @@ def transform(function, replacements):
 
 
 def install():
-    from . import h34_scheduler as scheduler
-    from . import h34_experiment as experiment
-    from . import h34_report as report
+    from ...discovery import scheduler
+    from ...discovery import experiment
+    from ...discovery import report
     config, registration = experiment.configuration(ROOT / 'EXPERIMENT.json')
     placement()
     if hashlib.sha256((ROOT / 'EXPERIMENT.json').read_bytes()).hexdigest() != CONFIG_SHA:
@@ -133,9 +133,9 @@ def require_zero_calls():
 
 
 def validate_handoff():
-    from .h34_common import read
-    from .h34_processes import process_identity
-    from . import h34_native as native
+    from .common import read
+    from .infrastructure.processes import process_identity
+    from . import native
     audit_path = ROOT / 'amendments/shared-admission-v1/HANDOFF.json'
     audit = read(audit_path)
     if audit.get('status') != 'zero_call_waiter_closed' or audit.get('config_sha256') != CONFIG_SHA:
@@ -156,9 +156,9 @@ def validate_handoff():
 
 
 def campaign(config, edits):
-    from .h34_common import exclusive, read, status, utcnow
-    from .h34_processes import process_identity
-    from . import h34_native as native
+    from .common import exclusive, read, status, utcnow
+    from .infrastructure.processes import process_identity
+    from . import native
     require_zero_calls()
     handoff = validate_handoff()
     folder = ROOT / 'campaign-shared07-v1'
@@ -206,8 +206,8 @@ def main():
             os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]])
         # Native workers must not import the canonical feature/learning package
         # before their unchanged legacy runtime imports.
-        from . import h34_native as native
-        from .h34_common import verify_sources
+        from . import native
+        from .common import verify_sources
         placement()
         verify_sources(native.read(ROOT / 'EXPERIMENT.json')['sources'])
         claim = native.read(ROOT / 'campaign-shared07-v1/campaign.claim.json')
@@ -219,9 +219,9 @@ def main():
     parser.add_argument('mode', choices=['preflight', 'campaign', 'acquire-training', 'learn', 'acquire-heldout', 'evaluate', 'report'])
     args = parser.parse_args()
     config, reg, edits = install()
-    from . import h34_native as native
+    from . import native
     if args.mode == 'preflight':
-        from . import h34_scheduler as scheduler
+        from ...discovery import scheduler
         require_zero_calls()
         result = dict(status='passed', source_edits=edits, scientific_calls=0,
                       min_free_mib=MIN_FREE_MIB, gpu_samples=[scheduler.gpu_sample(g) for g in reg['gpu_uuids']])
@@ -235,10 +235,10 @@ def main():
         if claim['edits'] != json.loads(json.dumps(edits)):
             raise ValueError('Resource amendment transform mismatch')
         if args.mode == 'report':
-            from . import h34_postprocess
+            from .. import postprocess
             result = h34_postprocess.run(ROOT / 'EXPERIMENT.json')
         else:
-            from . import h34_experiment
+            from ...discovery import experiment
             result = h34_experiment.run(ROOT / 'EXPERIMENT.json', args.mode)
     print(native.canonical(dict(status=result.get('status', 'complete'), mode=args.mode,
                                 **({'preflight': result} if args.mode == 'preflight' else {}))))

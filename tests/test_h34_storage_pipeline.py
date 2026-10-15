@@ -9,8 +9,8 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from unittest.mock import patch
 
-from protein_memory.workflows.h34 import h34_native as native
-from protein_memory.workflows.h34.h34_storage_pipeline import H34StoragePipeline, pack_confidence, write_once
+from protein_memory.workflows.protein.infrastructure import native
+from protein_memory.workflows.protein.storage_pipeline import H34StoragePipeline, pack_confidence, write_once
 
 
 def write(path, value):

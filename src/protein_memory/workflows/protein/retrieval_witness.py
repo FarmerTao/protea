@@ -19,7 +19,7 @@ import json
 from pathlib import Path
 
 from protein_memory.retrieval.neighborhood import collect_channel_hits, fit_condition_scaler, retrieve_neighbors
-from .h34_features import (FEATURE_NAMES, digest, exclusive, read_ref, ref, runtime_index,
+from .features import (FEATURE_NAMES, digest, exclusive, read_ref, ref, runtime_index,
                           source_record, verify)
 
 

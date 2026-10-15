@@ -17,7 +17,7 @@ import argparse
 import json
 from pathlib import Path
 
-from .h34b_distill import checked, normalize, sha, training_sources
+from .distill import checked, normalize, sha, training_sources
 from protein_memory.memory.two_path_distillation import (
     cluster_interfaces, make_requests, read, replay_skill, validate_responses, write_new,
 )
@@ -73,7 +73,7 @@ def prepare(source_root, output, max_rounds):
                 audit_previously_exposed=True, max_rounds=max_rounds)
     discovery = load_rows(meta, ids["discovery"], (1,2,3))
     clusters = cluster_interfaces(discovery)
-    from .h34_native import ACTIONS as catalog
+    from .infrastructure.native import ACTIONS as catalog
     write_new(output/"DISCOVERY.json", discovery)
     write_new(output/"INTERFACE_CLUSTERS.json", clusters)
     meta.update(discovery_sha256=sha(output/"DISCOVERY.json"), clusters_sha256=sha(output/"INTERFACE_CLUSTERS.json"), catalog=catalog)

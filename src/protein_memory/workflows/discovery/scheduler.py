@@ -22,9 +22,9 @@ import subprocess
 import threading
 import time
 
-from .h34_common import append, digest, read, sha, status, utcnow, verify_sources
-from . import h34_native as native
-from . import h34_processes as processes
+from .common import append, digest, read, sha, status, utcnow, verify_sources
+from ..protein.infrastructure import native
+from ..protein.infrastructure import processes
 
 CAPS = {'backbone': 40, 'mpnn': 400, 'fold': 400}
 MAX_CONCURRENT_GPUS = 2

@@ -1,6 +1,6 @@
 """The source engineering witness retains unavailable geometry without inventing atoms."""
 import pytest
-from protein_memory.workflows.h34 import h34_storage_witness as witness
+from protein_memory.workflows.protein import storage_witness as witness
 
 
 def test_source_interface_ambiguity_is_explicit_unavailable(monkeypatch):

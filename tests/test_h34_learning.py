@@ -130,7 +130,7 @@ class AvailabilityTests(unittest.TestCase):
 class LearningTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from protein_memory.workflows.h34 import h34_learning
+        from protein_memory.workflows.discovery import learning
         cls.driver = h34_learning
 
     def test_five_rounds_commit_then_lookup_and_freeze_without_confirmation(self):

@@ -14,9 +14,9 @@ import copy
 from pathlib import Path
 import re
 
-from . import h34_native as native
-from .h34_experiment import configuration
-from .h34_scheduler import THREAD_VARS, native_counts, verify_study
+from ..protein.infrastructure import native
+from .experiment import configuration
+from .scheduler import THREAD_VARS, native_counts, verify_study
 
 WARM_PYTHON='/data/tyy/protea-diffusion-loop-20261003/local-memory-runtime/laya-venv/bin/python'
 PREVIOUS_ROOT='/data/tyy/protea-h33-live-20261012'

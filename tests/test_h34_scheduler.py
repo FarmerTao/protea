@@ -8,8 +8,8 @@ import subprocess
 from unittest.mock import patch
 
 import pytest
-from protein_memory.workflows.h34 import h34_native as native
-from protein_memory.workflows.h34 import h34_scheduler as scheduler
+from protein_memory.workflows.protein.infrastructure import native
+from protein_memory.workflows.discovery import scheduler
 
 
 def write(path, value):

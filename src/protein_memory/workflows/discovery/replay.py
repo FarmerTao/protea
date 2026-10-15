@@ -17,7 +17,7 @@ import copy
 import itertools
 import math
 
-from .h34_common import digest
+from .common import digest
 from protein_memory.memory.falsifiable import validate_query
 
 ARMS = ("base", "p", "d", "pd")

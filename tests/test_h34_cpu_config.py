@@ -7,7 +7,7 @@ import types
 
 import pytest
 
-from protein_memory.workflows.h34 import h34_cpu_config as bridge
+from protein_memory.workflows.protein.infrastructure import cpu_config as bridge
 
 
 SYNTHETIC_CLI = '''from __future__ import annotations

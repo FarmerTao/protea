@@ -21,16 +21,16 @@ import sqlite3
 from collections import defaultdict
 from pathlib import Path
 
-from .h34_common import append, digest, exclusive, read, sha, utcnow, verify_sources, Journal, audit_journal
-from . import h34_native as native
-from .h34_features import runtime_index
-from .h34_learning import learn_study, snapshot_advice
-from .h34_replay import ARMS, run_episode, evaluate_episode, baseline_curves, mean, observation, finite
+from .common import append, digest, exclusive, read, sha, utcnow, verify_sources, Journal, audit_journal
+from ..protein.infrastructure import native
+from ..protein.features import runtime_index
+from .learning import learn_study, snapshot_advice
+from .replay import ARMS, run_episode, evaluate_episode, baseline_curves, mean, observation, finite
 from protein_memory.memory.falsifiable import validate_query
 from protein_memory.storage.cards import EvidenceCardStore
-from .h34_storage_pipeline import H34StoragePipeline
-from .h34_3di import ThreeDiExtractor
-from .h34_scheduler import run_phase, verify_learning
+from ..protein.storage_pipeline import H34StoragePipeline
+from ..protein.structure_3di import ThreeDiExtractor
+from .scheduler import run_phase, verify_learning
 
 
 COHORT = {"PDL1": "seen_target", "HER2": "seen_target", "IL7RA": "seen_target",

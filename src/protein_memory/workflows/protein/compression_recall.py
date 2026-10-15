@@ -18,7 +18,7 @@ import math
 from pathlib import Path
 import re
 
-from .h34_features import CachedFoldseek, digest, exclusive, ref, verify
+from .features import CachedFoldseek, digest, exclusive, ref, verify
 from protein_memory.retrieval.neighborhood import _interface_hit, _manifest_roles
 from protein_memory.retrieval.protein import FoldseekSearch
 from protein_memory.storage.compression import (

@@ -7,7 +7,7 @@ requires-python = ">=3.10"
 dependencies = []
 
 [project.scripts]
-protea-continuous = "protein_memory.workflows.h34.h34b_continuous:main"
+protea-continuous = "protein_memory.workflows.distillation.continuous:main"
 protein-memory = "protein_memory.__main__:main"
 protein-memory-laya = "protein_memory.laya_server:main"
 

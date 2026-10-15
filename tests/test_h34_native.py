@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from protein_memory.workflows.h34 import h34_native as native
+from protein_memory.workflows.protein.infrastructure import native
 
 
 class FakeBackend:

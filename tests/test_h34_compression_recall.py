@@ -7,8 +7,8 @@ import shlex
 
 import pytest
 
-from protein_memory.workflows.h34 import h34_compression_recall as audit
-from protein_memory.workflows.h34.h34_features import digest, ref
+from protein_memory.workflows.protein import compression_recall as audit
+from protein_memory.workflows.protein.features import digest, ref
 from protein_memory.storage.cards import EvidenceCardStore
 from protein_memory.storage.compression import ChainwiseFoldcomp, gemmi_chains
 

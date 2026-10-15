@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from protein_memory.workflows.h34 import h34_experiment as experiment
-from protein_memory.workflows.h34 import h34_native as native
-from protein_memory.workflows.h34.h34_common import digest, exclusive, read
+from protein_memory.workflows.discovery import experiment
+from protein_memory.workflows.protein.infrastructure import native
+from protein_memory.workflows.discovery.common import digest, exclusive, read
 from test_h34_learning import SealedFixture
 
 
@@ -116,7 +116,7 @@ def test_changed_training_corpus_is_rejected_before_any_final_feedback(tmp_path)
 def test_real_card_roundtrip_preserves_base_actions_scores_and_missing_facts(tmp_path):
     import sqlite3
     from test_h34_replay import QUERY,CAT,EMPTY,table,observed,execute
-    from protein_memory.workflows.h34.h34_replay import run_episode
+    from protein_memory.workflows.discovery.replay import run_episode
     facts=table();facts['a1']=observed('a1',None)
     base,_,_=execute(data=facts)
     control=experiment.ExactFactCardControl(tmp_path/'card-control')
@@ -168,7 +168,7 @@ def test_missing_original_writes_incomplete_report_and_stops_before_learning(tmp
 
 def test_summary_keeps_primary_secondary_and_missingness_denominators_separate():
     from test_h34_replay import CAT,observed,execute
-    from protein_memory.workflows.h34.h34_replay import evaluate_episode
+    from protein_memory.workflows.discovery.replay import evaluate_episode
     values={a:observed(a,.05 if a=='a1' else .15) for a in CAT}|{'reference':observed('reference',.2)}
     episode,_,_=execute(data=values)
     missing=copy.deepcopy(values);missing['a1']=observed('a1',None)

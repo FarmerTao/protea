@@ -2,7 +2,7 @@
 import copy
 import pytest
 
-from protein_memory.workflows.h34.h34_report import aggregate, diagnostics, charged_costs
+from protein_memory.workflows.discovery.report import aggregate, diagnostics, charged_costs
 
 
 def row(lineage, identity, regret):
