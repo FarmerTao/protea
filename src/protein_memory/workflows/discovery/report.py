@@ -6,7 +6,7 @@ if not __package__:
     import sys as _sys
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[3]))
-    __package__ = "protein_memory.workflows.h34"
+    __package__ = "protein_memory.workflows.discovery"
 
 
 import argparse
@@ -257,7 +257,7 @@ def report(root):
     exclusive(folder/'descriptive-report.claim.json',dict(evaluation=native.ref(folder/'EVALUATION.json')))
     evaluation=read(folder/'EVALUATION.json')
     curves=aggregate(evaluation['rows'])+aggregate_baselines(evaluation['baselines'])
-    value=dict(schema='h34-descriptive-report-v1', root=str(root), evaluation=native.ref(folder/'EVALUATION.json'),
+    value=dict(schema='protein-memory-descriptive-report-v2', root=str(root), evaluation=native.ref(folder/'EVALUATION.json'),
         curves=curves, diagnostics=diagnostics(evaluation['rows'],evaluation['retrievals']),
         acquisition=acquisition(root), learning=learning_summary(read(root/'FROZEN_LEARNING.json')),
         inference='descriptive only; no hypothesis test, confidence interval, or selected best checkpoint',

@@ -10,7 +10,7 @@ if not __package__:
     import sys as _sys
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[3]))
-    __package__ = "protein_memory.workflows.h34"
+    __package__ = "protein_memory.workflows.discovery"
 
 
 import copy
@@ -189,7 +189,7 @@ def run_episode(query, catalog, advice, arm, measure, commit, *, steps=8):
                           action_id=action, measured_utility=result["utility"],
                           squared_prediction_error=((choice["predicted_utility"] - result["utility"]) ** 2)
                           if result["status"] == "measured" else None))
-    result = dict(schema="h34-policy-episode-v1", policy_kind="deterministic_feedback_kernel",
+    result = dict(schema="protein-memory-policy-episode-v2", policy_kind="deterministic_feedback_kernel",
                   arm=arm, query_sha256=digest(query), group=query["group"],
                   context_id=query["context_id"], catalog_action_ids=list(catalog),
                   logical_calls=len(feedback), provider_calls=0, status="complete",

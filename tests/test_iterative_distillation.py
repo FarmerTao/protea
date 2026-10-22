@@ -99,7 +99,7 @@ def test_numeric_equivalent_predicates_do_not_escape_duplicate_detection():
 def runner(tmp_path, monkeypatch):
     from pathlib import Path
     from protein_memory.memory.two_path_distillation import write_new
-    module=importlib.import_module('protein_memory.workflows.h34.h34b_iterative')
+    module=importlib.import_module('protein_memory.workflows.distillation.iterative')
     d,v,c=panels()
     write_new(tmp_path/'DISCOVERY.json',d)
     write_new(tmp_path/'INTERFACE_CLUSTERS.json',c)

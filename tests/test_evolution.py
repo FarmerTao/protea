@@ -78,6 +78,29 @@ def candidate(m):
         ).fetchone()[0]
 
 
+def test_status_exposes_lifecycle_and_learning(memory):
+    m = memory
+    pair(m, 1)
+    status = m.status()
+    assert status["learning_degraded"] is False
+    assert status["learning_provider"] == "laya"
+    assert status["lifecycle_stats"]["observations_recorded"] >= 1
+    # Regression: consolidate must write an audit row so last_consolidation is populated.
+    assert status["lifecycle_stats"]["last_consolidation"] is not None
+
+
+def test_learning_degraded_without_laya(tmp_path, everos_server):
+    m = MemoryStore(
+        tmp_path / "no-laya.db",
+        scope="no-laya",
+        base_url=everos_server["url"],
+        judgment=LayaJudgment(base_url=""),
+    )
+    status = m.status()
+    assert status["learning_degraded"] is True
+    assert status["learning_provider"] == "rules"
+
+
 def test_lesson_counts_and_counterexample_withdrawal(memory):
     m = memory
     pair(m, 1)

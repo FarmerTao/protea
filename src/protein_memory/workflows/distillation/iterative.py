@@ -10,7 +10,7 @@ if not __package__:
     import sys as _sys
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[3]))
-    __package__ = "protein_memory.workflows.h34"
+    __package__ = "protein_memory.workflows.distillation"
 
 
 import argparse
@@ -68,7 +68,7 @@ def prepare(source_root, output, max_rounds):
     inputs, sources = training_sources(source_root)
     ids = {name: sorted(i for i, x in inputs.items() if x["round"] in rounds)
            for name, rounds in (("discovery", (1,2,3)), ("validation", (4,)), ("audit", (5,)))}
-    meta = dict(schema="h34b-iterative-v1", source_root=str(source_root), training_sources=sources,
+    meta = dict(schema="protein-memory-iterative-distill-v2", source_root=str(source_root), training_sources=sources,
                 partitions=ids, original_heldout_used=False, new_native_calls=0,
                 audit_previously_exposed=True, max_rounds=max_rounds)
     discovery = load_rows(meta, ids["discovery"], (1,2,3))

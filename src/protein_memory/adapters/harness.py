@@ -87,11 +87,17 @@ class HarnessBackend:
         base_url: str | None = None,
         method: str | None = None,
         store_factory=None,
+        conversation_backend=None,
+        conversation_app_id: str = "protea",
+        workflow_app_id: str = "protea-workflow",
     ):
         self.path, self.user_id, self.agent_id = path, user_id, agent_id
         self.app_id, self.project_id = app_id, project_id
         self.base_url, self.method = base_url, method
         self.store_factory = store_factory or configured_store
+        self.conversation_backend = conversation_backend
+        self.conversation_app_id = conversation_app_id
+        self.workflow_app_id = workflow_app_id
 
     def _store(self, app_id, project_id):
         return self.store_factory(
@@ -200,3 +206,31 @@ def make_backend(ctx):
         base_url=ctx.config.get("everos_url"),
         method=ctx.config.get("method"),
     )
+def conversation_backend(ctx, base_url, project_id):
+    """Reuse native EverOS User/Agent extraction without starting another server."""
+    from opendde_harness.plugin.context import PluginContext
+    from opendde_harness.plugin.memory.longterm.backend import LongTermMemoryBackend, _HttpMemoryAdapter
+
+    app = ctx.config.get("conversation_app_id", "protea")
+    design_app = ctx.config.get("app_id", "protein-design")
+    if not isinstance(app, str) or not app.strip():
+        raise ValueError("conversation_app_id must be a non-empty string")
+    if app == design_app:
+        raise ValueError("Conversation and Design app IDs must differ")
+    config = {
+        "base_url": base_url,
+        "app_id": app,
+        "project_id": project_id,
+        "flush_every_turns": ctx.config.get("flush_every_turns", 1),
+    }
+    context = PluginContext(config=config, services=ctx.services, logger=ctx.logger)
+    backend = LongTermMemoryBackend(
+        context,
+        adapter=_HttpMemoryAdapter(
+            base_url,
+            timeout_s=float(ctx.config.get("timeout", 360)),
+        ),
+    )
+    backend._validate_identity()
+    return backend
+

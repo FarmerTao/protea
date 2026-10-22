@@ -6,7 +6,7 @@ if not __package__:
     import sys as _sys
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[3]))
-    __package__ = "protein_memory.workflows.h34"
+    __package__ = "protein_memory.workflows.discovery"
 
 
 import argparse
@@ -18,7 +18,7 @@ import sys
 
 from .common import exclusive, status, utcnow
 from .experiment import configuration
-from .infrastructure.processes import process_identity
+from ..protein.infrastructure.processes import process_identity
 from ..protein.infrastructure import native
 
 
@@ -51,7 +51,7 @@ def run(path):
         exclusive(folder/(phase+'.result.json'),record)
         if record['returncode']!=0: break
     complete=len(records)==len(phases) and all(r['returncode']==0 for r in records)
-    result=dict(schema='h34-campaign-terminal-v1',status='complete' if complete else 'incomplete',
+    result=dict(schema='protein-memory-campaign-terminal-v2',status='complete' if complete else 'incomplete',
                 phases=records,finished_at=utcnow(),scientific_reruns=False)
     exclusive(folder/'terminal.json',result)
     status(folder/'controller.json',result)

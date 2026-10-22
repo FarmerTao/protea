@@ -11,7 +11,7 @@ if not __package__:
     import sys as _sys
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[3]))
-    __package__ = "protein_memory.workflows.h34"
+    __package__ = "protein_memory.workflows.discovery"
 
 
 import argparse
@@ -46,7 +46,7 @@ class IncompleteStudyError(RuntimeError):
 
 
 def incomplete_study(root, config, phase, identity, receipt, reason):
-    report=dict(schema="h34-incomplete-study-v1",status="incomplete",native_phase=phase,
+    report=dict(schema="protein-memory-incomplete-study-v2",status="incomplete",native_phase=phase,
         input_id=identity,source_panel=copy.deepcopy(receipt),reason=reason,
         config_sha256=digest(config),replacement_inputs=[],refilled_actions=[],rerun_requested=False,
         downstream_learning_and_evaluation_stopped=True,recorded_at=utcnow())
@@ -58,8 +58,8 @@ class ExactFactCardControl:
     """Lossless persisted facts only; no coordinate recall or learned advice."""
     def __init__(self, root):
         self.root=Path(root);self.root.mkdir(parents=True,exist_ok=True)
-        self.store=EvidenceCardStore(self.root/'cards.sqlite',scope='h34-exact-fact-control-v1',
-                                    trusted_producers={'h34-exact-fact-control':'v1'})
+        self.store=EvidenceCardStore(self.root/'cards.sqlite',scope='protein-memory-exact-fact-control-v1',
+                                    trusted_producers={'protein-memory-exact-fact-control':'v1'})
         self.events=[]
 
     def roundtrip(self, payload, *, kind):
@@ -77,7 +77,7 @@ class ExactFactCardControl:
         if path.exists():
             if read(path)!=document:raise ValueError('Exact-fact control source changed')
         else:exclusive(path,document)
-        card=self.store.ingest_receipt(path,expected_sha256=sha(path),producer='h34-exact-fact-control',
+        card=self.store.ingest_receipt(path,expected_sha256=sha(path),producer='protein-memory-exact-fact-control',
             object_id=kind+':'+digest(payload),context=dict(context_id=payload['context_id'],kind=kind),
             group_id=payload['group'],measurement_fields=measurements,text_fields={'exact_payload':'/exact_payload'},
             l0=dict(control=FACT_CONTROL,kind=kind,lossy_geometry_used=False))
@@ -124,7 +124,7 @@ def assert_base_equivalence(base, control):
 def configuration(path):
     value = read(path)
     root = Path(value["root"])
-    if value.get("schema") != "h34-experiment-v2" or not str(root).startswith("/data/"):
+    if value.get("schema") not in ("protein-memory-experiment-v3", "h34-experiment-v2") or not str(root).startswith("/data/"):
         raise ValueError("Registered H34 server-only experiment required")
     verify_sources(value["sources"])
     for key in ("native_registration", "scheduler", "features", "storage"):
@@ -328,7 +328,7 @@ def evaluate(config, reg, bank, learning):
                         exclusive(folder / "result.json", record)
                         audit_journal(folder / "events.jsonl")
                         rows.append(record)
-    value = dict(schema="h34-evaluation-v2",status="complete",rows=rows, baselines=baselines, retrievals=retrievals,
+    value = dict(schema="protein-memory-evaluation-v3",status="complete",rows=rows, baselines=baselines, retrievals=retrievals,
                  storage=bank.summaries, completed_at=utcnow(), native_limits=reg["limits"],
                  exact_fact_control_storage=exact_facts.summary(),
                  primary_metric="nine_action_oracle_minus_best_selected_action_reference_excluded",primary_budgets=[1,2],

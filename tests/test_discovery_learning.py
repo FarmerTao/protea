@@ -124,14 +124,14 @@ class HierarchyFixture(SealedFixture):
 
 class AvailabilityTests(unittest.TestCase):
     def test_learning_driver_exists(self):
-        self.assertIsNotNone(importlib.util.find_spec("protein_memory.workflows.h34.h34_learning"))
+        self.assertIsNotNone(importlib.util.find_spec("protein_memory.workflows.discovery.learning"))
 
 
 class LearningTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from protein_memory.workflows.discovery import learning
-        cls.driver = h34_learning
+        cls.driver = learning
 
     def test_five_rounds_commit_then_lookup_and_freeze_without_confirmation(self):
         source = SealedFixture()

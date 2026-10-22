@@ -280,6 +280,7 @@ class EverOSMemory:
         return record
 
     def status(self, memory_id: str | None = None) -> dict:
+        """Return memory system health and statistics. If memory_id provided, check specific record readiness."""
         health = self.client.request("/health")
         result = {
             "backend": "everos",
@@ -288,12 +289,62 @@ class EverOSMemory:
             "health": health,
             "candidate_limit": self.candidate_limit,
         }
+
+        # Lesson/skill derivation requires the local Laya judgment service. Without
+        # it, observations are still recorded but no lessons are derived.
+        judgment = self.evolution.judgment
+        laya_available = bool(judgment.base_url or judgment.transport)
+        result["learning_degraded"] = not laya_available
+        result["learning_provider"] = "laya" if laya_available else "rules"
+        result["judgment_model"] = judgment.model
+
+        # Add lifecycle statistics
         with self.evidence._db() as db:
             result["delivery_counts"] = dict(
                 db.execute(
                     "SELECT state, count(*) FROM everos_delivery WHERE scope=? GROUP BY state", (self.evidence.scope,)
                 ).fetchall()
             )
+            
+            # Count observations with evolution metadata
+            observations = db.execute(
+                "SELECT COUNT(*) FROM memories WHERE scope=? AND json_extract(payload, '$.metadata.evolution') IS NOT NULL",
+                (self.evidence.scope,)
+            ).fetchone()[0]
+            
+            # Count available skills
+            skills = db.execute(
+                "SELECT COUNT(*) FROM pm_evolution WHERE scope=? AND skill IS NOT NULL",
+                (self.evidence.scope,)
+            ).fetchone()[0]
+            
+            # Count lessons
+            lessons = db.execute(
+                "SELECT COUNT(*) FROM pm_evolution WHERE scope=? AND lesson IS NOT NULL",
+                (self.evidence.scope,)
+            ).fetchone()[0]
+            
+            # Get last consolidation time
+            last_consolidation = db.execute(
+                "SELECT MAX(created_at) FROM pm_audit WHERE scope=? AND action='consolidate'",
+                (self.evidence.scope,)
+            ).fetchone()[0]
+            
+            recommended = observations >= 20 and (last_consolidation is None or observations > skills * 10)
+            result["lifecycle_stats"] = {
+                "observations_recorded": observations,
+                "lessons_extracted": lessons,
+                "skills_available": skills,
+                "last_consolidation": last_consolidation,
+                "consolidation_recommended": recommended,
+            }
+            if recommended:
+                result["lifecycle_stats"]["recommendation"] = (
+                    f"Consolidation recommended: {observations} observations recorded against {skills} skills. "
+                    "observe already refreshes lessons automatically; use consolidate(retry_pending=true) to "
+                    "re-evaluate decisions Laya previously held."
+                )
+        
         if memory_id:
             item = self.get(memory_id)
             if memory_id.startswith("everos:"):

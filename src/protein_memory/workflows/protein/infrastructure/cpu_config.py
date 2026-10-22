@@ -39,7 +39,7 @@ import types
 
 
 PINNED_CLI_SHA256 = "56b1f311b8499cbee43ae79a6b5a1435cebe907923e8a7418c9e74e7e487c01b"
-MODULE_NAME = "h34_configuration_cli"
+MODULE_NAME = "protein_memory_configuration_cli"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 GPU_UUID = re.compile(r"GPU-[A-Za-z0-9-]+")
 
@@ -171,7 +171,7 @@ def main(argv=None):
     # Re-read and hash the exact bytes compiled, preventing validation/read drift.
     code = compile_configuration(_bound_bytes(result["cli_source"]),
                                  result["cli_source"]["path"], result["architecture"])
-    print(json.dumps(dict(schema="h34-cpu-configuration-bridge-v1", **result,
+    print(json.dumps(dict(schema="protein-memory-cpu-configuration-bridge-v2", **result,
                           argv=arguments, cuda_visible_devices="", devices=1, use_kernels=True,
                           replaced_expression="torch.cuda.get_device_capability()",
                           native_inference_readiness_established=False), sort_keys=True),

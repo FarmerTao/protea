@@ -24,7 +24,7 @@ def study(tmp_path):
     root.mkdir()
     sources = [native.ref(Path(scheduler.__file__)), native.ref(Path(native.__file__)),
                native.ref(Path(scheduler.processes.__file__)),
-               native.ref(Path(scheduler.__file__).with_name('h34_common.py'))]
+               native.ref(Path(scheduler.__file__).with_name('common.py'))]
     manifest = dict(schema=native.SOURCE_SCHEMA, scientific_started=False, root=str(root),
                     targets=[dict(target=t) for t in native.TARGETS], receipts=[],
                     source_files=[], model_assets=[], runtime_paths=['/synthetic/runtime'])

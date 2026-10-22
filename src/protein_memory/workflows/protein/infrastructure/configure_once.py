@@ -9,6 +9,13 @@ if not __package__:
     _namespace = _types.ModuleType(__package__)
     _namespace.__path__ = [str(_Path(__file__).resolve().parent)]
     _sys.modules.setdefault(__package__, _namespace)
+    # Load discovery.common into the legacy namespace for subprocess isolation
+    import importlib.util as _util
+    _common_path = _Path(__file__).resolve().parents[2] / "discovery" / "common.py"
+    _common_spec = _util.spec_from_file_location(f"{__package__}.common", _common_path)
+    _common = _util.module_from_spec(_common_spec)
+    _sys.modules[f"{__package__}.common"] = _common
+    _common_spec.loader.exec_module(_common)
 
 import argparse
 import fcntl
@@ -19,7 +26,7 @@ import subprocess
 import time
 
 from .common import exclusive, utcnow
-from .infrastructure.native import prepare_sources, ref
+from .native import prepare_sources, ref
 
 
 def configure(config):

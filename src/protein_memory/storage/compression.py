@@ -60,7 +60,7 @@ class FoldcompCodec:
             raise RuntimeError("Foldcomp did not report its version")
 
     def _run(self, mode, raw, input_suffix, output_suffix):
-        with tempfile.TemporaryDirectory(prefix="h34-foldcomp-") as root:
+        with tempfile.TemporaryDirectory(prefix="protein-memory-foldcomp-") as root:
             root = Path(root)
             source = root / ("input" + input_suffix)
             destination = root / ("output" + output_suffix)
@@ -221,7 +221,7 @@ class ChainwiseFoldcomp:
         if hashlib.sha256(raw).hexdigest() != expected_sha256:
             raise ValueError("Structure source hash mismatch")
         # Parse the same exact checked bytes, retaining the input extension.
-        with tempfile.TemporaryDirectory(prefix="h34-chains-") as folder:
+        with tempfile.TemporaryDirectory(prefix="protein-memory-chains-") as folder:
             checked = Path(folder) / ("source" + source_path.suffix)
             checked.write_bytes(raw)
             source = store.import_asset(checked, level="L2", role="structure",
@@ -231,7 +231,7 @@ class ChainwiseFoldcomp:
             if not metadata.get("name") or not metadata.get("version") or type(metadata.get("synthetic")) is not bool:
                 raise ValueError("Codec metadata must include name/version/synthetic flag")
             chains = self.parser(checked)
-            result = {"schema": "h34-chainwise-fcz-v1", "source_sha256": expected_sha256,
+            result = {"schema": "protein-memory-chainwise-fcz-v2", "source_sha256": expected_sha256,
                       "frame": FRAME, "codec": metadata, "chains": [], "l1": [], "l2": [source]}
             interface = {(r["auth_asym_id"], r["auth_seq_id"], r.get("insertion_code", "")) for r in (interface_residues or [])}
             for index, chain in enumerate(chains):
@@ -288,7 +288,7 @@ class ChainwiseFoldcomp:
 
     def reconstruct_chains(self, store, manifest):
         """Approximate codec PDB plus original mapping. Never reapply a pose transform."""
-        if manifest.get("schema") != "h34-chainwise-fcz-v1" or manifest.get("frame") != FRAME:
+        if manifest.get("schema") not in ("protein-memory-chainwise-fcz-v2", "h34-chainwise-fcz-v1") or manifest.get("frame") != FRAME:
             raise ValueError("Unsupported chainwise coordinate frame")
         codec = self.codec or FoldcompCodec(self.executable)
         if codec.metadata != manifest["codec"]:

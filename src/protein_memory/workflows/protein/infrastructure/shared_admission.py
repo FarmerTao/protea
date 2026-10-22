@@ -11,7 +11,7 @@ if not __package__:
     from pathlib import Path as _Path
     if (len(_sys.argv)<2 or _sys.argv[1]!="run-panel"):
         _sys.path.insert(0, str(_Path(__file__).resolve().parents[3]))
-        __package__ = "protein_memory.workflows.h34"
+        __package__ = "protein_memory.workflows.protein.infrastructure"
     else:
         import types as _types
         __package__ = "_protea_native_workflow"

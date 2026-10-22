@@ -9,13 +9,16 @@ import pytest
 from protein_memory.workflows.protein.infrastructure import native
 from protein_memory.workflows import discovery, distillation
 
-FOLDER=Path(native.__file__).parent.parent  # workflows/
+FOLDER=Path(native.__file__).parent.parent.parent  # workflows/
 
 @pytest.mark.parametrize('module',['distillation/continuous','distillation/iterative','discovery/campaign','protein/infrastructure/native','protein/infrastructure/shared_admission'])
 def test_module_and_file_cli_help_without_experiment_path(module,tmp_path):
-    env=dict(os.environ,PYTHONDONTWRITEBYTECODE='1',PYTHONPATH=str(FOLDER.parents[2]))
-    for command in ([sys.executable,'-m','protein_memory.workflows.h34.'+module,'--help'],
-                    [sys.executable,str(FOLDER/(module+'.py')),'--help']):
+    env=dict(os.environ,PYTHONDONTWRITEBYTECODE='1',PYTHONPATH=str(FOLDER.parents[1]))
+    # Convert 'distillation/continuous' to 'protein_memory.workflows.distillation.continuous'
+    module_path = 'protein_memory.workflows.' + module.replace('/', '.')
+    file_path = FOLDER / (module + '.py')
+    for command in ([sys.executable,'-m',module_path,'--help'],
+                    [sys.executable,str(file_path),'--help']):
         result=subprocess.run(command,cwd=tmp_path,env=env,text=True,capture_output=True,timeout=15)
         assert result.returncode==0,result.stderr
         assert 'usage:' in result.stdout

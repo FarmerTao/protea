@@ -14,6 +14,13 @@ if not __package__:
     _namespace = _types.ModuleType(__package__)
     _namespace.__path__ = [str(_Path(__file__).resolve().parent)]
     _sys.modules.setdefault(__package__, _namespace)
+    # Load discovery.common into the legacy namespace for subprocess isolation
+    import importlib.util as _util
+    _common_path = _Path(__file__).resolve().parents[2] / "discovery" / "common.py"
+    _common_spec = _util.spec_from_file_location(f"{__package__}.common", _common_path)
+    _common = _util.module_from_spec(_common_spec)
+    _sys.modules[f"{__package__}.common"] = _common
+    _common_spec.loader.exec_module(_common)
 
 
 import argparse
@@ -318,7 +325,7 @@ async def run_panel(reg, spec, backend, hooks):
         panel = dict(schema=PANEL_SCHEMA, scope=SCOPE, protocol=PROTOCOL, input=spec,
                      group_id=None, context_id=None, original=None, actions={}, created_at=now(),
                      source_manifest=reg['source_manifest'], measurement_tier='predicted')
-        prefix = f"h34:{spec['id']}"
+        prefix = f"protein-memory:{spec['id']}"
         backbone_id = prefix+':backbone'
         b = await cache.call('backbone', backbone_id,
               lambda: backend.generate_backbone(backbone_id, steps=350, seed=spec['seed']))
@@ -536,7 +543,7 @@ def configuration_environment(config):
         cpu = config['cpu_configuration']
         for key in ('receipt', 'bridge', 'launcher'):
             verify(cpu[key])
-        from .infrastructure.cpu_config import validate_receipt
+        from .cpu_config import validate_receipt
         validate_receipt(cpu['receipt']['path'], cpu['receipt']['sha256'])
         return dict(CUDA_VISIBLE_DEVICES='', H34_CPU_CONFIG_RECEIPT=cpu['receipt']['path'],
                     H34_CPU_CONFIG_SHA256=cpu['receipt']['sha256'], WANDB_MODE='disabled',
@@ -731,7 +738,7 @@ def verify_runtime_architecture(manifest, gpu_uuid):
     info = manifest.get('configuration_hardware_query', {})
     if info.get('mode') != 'cpu_declared_architecture':
         return
-    from .infrastructure.cpu_config import validate_receipt
+    from .cpu_config import validate_receipt
     receipt = info['receipts']['receipt']
     declared = validate_receipt(receipt['path'], receipt['sha256'])
     expected = declared['architecture']

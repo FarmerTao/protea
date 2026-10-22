@@ -36,13 +36,13 @@ DESCRIPTIONS = {
     "recall": "Retrieve text, ESM sequence or Foldseek interface hits; similarity is not biological success.",
     "get": "Expand an evidence ID and check its current governance state before use.",
     "sync": "Retry saved evidence delivery; submitted is not the same as indexed.",
-    "status": "Inspect service capabilities and optional evidence delivery/index readiness.",
+    "status": "Check memory system status: observations recorded, skills available, and consolidation recommendations. Call periodically to monitor learning progress.",
     "manage": "Govern facts, skills and lifecycle using explicit evidence; candidate skills are not executable.",
     "checkpoint": "Read or CAS-update goal, constraints, progress, next_step and evidence_ids before compaction.",
     "context": "Restore governed memory within a UTF-8 byte budget.",
     "maintain": "Sweep expiry, refresh lessons, and review due advice with Laya; original evidence remains auditable.",
-    "evolve": "Observe runs, refresh lessons, explicitly dream procedural candidates, retrieve advisory text, report adherence or validate legacy skills. See data schema.",
-    "consult": "Get same-target advice. Optional retrieval uses ESM/Foldseek sources then Laya applicability; only applicable items are returned. Unknown does not mean safe.",
+    "evolve": "LIFECYCLE MANAGEMENT: Use 'observe' to record completed experiments (ALWAYS include parent_id for comparison chains); observe also refreshes target-local lessons automatically. Use 'consolidate' with retry_pending=true to re-evaluate decisions Laya held. Use 'feedback' to report whether consultation advice was helpful. See data schema for full capabilities.",
+    "consult": "Get evidence-based recommendations for similar design situations. Provide target, conditions, intervention, and evaluation protocol. Only applicable validated lessons are returned. Consult BEFORE making design decisions to leverage past learnings.",
     "export_skill": "Return SKILL.md only for an active validated skill; check live status before each use.",
 }
 
@@ -81,18 +81,19 @@ def evolution_data_schema():
     from protein_memory.judging.judgment import VOCABULARY
 
     observe.update(
-        conditions={"type": "object"},
+        conditions={"type": "object", "description": "Design conditions (e.g., binder_type, target_chains, hotspots)"},
         evaluation=copy.deepcopy(EVALUATION_SCHEMA),
-        scores={"type": "object", "additionalProperties": {"type": "number"}},
-        intervention={"type": "string", "enum": list(VOCABULARY)},
-        single_change={"type": "boolean"},
-        irmsd_to_parent={"type": "number", "minimum": 0},
-        procedure={"type": "array", "items": text},
+        scores={"type": "object", "additionalProperties": {"type": "number"}, "description": "Actual measured scores from evaluation"},
+        intervention={"type": "string", "enum": list(VOCABULARY), "description": "Type of design change applied (e.g., mutate_cdr, adjust_loop, redesign_interface)"},
+        single_change={"type": "boolean", "description": "True if only one design parameter was changed (enables clearer comparison)"},
+        irmsd_to_parent={"type": "number", "minimum": 0, "description": "Interface RMSD to parent structure (Angstroms)"},
+        procedure={"type": "array", "items": text, "description": "Explicit steps taken (e.g., ['inverse_folding', 'alphafold_prediction', 'rosetta_relax'])"},
         skill_trial={
             "type": "object",
             "required": ["skill_id", "success"],
             "additionalProperties": False,
             "properties": {"skill_id": text, "success": {"type": "boolean"}},
+            "description": "If this observation is testing a learned skill, record the outcome"
         },
     )
 
@@ -109,7 +110,11 @@ def evolution_data_schema():
         "description": "Choose the object matching action. All evidence comes from tools; never invent scores or validation outcomes.",
         "anyOf": [
             obj(
-                "observe: a root needs experiment_group; a child needs parent_id. Paths are server-side.",
+                "observe: Record a completed design experiment with parent-child comparison. "
+                "ALWAYS include parent_id (except for first/root observation) to build comparison chains. "
+                "Record exact intervention type and procedure steps for pattern extraction. "
+                "A root observation needs experiment_group; children inherit from parent. "
+                "Example: After evaluating cycle candidates, call observe() for the best candidate with parent_id pointing to previous cycle's best.",
                 observe,
                 ["run_id", "target", "conditions", "evaluation", "scores"],
             ),
@@ -129,7 +134,10 @@ def evolution_data_schema():
                 ["parent_id", "intervention"]),
             obj("normalize", {"description": text}, ["description"]),
             obj(
-                "consolidate",
+                "consolidate: observe already refreshes lessons automatically after each record. "
+                "Call consolidate(retry_pending=true) when additional evidence should re-evaluate a decision "
+                "Laya previously held as pending. Consolidation compares parent-child pairs across experiment "
+                "groups and returns any newly derived lessons and skills.",
                 {
                     "retry_pending": {
                         "type": "boolean",

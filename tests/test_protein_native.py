@@ -289,7 +289,7 @@ class NativeTests(unittest.TestCase):
             receipts[key] = native.ref(path)
         validator = unittest.mock.Mock(return_value={'architecture': [8, 0]})
         module = types.SimpleNamespace(validate_receipt=validator)
-        with patch.dict(native.sys.modules, {'protein_memory.workflows.h34.h34_cpu_config': module}):
+        with patch.dict(native.sys.modules, {'protein_memory.workflows.protein.infrastructure.cpu_config': module}):
             env = native.configuration_environment({'cpu_configuration': receipts})
         self.assertEqual(env['CUDA_VISIBLE_DEVICES'], '')
         self.assertEqual(env['H34_CPU_CONFIG_SHA256'], receipts['receipt']['sha256'])
@@ -305,7 +305,7 @@ class NativeTests(unittest.TestCase):
             'mode': 'cpu_declared_architecture', 'receipts': {
                 'receipt': {'path': '/synthetic/receipt', 'sha256': '0'*64}}}}
         module = types.SimpleNamespace(validate_receipt=lambda *_: {'architecture': [8, 0]})
-        with patch.dict(native.sys.modules, {'protein_memory.workflows.h34.h34_cpu_config': module}), patch.object(native.subprocess, 'run') as run:
+        with patch.dict(native.sys.modules, {'protein_memory.workflows.protein.infrastructure.cpu_config': module}), patch.object(native.subprocess, 'run') as run:
             run.return_value = types.SimpleNamespace(stdout='[8,0]\n')
             native.verify_runtime_architecture(manifest, 'GPU-leased')
             self.assertEqual(run.call_args.kwargs['env']['CUDA_VISIBLE_DEVICES'], 'GPU-leased')

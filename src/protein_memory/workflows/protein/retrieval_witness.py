@@ -10,7 +10,7 @@ if not __package__:
     import sys as _sys
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[3]))
-    __package__ = "protein_memory.workflows.h34"
+    __package__ = "protein_memory.workflows.protein"
 
 
 import argparse
@@ -52,7 +52,7 @@ def witness(config):
         hits=collect_channel_hits(query,records,cfg,foldseek=index.foldseek,embedder=index.embedder,
                                   foldseek_version=index.foldseek_version,chain_namespace=index.chain_namespace)
         retrieval=retrieve_neighbors(query,records,hits,cfg)
-        receipt=dict(schema='h34-retrieval-engineering-query-v1',record_id=record['evidence_id'],
+        receipt=dict(schema='protein-memory-retrieval-query-v2',record_id=record['evidence_id'],
                      query=query,raw_channels=hits,retrieval=retrieval)
         path=output/('query-'+str(i+1).zfill(3)+'.json'); exclusive(path,receipt)
         valid=[r for r in retrieval['neighbors'] if r['channels']['interface'] is not None]
@@ -64,7 +64,7 @@ def witness(config):
                             channel_status=retrieval['channel_status'],role_valid_interface_count=len(valid),
                             self_hit_found=bool(self_hits),self_interface_scores=[r['channels']['interface']['score'] for r in self_hits],
                             nonself_interface_scores=cross))
-    result=dict(schema='h34-retrieval-engineering-witness-v1',config_sha256=identity,
+    result=dict(schema='protein-memory-retrieval-witness-v2',config_sha256=identity,
                 started_at=started,completed_at=datetime.now(timezone.utc).isoformat(),
                 scope='historical source/generated representation engineering only',
                 action_support_claim=False,unseen_design_claim=False,query_count=len(records),

@@ -47,3 +47,10 @@ The continuous heartbeat retains its 30-minute schedule and training/audit separ
 - Installed the wheel with `--no-deps` into a separate tooling directory and ran the continuous controller from `/tmp`, without the source checkout on PYTHONPATH; it read the original service successfully.
 - Heartbeat `dream-skills` remains active every 30 minutes and now invokes `/data/tyy/dev/protein_memory/scripts/continuous.sh`.
 - Experiment overview: `/data/tyy/protea/EXPERIMENT_INDEX.md`.
+
+## Lifecycle consolidation addendum (2026-10-18)
+
+After collapsing the redundant memory-lifecycle integration (Tool-Native retained, six redundant adapters and four overlapping docs removed) and fixing the `status()` consolidation audit:
+
+- Local full suite: **610 passed, 6 skipped, 15 subtests passed**, 85.97s. Six failures are confined to `test_comparative_dream.py` / `test_contrastive_dream.py` and stem from the optional `scipy` package being absent in this checkout's environment, not from source changes.
+- `tests/test_evolution.py`: 31 passed, including new regressions for `status()["learning_degraded"]` and `status()["lifecycle_stats"]["last_consolidation"]`.

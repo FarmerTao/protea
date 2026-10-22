@@ -55,7 +55,7 @@ def _context_partition(receipt):
     """Return one receipt's dependence labels; labels have only local meaning."""
     hierarchy = _hierarchy(receipt.get("query_hierarchy"))
     clusters = receipt.get("context_clusters")
-    if (not isinstance(clusters, dict) or clusters.get("schema") != "h34-context-clusters-v1"
+    if (not isinstance(clusters, dict) or clusters.get("schema") not in ("protein-memory-context-clusters-v2", "h34-context-clusters-v1")
             or clusters.get("parent_id") != hierarchy["parent_id"]
             or clusters.get("cluster_receipt_sha256") != _hash(
                 {k: v for k, v in clusters.items() if k != "cluster_receipt_sha256"})):
@@ -417,7 +417,7 @@ def consolidate(panels, catalog, *, min_support=2, cluster_similarity=.5,
         skills.append(dict(id="p-" + _hash([lineage_id, version, ids])[:16], origin="consolidation",
                            status="candidate", version=version, evidence_groups=ids,
                            neighborhood_groups=sorted(cluster["anchor"]), action_evidence=action_evidence))
-    bundle = dict(schema="h34-procedural-skills-v1", status="candidate", lineage_id=lineage_id,
+    bundle = dict(schema="protein-memory-procedural-skills-v2", status="candidate", lineage_id=lineage_id,
                   version=version, round_id=round_id, scope=panels[0]["scope"] if panels else None,
                   protocol=panels[0]["protocol"] if panels else None, catalog=catalog, skills=skills,
                   min_support=min_support, cluster_similarity=cluster_similarity,
@@ -440,7 +440,7 @@ def predict_practice(bundle, query, retrieval, *, development=False, available_a
         raise ValueError("Unknown or duplicate available action")
     if limit is not None and (type(limit) is not int or limit < 1):
         raise ValueError("Positive ranking limit required")
-    result = dict(schema="h34-skill-prediction-v1", decision="abstain", status=bundle["status"],
+    result = dict(schema="protein-memory-skill-prediction-v2", decision="abstain", status=bundle["status"],
                   reasons=[], predictions={}, uncertainty={}, ranked_actions=[], evidence_ids=[],
                   independent_support=0, counterexample_ids=[], lineage_id=bundle["lineage_id"],
                   version=bundle["version"], round_id=bundle["round_id"], query_sha256=_hash(q),
@@ -532,7 +532,7 @@ def crossvalidate(panels, catalog, rebuild):
                 prediction_mse=_mean([p[0] for p in paired]), zero_gain_mse=_mean([p[1] for p in paired]),
                 error_advantage=_mean([p[1] - p[0] for p in paired])))
         folds.append(fold)
-    return dict(schema="h34-group-replay-v1", status="development_replay" if exposed else "inconclusive",
+    return dict(schema="protein-memory-group-replay-v2", status="development_replay" if exposed else "inconclusive",
                 folds=folds, exposed=exposed, inputs=len(panels), abstained=len(panels) - exposed,
                 prediction_mse=_mean(errors), first_action_mean_gain=_mean(gains), confirmed=False,
                 independent_exposed_components=len(component_errors), component_errors=component_errors,
@@ -680,7 +680,7 @@ def predict_discovery(method, query, catalog, retrieval, *, development=False,
         raise ValueError("Positive ranking limit required")
     confirmed = (isinstance(confirmation, dict) and confirmation.get("status") == "validated"
                  and confirmation.get("skill", {}).get("method") == method)
-    result = dict(schema="h34-discovery-prediction-v1", decision="abstain", status="confirmed" if confirmed else "candidate",
+    result = dict(schema="protein-memory-discovery-prediction-v2", decision="abstain", status="confirmed" if confirmed else "candidate",
                   reasons=[], predictions={}, competing_predictions={}, uncertainty={}, ranked_actions=[],
                   evidence_ids=copy.deepcopy(method["evidence_ids"]), counterexample_ids=[],
                   independent_support=len(set(_retrieval(retrieval).values())),
@@ -760,7 +760,7 @@ def lifecycle_event(method, history, *, probe=None, registration=None, confirmat
     groups = {p["group"] for p in probes}
     if (probe is None) == (registration is None):
         raise ValueError("Exactly one probe or independent confirmation event required")
-    event = dict(schema="h34-skill-lifecycle-v1", method_id=method["id"], method_version=method["version"],
+    event = dict(schema="protein-memory-skill-lifecycle-v2", method_id=method["id"], method_version=method["version"],
                  origin=method["origin"], previous_event_id=previous, counterexample_threshold=counterexample_threshold)
     if probe is not None:
         if (probe.get("origin"), probe.get("candidate_id"), probe.get("version")) != ("evaluator", method["id"], method["version"]):

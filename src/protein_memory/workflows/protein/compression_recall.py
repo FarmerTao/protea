@@ -10,7 +10,7 @@ if not __package__:
     import sys as _sys
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[3]))
-    __package__ = "protein_memory.workflows.h34"
+    __package__ = "protein_memory.workflows.protein"
 
 
 import copy
@@ -175,7 +175,7 @@ def reconstruct_record(record, compression, *, store, reconstructor, output_dir,
     """Reassemble all role-required L1 chains or raise; never use L2 coordinates."""
     exact = _record_chains(record, chain_reader)
     source_sha = record["structure"]["sha256"]
-    if (compression.get("schema") != "h34-chainwise-fcz-v1" or compression.get("frame") != FRAME
+    if (compression.get("schema") not in ("protein-memory-chainwise-fcz-v2", "h34-chainwise-fcz-v1") or compression.get("frame") != FRAME
             or compression.get("source_sha256") != source_sha):
         raise ValueError("Compression manifest differs from the exact structure/frame")
     selected = {}
@@ -231,7 +231,7 @@ def reconstruct_record(record, compression, *, store, reconstructor, output_dir,
         if (_mapping(rebuilt) != _mapping(chain) or rebuilt["entity_id"] != chain["entity_id"]
                 or _atoms(rebuilt) != _atoms(chain)):
             raise ValueError("Reassembled mmCIF changed mapped residues or global coordinates")
-    provenance = dict(schema="h34-l1-reconstruction-v1", **lineage, structure=result["structure"],
+    provenance = dict(schema="protein-memory-l1-reconstruction-v2", **lineage, structure=result["structure"],
                       role_manifest=result["role_manifest"], chains=metrics,
                       exact_coordinates_used_for_reconstruction=False)
     exclusive(folder / "provenance.json", provenance)
@@ -345,7 +345,7 @@ def audit_compression_recall(records, compression_by_sha, *, store, reconstructo
             micro_recall=numerator / denominator if denominator else None,
             successful_l1_query_count=len(conditional),
             successful_l1_macro_recall=math.fsum(q["recall_at"][str(k)]["recall"] for q in conditional) / len(conditional) if conditional else None)
-    result = dict(schema="h34-compression-recall-v1", registration=registration,
+    result = dict(schema="protein-memory-compression-recall-v2", registration=registration,
         interpretation="Exact Foldseek rankings are a representation-engineering reference, not biological ground truth",
         logical_corpus=sorted(exact), self_exclusion="exact_source_sha256",
         tie_order="descending role-valid interfacelddt, ascending exact source SHA256",

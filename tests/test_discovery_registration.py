@@ -139,7 +139,7 @@ def test_successor_requires_new_empty_feature_cache(fixture):
 def test_registration_copies_ancestry_and_configuration_detects_later_mutation(fixture,monkeypatch):
     f=fixture; root=f['new']; runtime=root/'runtime-v1'; runtime.mkdir()
     stage=Path(native.__file__).parent
-    files=[native.ref(stage/name) for name in ('h34_native.py','h34_scheduler.py','h34_common.py','h34_processes.py')]
+    files=[native.ref(stage/name) for name in ('native.py','../../discovery/scheduler.py','../../discovery/common.py','processes.py')]
     save(runtime/'CODE_MANIFEST.json',dict(files=files))
     manifest=dict(schema=native.SOURCE_SCHEMA,root=str(root),scientific_started=False,
                   targets=[dict(target=t) for t in native.TARGETS],source_files=[native.ref(f['code'])],

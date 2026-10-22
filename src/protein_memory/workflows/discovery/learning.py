@@ -10,7 +10,7 @@ if not __package__:
     import sys as _sys
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[3]))
-    __package__ = "protein_memory.workflows.h34"
+    __package__ = "protein_memory.workflows.discovery"
 
 
 import copy
@@ -40,7 +40,7 @@ class _Events:
         self.previous = None
 
     def append(self, event, round_id, **payload):
-        value = dict(schema="h34-learning-event-v1", event=event, lineage_id=self.lineage_id,
+        value = dict(schema="protein-memory-learning-event-v2", event=event, lineage_id=self.lineage_id,
                      round_id=round_id, ordinal=self.ordinal + 1, previous_event_id=self.previous,
                      **copy.deepcopy(payload))
         value["event_id"] = digest(value)
@@ -239,7 +239,7 @@ def learn_lineage(lineage_id, round_inputs, catalog, *, open_query, measure, rev
                 raise ValueError("New-round discovery identity collides with frozen ancestry")
             methods[method["id"]] = copy.deepcopy(method)
             histories[method["id"]] = []
-        snapshot = dict(schema="h34-learning-snapshot-v1", status="frozen", lineage_id=lineage_id,
+        snapshot = dict(schema="protein-memory-learning-snapshot-v2", status="frozen", lineage_id=lineage_id,
                         round_id=round_id, training_count=len(raw_sources), training_groups=sorted(source_by_group),
                         scope=SCOPE, protocol=PROTOCOL, catalog_sha256=digest(catalog), p_bundle=bundle,
                         crossvalidation=replay, p_gate=p_gate, new_dreams=dreams, d_methods=sorted(methods.values(), key=lambda m: m["id"]),
@@ -250,7 +250,7 @@ def learn_lineage(lineage_id, round_inputs, catalog, *, open_query, measure, rev
         snapshot["snapshot_sha256"] = digest(snapshot)
         events.append("round_snapshot_frozen", round_id, snapshot=snapshot)
         snapshots.append(copy.deepcopy(snapshot))
-    complete = dict(schema="h34-lineage-learning-v1", status="learning_complete", lineage_id=lineage_id,
+    complete = dict(schema="protein-memory-lineage-learning-v2", status="learning_complete", lineage_id=lineage_id,
                     snapshots=snapshots, training_groups=sorted(p["group"] for p in raw_sources),
                     training_context_ids=sorted(p["context_id"] for p in raw_sources),
                     source_count=len(raw_sources), rounds_completed=len(snapshots), evaluation_feedback_used=False)
@@ -277,7 +277,7 @@ def learn_study(plans, catalog, **callbacks):
     contexts = [context for result in results.values() for context in result["training_context_ids"]]
     if len(contexts) != len(identities) or len(set(contexts)) != len(contexts):
         raise ValueError("Completed input contexts cross memory lineages or are missing")
-    return dict(schema="h34-two-lineage-learning-v1", lineages=results, evaluation_ready=True,
+    return dict(schema="protein-memory-two-lineage-learning-v2", lineages=results, evaluation_ready=True,
                 rounds=ROUNDS, evaluation_feedback_used=False,
                 snapshots_sha256={key: [s["snapshot_sha256"] for s in value["snapshots"]] for key, value in results.items()})
 

@@ -6,7 +6,7 @@ if not __package__:
     import sys as _sys
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[3]))
-    __package__ = "protein_memory.workflows.h34"
+    __package__ = "protein_memory.workflows.discovery"
 
 
 import argparse
@@ -42,7 +42,7 @@ def predecessor(root):
         result=native.read(native.verify(item)); sources.append(item)
         return result
     audit=bound(value['terminal_audit'],'TERMINAL_FAILURE_AUDIT.json')
-    if (audit.get('schema')!='h34-terminal-failure-audit-v1' or audit.get('study_status')!='incomplete'
+    if (audit.get('schema') not in ('protein-memory-terminal-failure-audit-v2', 'h34-terminal-failure-audit-v1') or audit.get('study_status')!='incomplete'
             or audit.get('scientific_retry') is not False or audit.get('controller_identity_live') is not False
             or audit.get('efficacy_established') is not False
             or any(audit.get(k)!=[] for k in ('source_files_changed','seen_groups','completed_inputs'))
@@ -56,9 +56,9 @@ def predecessor(root):
         raise ValueError('Predecessor resources were not completely released')
     campaign=bound(audit['campaign'],'campaign/terminal.json')
     phase=bound(audit['phase'],'scheduler/training/phase-result.json')
-    if (campaign.get('schema')!='h34-campaign-terminal-v1' or campaign.get('status')!='incomplete'
+    if (campaign.get('schema') not in ('protein-memory-campaign-terminal-v2', 'h34-campaign-terminal-v1') or campaign.get('status')!='incomplete'
             or campaign.get('scientific_reruns') is not False
-            or phase.get('schema')!='h34-scheduler-status-v1' or phase.get('status')!='infrastructure_failure'
+            or phase.get('schema') not in ('protein-memory-scheduler-status-v2', 'h34-scheduler-status-v1') or phase.get('status')!='infrastructure_failure'
             or phase.get('phase')!='training' or phase.get('all_resources_released') is not True
             or phase.get('leases_closed') is not True or phase.get('manual_action_required') is not False
             or any(phase.get(k)!=[] for k in ('active_inputs','completed_inputs','cleanup_errors','gpu_quarantines'))
@@ -155,7 +155,7 @@ def register(root, runtime, gpu_uuids, host):
         worker_timeout_seconds=7200,lease_wait_seconds=21600,native_environment=environment)
     verify_study(study,'training')
     native.exclusive(root/'SCHEDULER.json',study)
-    experiment=dict(schema='h34-experiment-v2',root=str(root),sources=sources,native_registration=registration,
+    experiment=dict(schema='protein-memory-experiment-v3',root=str(root),sources=sources,native_registration=registration,
         scheduler=native.ref(root/'SCHEDULER.json'),features=native.ref(root/'FEATURES.json'),
         storage=native.ref(root/'STORAGE.json'),provider_calls=0,host=host,
         statistical_status='descriptive_method_development',alpha_spent=0,

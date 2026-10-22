@@ -79,7 +79,7 @@ def test_module_native_commands_reexec_before_reading_config(arguments,monkeypat
 
 
 def test_shared_module_worker_preserves_placement_wrapper_on_reexec(monkeypatch):
-    from protein_memory.workflows.h34 import h34_shared_admission as shared
+    from protein_memory.workflows.protein.infrastructure import shared_admission as shared
     class Reexecuted(BaseException):pass
     calls=[]
     def execute(program,argv):calls.append(argv);raise Reexecuted()
@@ -89,7 +89,7 @@ def test_shared_module_worker_preserves_placement_wrapper_on_reexec(monkeypatch)
     assert calls[0][1]==str(Path(shared.__file__).resolve())
 
 
-@pytest.mark.parametrize('name',['h34_configure_once','h34_cpu_config'])
+@pytest.mark.parametrize('name',['protein.infrastructure.configure_once','protein.infrastructure.cpu_config'])
 def test_configuration_module_cli_isolates_before_parsing_or_native_work(name,monkeypatch):
     import os,runpy,importlib.util
     class Reexecuted(BaseException):pass
@@ -97,6 +97,6 @@ def test_configuration_module_cli_isolates_before_parsing_or_native_work(name,mo
     def execute(program,argv):calls.append(argv);raise Reexecuted()
     monkeypatch.setattr(os,'execv',execute)
     monkeypatch.setattr(sys,'argv',['module','--help'])
-    module='protein_memory.workflows.h34.'+name
+    module='protein_memory.workflows.'+name.replace('.', '.')
     with pytest.raises(Reexecuted):runpy.run_module(module,run_name='__main__')
     assert calls[0][1]==str(Path(importlib.util.find_spec(module).origin).resolve())

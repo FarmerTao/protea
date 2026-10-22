@@ -15,7 +15,7 @@ from test_two_path_distillation import record
 
 @pytest.fixture
 def controller(tmp_path, monkeypatch):
-    module = importlib.import_module('protein_memory.workflows.h34.h34b_continuous')
+    module = importlib.import_module('protein_memory.workflows.distillation.continuous')
     source, bootstrap, service = (tmp_path / name for name in ('source', 'bootstrap', 'service'))
     d, v, c = panels()
     registrations, completed, normalized = [], [], {}

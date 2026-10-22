@@ -6,7 +6,7 @@ if not __package__:
     import sys as _sys
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[3]))
-    __package__ = "protein_memory.workflows.h34"
+    __package__ = "protein_memory.workflows.discovery"
 
 
 import argparse
@@ -66,7 +66,7 @@ print('H34_IMPORT_OK')
                            capture_output=True, text=True, check=True, timeout=30)
     if found.stdout.strip() != image:
         raise ValueError('Registered Fold runtime image unavailable')
-    return dict(schema='h34-read-only-preflight-v1', source_manifest=native.ref(root/'source-manifest.json'),
+    return dict(schema='protein-memory-read-only-preflight-v2', source_manifest=native.ref(root/'source-manifest.json'),
                 code_manifest=native.ref(runtime/'CODE_MANIFEST.json'), checks=checks,
                 executable=sys.executable, prefix=sys.prefix,
                 packages={n: importlib.metadata.version(n) for n in

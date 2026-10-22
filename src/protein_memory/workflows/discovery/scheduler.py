@@ -6,7 +6,7 @@ if not __package__:
     import sys as _sys
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[3]))
-    __package__ = "protein_memory.workflows.h34"
+    __package__ = "protein_memory.workflows.discovery"
 
 
 import argparse
@@ -59,7 +59,7 @@ def verify_learning(root, receipt):
     if not isinstance(receipt, dict) or Path(receipt.get('path', '')).resolve() != expected.resolve():
         raise ValueError('Heldout requires hash-bound root/FROZEN_LEARNING.json')
     value = read(native.verify(receipt))
-    if (value.get('schema') != 'h34-two-lineage-learning-v1'
+    if (value.get('schema') not in ('protein-memory-two-lineage-learning-v2', 'h34-two-lineage-learning-v1')
             or value.get('evaluation_ready') is not True or value.get('rounds') != 5
             or value.get('evaluation_feedback_used') is not False
             or len(value.get('lineages', {})) != 2):
@@ -112,7 +112,7 @@ def verify_study(study, phase, learning_receipt=None):
     sources = study['sources']
     required = [Path(__file__).resolve(), Path(native.__file__).resolve(),
                 Path(processes.__file__).resolve(),
-                Path(__file__).with_name('h34_common.py').resolve()]
+                Path(__file__).with_name('common.py').resolve()]
     if not all(str(p) in {str(Path(r['path']).resolve()) for r in sources} for p in required):
         raise ValueError('Scheduler, common, native, and process ownership source receipts required')
     verify_sources(sources)
@@ -383,7 +383,7 @@ def _launch(study, phase, spec, lease, folder, wave, slots):
     ownership_dir = folder / 'owned' / spec['id']
     env['PROTEA_OWNERSHIP_DIR'] = str(ownership_dir)
     env['PROTEA_LEASE_FD'] = str(lease['handle'].fileno())
-    receipt = dict(schema='h34-native-launch-v1', phase=phase, input_id=spec['id'], wave=wave,
+    receipt = dict(schema='protein-memory-native-launch-v2', phase=phase, input_id=spec['id'], wave=wave,
                    gpu_uuid=lease['gpu_uuid'], command=command,
                    ownership_dir=str(ownership_dir),
                    registration=study['native_registration'], attempted_at=utcnow())
@@ -470,7 +470,7 @@ def quarantine_unverified(study, phase, slots, state):
         gpu = slot['lease']['gpu_uuid']
         marker = Path(study['lease_root']) / (gpu + '.quarantine.json')
         state['manual_action_required'] = True
-        value = dict(schema='h34-gpu-quarantine-v1', gpu_uuid=gpu, study_root=study['root'],
+        value = dict(schema='protein-memory-gpu-quarantine-v2', gpu_uuid=gpu, study_root=study['root'],
                      phase=phase, input_id=slot['input_id'], ownership_dir=str(slot['ownership_dir']),
                      cleanup=slot.get('resource_cleanup'), cleanup_errors=state['cleanup_errors'],
                      manual_action='Verify all exact owned resources are gone before manually removing this marker',
@@ -490,10 +490,10 @@ def run_phase(study, phase, learning_receipt=None):
     folder.mkdir(parents=True, exist_ok=True)
     (root / 'scratch').mkdir(parents=True, exist_ok=True)
     native.exclusive(folder / 'phase-launch-claim.json', dict(
-        schema='h34-phase-launch-claim-v1', phase=phase, study_sha256=digest(study),
+        schema='protein-memory-phase-launch-claim-v2', phase=phase, study_sha256=digest(study),
         native_registration=study['native_registration'], learning_receipt=learning_receipt,
         controller_pid=os.getpid(), claimed_at=utcnow()))
-    state = dict(schema='h34-scheduler-status-v1', phase=phase, status='claimed',
+    state = dict(schema='protein-memory-scheduler-status-v2', phase=phase, status='claimed',
                  completed_inputs=[], active_inputs=[], started_at=utcnow(),
                  native_counts=None, phase_native_counts=None,
                  native_counts_source=str(root / 'native-reservations.jsonl'),

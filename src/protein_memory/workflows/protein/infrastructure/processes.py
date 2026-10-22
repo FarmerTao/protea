@@ -10,6 +10,13 @@ if not __package__:
     _namespace = _types.ModuleType(__package__)
     _namespace.__path__ = [str(_Path(__file__).resolve().parent)]
     _sys.modules.setdefault(__package__, _namespace)
+    # Load discovery.common into the legacy namespace for subprocess isolation
+    import importlib.util as _util
+    _common_path = _Path(__file__).resolve().parents[2] / "discovery" / "common.py"
+    _common_spec = _util.spec_from_file_location(f"{__package__}.common", _common_path)
+    _common = _util.module_from_spec(_common_spec)
+    _sys.modules[f"{__package__}.common"] = _common
+    _common_spec.loader.exec_module(_common)
 
 
 import hashlib
@@ -243,8 +250,8 @@ def _python_bootstrap(argv, env, hook_path, hook_sha):
         'import hashlib,importlib.util,json,sys\n'
         f'p={str(hook_path)!r};b=open(p,"rb").read()\n'
         f'if hashlib.sha256(b).hexdigest()!={hook_sha!r}: raise RuntimeError("Ownership hook source changed")\n'
-        's=importlib.util.spec_from_file_location("h34_processes",p)\n'
-        'm=importlib.util.module_from_spec(s);sys.modules["h34_processes"]=m\n'
+        's=importlib.util.spec_from_file_location("protein_memory_processes",p)\n'
+        'm=importlib.util.module_from_spec(s);sys.modules["protein_memory_processes"]=m\n'
         'exec(compile(b,p,"exec"),m.__dict__);m.install();m._run_entry(json.loads(sys.argv[1]))\n'
     )
     return [*argv[:index], executable, *flags, '-c', code, json.dumps(payload, separators=(',', ':'))]

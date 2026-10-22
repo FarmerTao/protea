@@ -6,7 +6,7 @@ if not __package__:
     import sys as _sys
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parents[3]))
-    __package__ = "protein_memory.workflows.h34"
+    __package__ = "protein_memory.workflows.protein"
 
 import argparse
 from pathlib import Path
@@ -35,7 +35,7 @@ def run(config):
         raise ValueError("Scientific representation data must remain on server /data")
     exclusive(root / "claim.json", dict(config=config, config_sha256=digest(config), started_at=utcnow()))
     sources = read(verify(config["sources"]))
-    store = EvidenceCardStore(root / "cards.sqlite", scope="h34-source-engineering", trusted_producers={})
+    store = EvidenceCardStore(root / "cards.sqlite", scope="protein-memory-source-engineering", trusted_producers={})
     fc = config["foldcomp"]
     codec = FoldcompCodec(fc["path"], expected_sha256=fc["sha256"], license_id="MIT")
     compressor = ChainwiseFoldcomp(codec=codec)
@@ -69,7 +69,7 @@ def run(config):
                          reconstructed_chains=reconstruction, reconstruction_error=reconstruction_error,three_di=three_di))
     compressed = [c for row in rows for c in row["compression"]["chains"] if c["status"] == "compressed"]
     all_chains = [c for row in rows for c in row["compression"]["chains"]]
-    report = dict(schema="h34-real-source-storage-witness-v1", rows=rows, source_count=len(rows),
+    report = dict(schema="protein-memory-real-source-storage-witness-v2", rows=rows, source_count=len(rows),
         chain_count=len(all_chains), compressed_chains=len(compressed),
         unavailable_chains=len(all_chains) - len(compressed),
         fcz_bytes=sum(c["bytes"]["fcz"] for c in compressed),

@@ -1,4 +1,4 @@
-"""Outcome-blind H34 evidence neighborhoods with explicit abstention.
+"""Outcome-blind protein memory evidence neighborhoods with explicit abstention.
 
 ``retrieve_neighbors`` is pure. Interface/sequence scores must come from trusted
 tool receipts; neither a language model's confidence nor a supplied role-verification
@@ -28,7 +28,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-SCHEMA = "h34-neighborhood-v1"
+SCHEMA = "protein-memory-neighborhood-v2"
+# Backward compatibility: accept old schema when reading
+LEGACY_SCHEMAS = ["h34-neighborhood-v1"]
 CHANNELS = ("interface", "sequence", "condition")
 NAMESPACES = {"auth_asym_id", "label_asym_id"}
 
@@ -214,7 +216,7 @@ def fit_condition_scaler(records, feature_names, *, training_ids, as_of):
     for source, row in zip(provenance, selected):
         if "hierarchy" in row:
             source["hierarchy"] = copy.deepcopy(row["hierarchy"])
-    scaler = {"schema": "h34-condition-scaler-v1", "as_of": as_of,
+    scaler = {"schema": "protein-memory-condition-scaler-v2", "as_of": as_of,
               "training_ids": sorted(training_ids), "training_provenance": provenance,
               "training_conditions_hash": _hash([(r["evidence_id"], r["condition"]) for r in selected]),
               "context_count": len(contexts), "features": features}

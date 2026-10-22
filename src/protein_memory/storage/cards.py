@@ -1,4 +1,4 @@
-"""H34 immutable evidence cards; JSON is authoritative and Markdown is a view.
+"""Protein Memory immutable evidence cards; JSON is authoritative and Markdown is a view.
 
 Public API: ``EvidenceCardStore(path, scope=..., trusted_producers={id: version})``;
 ``import_asset`` copies bytes into a content-addressed store; ``ingest_receipt``
@@ -31,7 +31,9 @@ import tempfile
 
 from .evidence import canonical, timestamp
 
-SCHEMA = "h34-evidence-card-v1"
+SCHEMA = "protein-memory-evidence-card-v2"
+# Backward compatibility: accept old schema when reading
+LEGACY_SCHEMAS = ["h34-evidence-card-v1"]
 TIERS = {"predicted": 0, "scored": 1, "assayed": 2}
 FIELDS = {"schema", "scope", "object_id", "context", "group_id", "measurements", "text",
           "l0", "l1", "l2", "parents", "supersedes", "legacy_ids"}
