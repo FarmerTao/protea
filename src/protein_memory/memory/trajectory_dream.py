@@ -111,6 +111,7 @@ class NativeAgent:
         self.max_calls, self.max_tokens, self.calls = max_calls, max_tokens, 0
         self.loop = asyncio.new_event_loop()
         self.provider = None
+        self.dispatch_loop = None
         self.runtime_config = os.getenv("PROTEIN_MEMORY_DREAM_RUNTIME")
 
     def ask(self, phase, payload, contract):
@@ -149,19 +150,40 @@ class NativeAgent:
                 ChatMessage(role='user', content=encoded(payload))],
                 response_format=None, max_tokens=self.max_tokens), timeout=240)
         try:
-            reply = self.loop.run_until_complete(invoke())
+            if self.dispatch_loop is not None:
+                reply = asyncio.run_coroutine_threadsafe(invoke(), self.dispatch_loop).result(timeout=250)
+            else:
+                reply = self.loop.run_until_complete(invoke())
             record(dict(event='response', model=getattr(reply,'model',getattr(self,'model','configured')), content=reply.content,
                         finish_reason=reply.finish_reason,
                         usage=(reply.usage.model_dump() if hasattr(reply.usage,"model_dump") else reply.usage) if reply.usage else {}))
             if reply.finish_reason != 'stop':
                 raise ValueError('Incomplete model response')
-            parsed = json.loads(reply.content)
+            parsed = json.loads(unwrap_fence(reply.content))
             if not isinstance(parsed, dict):
                 raise ValueError('JSON object required')
             return parsed
         except Exception as exc:
             record(dict(event='error', error_type=type(exc).__name__, error=str(exc)))
             raise
+
+
+def unwrap_fence(content):
+    """Drop one surrounding markdown code fence; never repairs broken JSON.
+
+    A provider may wrap an otherwise exact JSON object in ```json ... ```. Removing
+    that transport wrapper is not a repair: anything else still fails json.loads.
+    """
+    text = content.strip()
+    if not text.startswith('```'):
+        return text
+    body = text[3:]
+    if body[:4].lower() == 'json':
+        body = body[4:]
+    end = body.rfind('```')
+    if end != -1:
+        body = body[:end]
+    return body.strip()
 
 
 SKILL_FIELDS = {'id','title','when_to_use','steps','evidence_ids','counterexamples','limitations'}
@@ -190,8 +212,39 @@ def validate_skills(skills, allowed_refs):
     return skills
 
 
-def improve(development, validation, incumbent, agent, *, budget, candidates=2):
-    """The same Skill text is evaluated and committed, without a second judge."""
+def _cross_trajectory_support(trees, candidate):
+    """Count how independently a candidate set's citations are supported."""
+    nodes, total = {}, 0
+    for tree in trees:
+        total += len(tree['nodes'])
+        for node in tree['nodes']:
+            nodes[f"{tree['id']}:{node['id']}"] = dict(tree_id=tree['id'], parent=node['parent_id'])
+    refs, trees_hit, parents, missing = 0, set(), set(), 0
+    for skill in candidate['skills']:
+        for ref in skill['evidence_ids']:
+            if ref.endswith(':root'):
+                trees_hit.add(ref.rsplit(':', 1)[0]); refs += 1
+            elif ref in nodes:
+                refs += 1
+                trees_hit.add(nodes[ref]['tree_id'])
+                parents.add((nodes[ref]['tree_id'], nodes[ref]['parent']))
+            else:
+                missing += 1
+    counterexamples = sum(len(skill.get('counterexamples') or []) for skill in candidate['skills'])
+    return dict(candidate_id=candidate['id'], evaluation='cross_trajectory_support',
+        skills=len(candidate['skills']), evidence_refs=refs, unresolved_refs=missing,
+        distinct_trajectories=len(trees_hit), total_trajectories=len(trees),
+        distinct_parents=len(parents), recorded_nodes=total,
+        counterexamples=counterexamples, bytes=len(encoded(candidate['skills']).encode()))
+
+
+def improve(development, validation, incumbent, agent, *, budget, candidates=2, replay_enabled=True):
+    """Propose Skill sets, evaluate them, and commit one without a second judge.
+
+    ``replay_enabled=False`` is for the interface-cluster lane: grouping comparable
+    trajectories already produces the evidence, so a candidate set is selected on
+    cross-trajectory support instead of a per-tree replay. Dream keeps replay.
+    """
     if type(candidates) is not int or not 1<=candidates<=4:
         raise ValueError('Candidate count must be 1..4')
     scope, protocol = development[0]['scope'], development[0]['protocol']
@@ -223,27 +276,42 @@ def improve(development, validation, incumbent, agent, *, budget, candidates=2):
         validate_skills(candidate['skills'], refs)
         sets.append(candidate)
     reports=[]
-    for candidate in sets:
-        for split, trees in [('development',development),('validation',validation)]:
-            for tree in trees:
-                def choose(skills, view):
-                    return agent.ask('replay_action',dict(skills=skills,**view),
-                        dict(action='continue or stop',parent_id='visible parent ID, or null to stop',reason='text'))
-                result=replay(tree,candidate['skills'],choose,budget=budget)
-                reports.append(dict(candidate_id=candidate['id'],split=split,**result))
-    # The selector sees comparison statistics, never untouched validation observations.
-    summaries=[{k:v for k,v in r.items() if k!='trace'} for r in reports]
-    eligible={c['id'] for c in sets if all(r['status']!='unsupported' for r in reports if r['candidate_id']==c['id'])}
-    eligible.add('incumbent')  # preserving existing text never depends on successful replay
+    if replay_enabled:
+        for candidate in sets:
+            for split, trees in [('development',development),('validation',validation)]:
+                for tree in trees:
+                    def choose(skills, view):
+                        return agent.ask('replay_action',dict(skills=skills,**view),
+                            dict(action='continue or stop',parent_id='visible parent ID, or null to stop',reason='text'))
+                    result=replay(tree,candidate['skills'],choose,budget=budget)
+                    reports.append(dict(candidate_id=candidate['id'],split=split,**result))
+        # The selector sees comparison statistics, never untouched validation observations.
+        summaries=[{k:v for k,v in r.items() if k!='trace'} for r in reports]
+        eligible={c['id'] for c in sets if all(r['status']!='unsupported' for r in reports if r['candidate_id']==c['id'])}
+        eligible.add('incumbent')  # preserving existing text never depends on successful replay
+        instruction=('Choose the Skill set to persist, or retain incumbent. Consider failures, coverage, costs '
+            'and validation when available; development-only evidence is retrospective, not generalization proof.')
+    else:
+        # Cluster lane: comparable grouping already justifies a set, so support is
+        # counted across independent recorded trajectories instead of being replayed.
+        summaries=[_cross_trajectory_support(development+validation, candidate) for candidate in sets]
+        eligible={c['id'] for c in sets}
+        instruction=('Choose the Skill set to persist for this interface cluster, or retain incumbent. Judge '
+            'cross-trajectory support: how many independent recorded trajectories and distinct parents the cited '
+            'evidence covers, how much of the recorded history it spans, and how many counterexamples it carries. '
+            'Retain incumbent only when no candidate set is better supported. No replay was performed for this lane.')
     choice=agent.ask('select',dict(candidates=sets, results=summaries,eligible_ids=sorted(eligible),
-        instruction='Choose the Skill set to persist, or retain incumbent. Consider failures, coverage, costs '
-        'and validation when available; development-only evidence is retrospective, not generalization proof.'),
+        instruction=instruction),
         dict(candidate_id='one eligible ID',reason='evidence-based explanation'))
     if set(choice)!={'candidate_id','reason'} or choice['candidate_id'] not in eligible or not isinstance(choice['reason'],str):
         raise ValueError('Invalid Dream selection')
     selected=next(c for c in sets if c['id']==choice['candidate_id'])
+    if replay_enabled:
+        validation_label='selection_validation' if validation else 'retrospective_only'
+    else:
+        validation_label='cross_trajectory_support'
     return dict(selected=selected, selection=choice, candidates=sets, replays=reports,
-        validation='selection_validation' if validation else 'retrospective_only',
+        support=[] if replay_enabled else summaries, validation=validation_label,
         new_fold_calls=0,new_mpnn_calls=0,online_benefit_established=False)
 
 
@@ -285,43 +353,119 @@ class DreamQueue:
         db.row_factory=sqlite3.Row
         return db
 
-    def submit(self, development, *, validation=None, budget=8, candidates=2, max_calls=100):
+    def submit(self, development=None, *, validation=None, development_task_ids=None,
+               trajectory_storage_root=None, budget=8, candidates=2, max_calls=100):
         validation=validation or []
-        if not development or type(budget) is not int or not 1<=budget<=100:
-            raise ValueError('Development history and replay budget 1..100 required')
-        if type(candidates) is not int or not 1<=candidates<=4 or type(max_calls) is not int or not 1<=max_calls<=2000:
-            raise ValueError('Invalid candidate/call budget')
-        supplied=set()
-        for tree in development+validation:
-            validate_tree(tree,self.scope,self.protocol)
-            if tree['id'] in supplied: raise ValueError('Duplicate trajectory or split overlap')
-            supplied.add(tree['id'])
-        with self.db() as db:
-            db.execute('BEGIN IMMEDIATE')
-            added=[]
-            for split, trees in [('development',development),('validation',validation)]:
-                for tree in trees:
-                    old=db.execute('SELECT split,payload FROM trajectories WHERE scope=? AND protocol=? AND id=?',
-                                   (self.scope,self.protocol,tree['id'])).fetchone()
-                    if old:
-                        if old['payload']!=encoded(tree) or old['split']!=split:
-                            raise ValueError('Trajectory is immutable; split cannot change')
-                    else:
-                        db.execute('INSERT INTO trajectories VALUES(?,?,?,?,?)',
-                                   (self.scope,self.protocol,tree['id'],split,encoded(tree)))
-                        added.append(tree['id'])
-            if not added:return dict(status='unchanged',job_id=None)
-            rows=db.execute('SELECT split,payload FROM trajectories WHERE scope=? AND protocol=? ORDER BY rowid',
-                            (self.scope,self.protocol)).fetchall()
-            payload=dict(development=[json.loads(r['payload']) for r in rows if r['split']=='development'],
-                         validation=[json.loads(r['payload']) for r in rows if r['split']=='validation'],
-                         new_ids=added,budget=budget,candidates=candidates,max_calls=max_calls)
-            if len({t['direction'] for t in payload['development']+payload['validation']})!=1:
-                raise ValueError('Incomparable objective direction')
-            job=uuid.uuid4().hex
-            db.execute('INSERT INTO jobs VALUES(?,?,?,?,?,?,?)',
-                       (job,self.scope,self.protocol,'queued',encoded(payload),None,time.time()))
-        return dict(status='queued',job_id=job)
+
+        # Validate common parameters
+        if type(budget) is not int or not 1<=budget<=100:
+            raise ValueError('Budget must be integer 1..100')
+        if type(candidates) is not int or not 1<=candidates<=4:
+            raise ValueError('Candidates must be integer 1..4')
+        if type(max_calls) is not int or not 1<=max_calls<=2000:
+            raise ValueError('Max calls must be integer 1..2000')
+
+        # Check which format: new (task_ids) or old (trees)
+        if development_task_ids is not None:
+            # NEW FORMAT: task IDs + trajectory storage root
+            if not trajectory_storage_root:
+                raise ValueError('trajectory_storage_root required with development_task_ids')
+            if not development_task_ids:
+                raise ValueError('development_task_ids cannot be empty')
+
+            validation_task_ids = validation if isinstance(validation, list) else []
+
+            # Build lightweight payload
+            payload = dict(
+                format='task_ids',
+                development_task_ids=development_task_ids,
+                validation_task_ids=validation_task_ids,
+                trajectory_storage_root=trajectory_storage_root,
+                budget=budget,
+                candidates=candidates,
+                max_calls=max_calls,
+            )
+
+            # Check size (should be tiny)
+            if len(encoded(payload).encode()) > 10000:
+                raise ValueError('Task IDs payload unexpectedly large')
+
+            # Queue the job
+            with self.db() as db:
+                db.execute('BEGIN IMMEDIATE')
+                job=uuid.uuid4().hex
+                db.execute('INSERT INTO jobs VALUES(?,?,?,?,?,?,?)',
+                           (job,self.scope,self.protocol,'queued',encoded(payload),None,time.time()))
+                db.commit()
+
+            return dict(status='queued',job_id=job,format='task_ids')
+
+        else:
+            # OLD FORMAT: complete trajectory trees (backward compatible)
+            if not development:
+                raise ValueError('Development history required')
+
+            supplied=set()
+            for tree in development+validation:
+                validate_tree(tree,self.scope,self.protocol)
+                if tree['id'] in supplied: raise ValueError('Duplicate trajectory or split overlap')
+                supplied.add(tree['id'])
+
+            with self.db() as db:
+                db.execute('BEGIN IMMEDIATE')
+                added=[]
+                for split, trees in [('development',development),('validation',validation)]:
+                    for tree in trees:
+                        old=db.execute('SELECT split,payload FROM trajectories WHERE scope=? AND protocol=? AND id=?',
+                                       (self.scope,self.protocol,tree['id'])).fetchone()
+                        if old:
+                            if old['payload']!=encoded(tree) or old['split']!=split:
+                                raise ValueError('Trajectory is immutable; split cannot change')
+                        else:
+                            # S3: Prefix elimination - delete older checkpoints of the same run
+                            # Checkpoint IDs: task@c005, task@c010, task@final
+                            # When submitting task@c010, delete task@c005
+                            tree_id = tree['id']
+                            if '@c' in tree_id or '@final' in tree_id:
+                                # Extract original task_id
+                                if '@c' in tree_id:
+                                    original_task_id = tree_id.split('@c')[0]
+                                    current_cycle = int(tree_id.split('@c')[1])
+                                elif '@final' in tree_id:
+                                    original_task_id = tree_id.split('@final')[0]
+                                    current_cycle = float('inf')
+
+                                # Delete older checkpoints of the same run
+                                # Pattern: {original_task_id}@c{N} where N < current_cycle
+                                deleted = db.execute(
+                                    'DELETE FROM trajectories WHERE scope=? AND protocol=? AND id LIKE ? AND id != ?',
+                                    (self.scope, self.protocol, f'{original_task_id}@c%', tree_id)
+                                )
+                                # Also handle @c vs @final: if submitting @final, delete all @c checkpoints
+                                if '@final' in tree_id:
+                                    db.execute(
+                                        'DELETE FROM trajectories WHERE scope=? AND protocol=? AND id LIKE ?',
+                                        (self.scope, self.protocol, f'{original_task_id}@c%')
+                                    )
+
+                            db.execute('INSERT INTO trajectories VALUES(?,?,?,?,?)',
+                                       (self.scope,self.protocol,tree['id'],split,encoded(tree)))
+                            added.append(tree['id'])
+                if not added:return dict(status='unchanged',job_id=None)
+                rows=db.execute('SELECT split,payload FROM trajectories WHERE scope=? AND protocol=? ORDER BY rowid',
+                                (self.scope,self.protocol)).fetchall()
+                payload=dict(
+                    format='trees',
+                    development=[json.loads(r['payload']) for r in rows if r['split']=='development'],
+                    validation=[json.loads(r['payload']) for r in rows if r['split']=='validation'],
+                    new_ids=added,budget=budget,candidates=candidates,max_calls=max_calls)
+                if len({t['direction'] for t in payload['development']+payload['validation']})!=1:
+                    raise ValueError('Incomparable objective direction')
+                job=uuid.uuid4().hex
+                db.execute('INSERT INTO jobs VALUES(?,?,?,?,?,?,?)',
+                           (job,self.scope,self.protocol,'queued',encoded(payload),None,time.time()))
+                db.commit()
+            return dict(status='queued',job_id=job,format='trees')
 
     def current(self):
         with self.db() as db:
@@ -338,7 +482,7 @@ class DreamQueue:
             return [dict(r) for r in db.execute('SELECT id,status,result,created FROM jobs WHERE scope=? AND protocol=? ORDER BY created',
                                                (self.scope,self.protocol))]
 
-    def work_once(self, *, judgment=None, agent=None):
+    def work_once(self, *, judgment=None, agent=None, lane="dream", model_loop=None, trigger="judge"):
         from protein_memory.judging.judgment import LayaJudgment
         with (self.root/'worker.lock').open('a') as lock:
             try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -356,28 +500,61 @@ class DreamQueue:
             def save(name,obj):
                 (folder/name).write_text(encoded(obj))
             save('input.json',payload)
+            native_agent = None
             try:
                 # Full observations are read by Dream; Laya gets explicit event metadata
                 # and the newly added trajectories, never a fixed count/round rule.
-                state=dict(new_events=[trigger_summary(t) for t in payload['development'] if t['id'] in payload['new_ids']],
+
+                # Extract window metadata from new trees
+                new_trees = [t for t in payload['development'] if t['id'] in payload['new_ids']]
+                latest_tree = new_trees[-1] if new_trees else None
+                window = latest_tree.get('window', {}) if latest_tree else {}
+
+                state=dict(new_events=[trigger_summary(t) for t in new_trees],
                            new_validation_ids=[t['id'] for t in payload['validation'] if t['id'] in payload['new_ids']],
                            current_skills=current,completed_development_trees=len(payload['development']),
                            available_budget=dict(replay_steps=payload['budget'],model_calls=payload['max_calls']),
+                           # S3: Add window/phase metadata for checkpoint-aware triggering
+                           run_phase=window.get('phase'),  # 'in_progress' or 'final'
+                           cycles_covered=window.get('cycles', [None, None])[1],  # End cycle
+                           cycles_remaining=max(0, window.get('run_total_cycles', 0) - window.get('cycles', [0, 0])[1]) if window.get('phase') == 'in_progress' else 0,
+                           published_revision=current['revision'],  # How many skills exist for this protocol
                            instruction='Decide whether new evidence warrants background trajectory analysis now. '
+                           'Waiting is only useful if more comparable evidence will arrive (cycles_remaining > 0). '
+                           'A final checkpoint will not be followed by new evidence. '
                            'Failures and counterexamples can warrant Dream; no minimum count or required success.')
-                gate=(judgment or LayaJudgment()).judge('trajectory_dream_trigger',state,{
-                    'decision':dict(type='choice',criteria={'dream':'Analyze trajectories now','wait':'Accumulate more evidence'},
-                                    instructions='Only decide when to start; never approve Skills or actions.')})
+                state['lane'] = lane
+                point='trajectory_dream_trigger' if lane == 'dream' else 'trajectory_cluster_trigger'
+                if trigger == 'force':
+                    # Operator-initiated analysis: the timing judgment is skipped and
+                    # recorded as skipped. Sufficiency stays Laya's decision downstream.
+                    gate=dict(point=point,provider='operator',status='forced',fallback=None,forced=True,
+                              reason='Operator requested analysis; the timing judgment was not consulted.',
+                              answers={'decision':dict(type='choice',choice='dream',probabilities={})})
+                elif trigger == 'judge':
+                    gate=(judgment or LayaJudgment()).judge(point,state,{
+                        'decision':dict(type='choice',criteria={'dream':'Analyze trajectories now','wait':'Accumulate more evidence'},
+                                        instructions='Only decide when to start; never approve Skills or actions.')})
+                else:
+                    raise ValueError('Unknown trigger mode: '+str(trigger))
                 save('trigger.json',gate)
-                if gate.get('provider')!='laya' or gate.get('fallback'):
+                if trigger != 'force' and (gate.get('provider')!='laya' or gate.get('fallback')):
                     raise RuntimeError('Laya trigger unavailable: '+str(gate.get('fallback')))
                 decision=gate.get('answers',{}).get('decision',{}).get('choice')
                 if decision not in ('dream','wait'):raise ValueError('Invalid trigger decision')
                 if decision=='wait':result=dict(status='wait',revision=current['revision'],new_fold_calls=0)
                 else:
                     worker_agent=agent or NativeAgent(folder/'provider.jsonl',max_calls=payload['max_calls'])
+                    if agent is None:
+                        native_agent = worker_agent
+                        native_agent.dispatch_loop = model_loop
+                    if lane == 'cluster':
+                        from .distillation import ClusterAgent
+                        worker_agent = ClusterAgent(worker_agent, folder)
+                    # Cluster grouping is the evidence for its lane; only Dream replays the tree.
                     report=improve(payload['development'],payload['validation'],current['skills'],worker_agent,
-                                   budget=payload['budget'],candidates=payload['candidates'])
+                                   budget=payload['budget'],candidates=payload['candidates'],
+                                   replay_enabled=lane != 'cluster')
                     save('replay.json',report)
                     selected=report['selected']['skills']
                     changed=selected!=current['skills']
@@ -394,6 +571,9 @@ class DreamQueue:
                 result=dict(status='failed',error_type=type(exc).__name__,error=str(exc),
                             new_fold_calls=0,new_mpnn_calls=0)
                 save('result.json',result)
+            finally:
+                if native_agent is not None:
+                    native_agent.loop.close()
             with self.db() as db:
                 db.execute('UPDATE jobs SET status=?,result=? WHERE id=?',(result['status'],encoded(result),job))
             return dict(job_id=job,**result)
