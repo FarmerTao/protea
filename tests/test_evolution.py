@@ -1,9 +1,10 @@
 """Synthetic engineering cases, not evidence of biological improvement."""
 
 import pytest
+from conftest import FakeSequenceSearch
+from protein_memory.judgment import LayaJudgment
 
 from protein_memory import MemoryStore
-from protein_memory.judgment import LayaJudgment
 
 EVAL = {
     "provenance": "synthetic-evaluator:v1",
@@ -23,9 +24,36 @@ def scripted_judgment():
         answers = {}
         for key, question in payload["questions"].items():
             if key == "decision":
-                group = payload["state"]["summary"]
-                decision = "promote_" + group["direction"] if group["net"] >= 3 else "hold"
+                # Handle both old format (summary) and new format (projected state)
+                state = payload["state"]
+                if "summary" in state:
+                    # Old format
+                    group = state["summary"]
+                    decision = "promote_" + group["direction"] if group["net"] >= 3 else "hold"
+                else:
+                    # New format (projected)
+                    evidence = state.get("evidence", {})
+                    improved = evidence.get("improved", 0)
+                    worsened = evidence.get("worsened", 0)
+                    comparable = evidence.get("comparable", 0)
+                    independence = evidence.get("independence", {})
+                    distinct_parents = independence.get("distinct_parents", 0)
+
+                    # Calculate net support (like old logic: improved - worsened)
+                    net = improved - worsened
+
+                    # Use net >= 3 threshold AND require independence
+                    # Require at least 3 distinct parents for reliability
+                    if comparable >= 3 and net >= 3 and distinct_parents >= 3:
+                        decision = "promote_prefer"
+                    elif comparable >= 3 and net <= -3 and distinct_parents >= 3:
+                        decision = "promote_avoid"
+                    else:
+                        decision = "hold"
+
                 answers[key] = {"type": "choice", "choice": decision, "confidence": 0.9}
+            elif key == "ready":
+                answers[key] = {"type": "choice", "choice": "yes", "confidence": 0.9}
             elif question["type"] == "score":
                 answers[key] = {"type": "score", "score": 1, "confidence": 0.9}
         return {"model": "scripted-test-only", "answers": answers}
@@ -35,9 +63,11 @@ def scripted_judgment():
 
 @pytest.fixture
 def memory(tmp_path, everos_server):
-    return MemoryStore(
+    store = MemoryStore(
         tmp_path / "evolution.db", scope="evolution", base_url=everos_server["url"], judgment=scripted_judgment()
     )
+    store.evidence.sequence_search = FakeSequenceSearch()
+    return store
 
 
 def observe(m, run, score, **kwargs):
@@ -344,7 +374,8 @@ def test_jev_can_promote_one_group_and_reject_many(memory):
     m.evolution.judgment = LayaJudgment(transport=reply)
     pair(m, 0)
     assert candidate(m)
-    assert calls[0]["state"]["evidence"][0]["scores"]
+    # Verify projected state format (not raw evidence array)
+    assert calls[0]["state"]["evidence"]["comparable"] > 0
     decisions.append("hold")
     for n in range(1, 6):
         pair(m, n)
@@ -414,10 +445,9 @@ def test_jev_governance_uncertain_and_pinned_advice_stays_active(memory):
 
 @pytest.mark.parametrize('decision,expected', [('applicable', 1), ('not_applicable', 0), ('uncertain', 0)])
 def test_protein_consult_links_retrieved_sources_and_gates(memory, decision, expected):
-    from types import SimpleNamespace
 
     m = memory
-    m.evidence.embedder = SimpleNamespace(model_id='synthetic-esm:test', encode=lambda _: [1.0, 0.0])
+    m.evidence.sequence_search = FakeSequenceSearch()
     for n in range(3):
         pair(m, n, sequence='ACDE')
     original = m.evolution.judgment.transport
@@ -437,7 +467,7 @@ def test_protein_consult_links_retrieved_sources_and_gates(memory, decision, exp
     assert len(result['assessments']) == 1
     assert result['assessments'][0]['decision'] == decision
     assert len(result['retrieval']['source_hits']) == 3
-    assert calls[0]['state']['matches'][0]['metric'] == 'cosine'
+    assert calls[0]['state']['matches'][0]['metric'] == 'sequence_bits'
     assert calls[0]['state']['design_context'] == 'Adjust the loop on target T'
     assert calls[0]['state']['target'] == 'T'
     # An identical query on another target/condition/protocol must not use these lessons.
@@ -504,7 +534,7 @@ def test_protein_applicability_preserves_retrieval_order_and_assessment_limit(me
 
     def recall(**kwargs):
         assert 'source-11' not in kwargs['eligible_ids']
-        return [dict(id=f'source-{n:02}', metric='cosine', score=1 - n / 20) for n in range(11)]
+        return [dict(id=f'source-{n:02}', metric='sequence_bits', score=1 - n / 20) for n in range(11)]
 
     monkeypatch.setattr(m.evidence, 'recall', recall)
     m.evolution.judgment = LayaJudgment(transport=lambda _: {'answers': {

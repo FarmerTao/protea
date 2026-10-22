@@ -409,14 +409,22 @@ class Evolution:
 
                 # Build evidence records for projection
                 evidence_records = []
-                for ident in source_ids:
+                for ident in group["source_ids"]:  # Bug fix 1: was source_ids (NameError)
                     record = records[ident]
-                    detail = record["evolution"]
+                    detail = record["metadata"]["evolution"]  # Bug fix 2: was record["evolution"] (KeyError)
+
+                    # Bug fix 3: Get parent scores from parent record
+                    parent_id = detail["parent_id"]
+                    parent_scores = {}
+                    if parent_id and parent_id in records:
+                        parent_detail = records[parent_id]["metadata"]["evolution"]
+                        parent_scores = parent_detail.get("scores", {})
+
                     evidence_records.append({
                         "run_id": ident,
-                        "parent_id": detail["parent_id"],
+                        "parent_id": parent_id,
                         "evaluation": detail["scores"],
-                        "parent_evaluation": detail.get("parent_scores", {}),
+                        "parent_evaluation": parent_scores,  # Bug fix 3: was detail.get("parent_scores", {})
                         "mutations": detail.get("mutations", []),
                         "intervention": detail.get("intervention_detail", ""),
                         "pose_irmsd_A": detail.get("irmsd_to_parent"),
