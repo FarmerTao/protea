@@ -403,64 +403,32 @@ class Evolution:
                         }
                     )
 
-                # Use projection-based judgment (v2): project evidence into statistics
-                # instead of sending full batches. Reduces payload from ~18KB to ~1KB.
-                use_projection = True  # Feature flag for gradual rollout
+                # Project evidence into statistics instead of sending full batches.
+                # Reduces payload from ~18KB to ~1KB.
+                from .projection import project_evolution_evidence
 
-                if use_projection:
-                    # Import projection module
-                    from .projection import project_evolution_evidence
+                # Build evidence records for projection
+                evidence_records = []
+                for ident in source_ids:
+                    record = records[ident]
+                    detail = record["evolution"]
+                    evidence_records.append({
+                        "run_id": ident,
+                        "parent_id": detail["parent_id"],
+                        "evaluation": detail["scores"],
+                        "parent_evaluation": detail.get("parent_scores", {}),
+                        "mutations": detail.get("mutations", []),
+                        "intervention": detail.get("intervention_detail", ""),
+                        "pose_irmsd_A": detail.get("irmsd_to_parent"),
+                        "metadata": {"single_change": detail["single_change"]},
+                    })
 
-                    # Build evidence records for projection
-                    evidence_records = []
-                    for ident in source_ids:
-                        record = records[ident]
-                        detail = record["evolution"]
-                        evidence_records.append({
-                            "run_id": ident,
-                            "parent_id": detail["parent_id"],
-                            "evaluation": detail["scores"],
-                            "parent_evaluation": detail.get("parent_scores", {}),
-                            "mutations": detail.get("mutations", []),
-                            "intervention": detail.get("intervention_detail", ""),
-                            "pose_irmsd_A": detail.get("irmsd_to_parent"),
-                            "metadata": {"single_change": detail["single_change"]},
-                        })
-
-                    # Project evidence into structured state (~1KB)
-                    projected_state = project_evolution_evidence(
-                        group=group,
-                        evidence_records=evidence_records,
-                        noise_tolerance=0.01,
-                    )
-
-                    # Single judgment call with projected state
-                    batches = [projected_state]  # Only one "batch" (the projection)
-
-                else:
-                    # Legacy: Bound each judge request without changing what counts as evidence.
-                    # The summary and per-item fields stay identical to the unbounded
-                    # contract; only the number of items per call is limited.
-                    batch_size_limit = 18000  # 18KB, leave buffer for summary and Laya overhead
-
-                    # Calculate summary size once (sent with every batch)
-                    summary_size = len(canonical({"summary": group}).encode())
-
-                    batches = []
-                    current_batch = []
-                    current_size = 0
-
-                    for item in evidence:
-                        item_size = len(canonical(item).encode())
-                        # Include summary size when checking if batch is full
-                        if current_batch and current_size + item_size + summary_size > batch_size_limit:
-                            batches.append(current_batch)
-                            current_batch = []
-                            current_size = 0
-                        current_batch.append(item)
-                        current_size += item_size
-                    if current_batch:
-                        batches.append(current_batch)
+                # Project evidence into structured state (~1KB)
+                projected_state = project_evolution_evidence(
+                    group=group,
+                    evidence_records=evidence_records,
+                    noise_tolerance=0.01,
+                )
 
                 questions = {
                     "decision": {
@@ -477,44 +445,17 @@ class Evolution:
                         },
                     }
                 }
-                batch_decisions = []
-                batch_judgments = []
-                for batch in batches:
-                    if use_projection:
-                        # batch is the projected_state dict
-                        batch_judgment = self.audit(
-                            "lesson_sufficiency_v2",  # New version for projected input
-                            batch,  # Just the state, no summary/evidence wrapper
-                            questions,
-                        )
-                    else:
-                        # Legacy: batch is evidence list
-                        batch_judgment = self.audit(
-                            "lesson_sufficiency",
-                            {"summary": group, "evidence": batch},
-                            questions,
-                        )
-                    batch_judgments.append(batch_judgment)
-                    if batch_judgment["provider"] == "laya":
-                        batch_decisions.append(
-                            batch_judgment["answers"]["decision"]["choice"]
-                        )
-                if batch_judgments:
-                    judgment = batch_judgments[-1]
-                # Use majority vote instead of requiring unanimous consensus
-                # This prevents minority outliers from blocking strong evidence
-                decision = "hold"  # Default
-                if batch_decisions:
-                    prefer_count = sum(1 for d in batch_decisions if d == "promote_prefer")
-                    avoid_count = sum(1 for d in batch_decisions if d == "promote_avoid")
-                    total = len(batch_decisions)
 
-                    # Majority vote: if >50% agree on a direction, use it
-                    if prefer_count > total / 2:
-                        decision = "promote_prefer"
-                    elif avoid_count > total / 2:
-                        decision = "promote_avoid"
-                    # Otherwise stay "hold" (mixed or no clear majority)
+                # Single judgment call with projected state
+                judgment = self.audit(
+                    "lesson_sufficiency",
+                    projected_state,
+                    questions,
+                )
+
+                decision = "hold"  # Default
+                if judgment["provider"] == "laya":
+                    decision = judgment["answers"]["decision"]["choice"]
             if decision in {"promote_prefer", "promote_avoid"}:
                 group = {
                     **group,
