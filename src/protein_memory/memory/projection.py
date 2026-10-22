@@ -55,7 +55,9 @@ def project_evolution_evidence(
     intervention = group.get("intervention", "other")
 
     # Determine direction (minimize or maximize)
-    minimize = evaluation.get("direction") == "lower_better"
+    # Engine uses "lower" or "higher", not "lower_better"/"higher_better"
+    direction = evaluation.get("direction", "lower")
+    minimize = direction in ("lower", "lower_better")
     metric_name = evaluation.get("metric", "objective")
 
     # Extract scored records
@@ -150,7 +152,7 @@ def project_evolution_evidence(
         "intervention": {"kind": intervention},
         "evaluator": {
             "metric": metric_name,
-            "direction": "lower_better" if minimize else "higher_better",
+            "direction": "lower" if minimize else "higher",
             "basis": "predicted",
         },
         "evidence": evidence,
