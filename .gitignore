@@ -13,3 +13,6 @@ dist/
 build/
 *.sqlite3*
 *.db*
+# Local review / edit backups — never commit
+.*-backup*/
+.*backup*/
