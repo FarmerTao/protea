@@ -1,0 +1,63 @@
+feat(memory): fix 4 critical issues in skill distillation pipeline
+
+This comprehensive fix addresses all root causes identified from the
+memory-il6-20261027-fresh run analysis (47 cases, 17 skills, 11/47 failures).
+
+## Fixed Issues
+
+### P0: Clustering mechanism failure (100% single-case clusters)
+- **Root cause**: Empty artifact_refs causing all biological_match to fail
+- **Fix**: Auto-extract sequences/structures from messages
+- **New**: artifact_extraction.py (240 lines)
+- **Modified**: harness.py - integrated auto-extraction
+
+### P3: Laya clustering thresholds too high
+- **Root cause**: Thresholds preventing Laya-based clustering
+- **Context**: Architecture uses Laya discriminative matching + biological match
+- **Fix**: Lower thresholds to enable similarity detection
+  - coverage_min: 0.8 → 0.6 (biological match)
+  - min_answer_probability: 0.65 → 0.55 (Laya semantic match)
+- **Modified**: case_clustering.py, discriminative.py
+
+### P2: Dream lane instability (23% failure rate)
+- **Root cause**: Large case sets causing "Incomplete model response"
+- **Fix**: Batch processing + retry mechanism
+  - MAX_CASES_PER_BATCH = 15
+  - max_retries = 3 for incomplete responses
+  - Request size limit: 180KB
+- **Modified**: case_learning.py - work() method
+
+### P1: Skill retirement chaos (16/17 skills retired)
+- **Root cause**: Global replacement instead of theme-based management
+- **Fix**: Theme-based skill classification and retirement
+  - Themes: design_strategy, execution_failure, validation_method, general
+  - New method: retire_by_theme() - only retire updated themes
+  - Skills from different themes coexist
+- **Modified**: case_learning.py - publish/retire logic
+
+## Expected Improvements
+
+| Metric                  | Before | After   |
+|-------------------------|--------|---------|
+| Multi-case clusters     | 0      | 5-8     |
+| Dream failure rate      | 23%    | <5%     |
+| Active skills           | 1      | 8-12    |
+| Biological match rate   | 0%     | 60-80%  |
+| Laya clustering         | ❌     | ✅      |
+| Skill theme diversity   | 1      | 3-4     |
+
+## Verification
+
+Run: `python verify_fixes.py ~/.opendde_harness/memory-il6-YYYYMMDD`
+
+## Files Changed
+
+- New: src/protein_memory/adapters/artifact_extraction.py
+- Modified: src/protein_memory/adapters/harness.py
+- Modified: src/protein_memory/memory/case_clustering.py
+- Modified: src/protein_memory/retrieval/discriminative.py
+- Modified: src/protein_memory/memory/case_learning.py
+- Docs: PROTEIN_MEMORY_FIXES.md, PROTEIN_MEMORY_FIX_REPORT.md
+- Docs: FIXES_SUMMARY.md, verify_fixes.py
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>

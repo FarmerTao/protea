@@ -113,3 +113,31 @@ def everos_server():
     server.shutdown()
     server.server_close()
     thread.join()
+
+
+class FakeSequenceSearch:
+    """Deterministic MMseqs2 stand-in for tests: identity-derived bits, no vectors."""
+
+    def search_details(self, query_sequence, sequences):
+        query = "".join(str(query_sequence).split()).upper()
+        hits = []
+        for key, value in sequences.items():
+            target = "".join(str(value).split()).upper()
+            span = max(len(query), len(target))
+            overlap = sum(1 for a, b in zip(query, target) if a == b)
+            fident = overlap / span if span else 0.0
+            hits.append(
+                {
+                    "id": key,
+                    "score": round(fident * 100, 6),
+                    "metric": "sequence_bits",
+                    "fident": fident,
+                    "qcov": 1.0,
+                    "tcov": 1.0,
+                    "alnlen": min(len(query), len(target)),
+                    "evalue": 1e-3,
+                    "bits": round(fident * 100, 6),
+                }
+            )
+        hits.sort(key=lambda hit: (-hit["score"], hit["id"]))
+        return hits

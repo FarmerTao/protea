@@ -1,0 +1,1143 @@
+{
+  "candidate": {
+    "candidate_id": "c0000_cycle_0_mut_005",
+    "sequence": "EVQLVESGGGLVQPGGSLRLSCAASGRAHSDYAMAWFRQAPGQEREFVAGVGWTGGNSLYADSVRGRFTNSRDNSKNTLYLQMNSLRAEDTAVYYCAARQGQYIYSSMRSDSYDYWGQGTLVTVSS",
+    "objective": 1.8530245605408253,
+    "metrics": {
+      "iptm": 0.5431822538375854,
+      "ptm": 0.5631316900253296,
+      "plddt": 0.6500174713134765,
+      "ipsae": 0.13430445441621203,
+      "ranking_score": 0.5471721291542053,
+      "gate_passed": 1.0,
+      "cdr_contact_fraction": 0.9355,
+      "framework_contact_fraction": 0.0645,
+      "cdr3_gate_passed": 1.0,
+      "cdr_contact_fraction_gate_passed": 1.0,
+      "loss": 1.8530245605408253,
+      "loglikelihood": -1.3043030526235861
+    },
+    "structure_path": "/data/tyy/protea/experiments/il6-learning-restart-20261101-r6/compute-output/4eeff798c78249789f799123c64f96ac/fold/batch_run_20261101_185352_opendde/output/input_0004/seed_973520/predictions/input_0004_sample_0.cif",
+    "metadata": {
+      "hypothesis": "I51V/S54T may stiffen the H2 base, and D57N/T58S may reduce charge repulsion while keeping loop polarity.",
+      "design_type": "antibody",
+      "parent_id": "vhh_tpp3444_scaffold",
+      "skill_id": "cdr-point-mutation",
+      "batch_declared_learned_skill_ids": [],
+      "declared_learned_skill_ids": [],
+      "applied_learned_skill_ids": [],
+      "learned_skill_execution": [],
+      "actual_sequence_changes": [
+        {
+          "chain_id": "D",
+          "position": 51,
+          "from_aa": "I",
+          "to_aa": "V"
+        },
+        {
+          "chain_id": "D",
+          "position": 54,
+          "from_aa": "S",
+          "to_aa": "T"
+        },
+        {
+          "chain_id": "D",
+          "position": 57,
+          "from_aa": "D",
+          "to_aa": "N"
+        },
+        {
+          "chain_id": "D",
+          "position": 58,
+          "from_aa": "T",
+          "to_aa": "S"
+        }
+      ],
+      "skill_attribution": "candidate_mutation_match_only",
+      "parent_objective": 2.0019339747328404,
+      "parent_sequence_sha256": "556838da00f06310a86b13a5ea17313fed17c5204bd5a153be9596d63dedc743",
+      "learned_skill_injection": true,
+      "mutations": [
+        {
+          "chain_id": "D",
+          "position": 50,
+          "from_aa": null,
+          "to_aa": "V"
+        },
+        {
+          "chain_id": "D",
+          "position": 53,
+          "from_aa": null,
+          "to_aa": "T"
+        },
+        {
+          "chain_id": "D",
+          "position": 56,
+          "from_aa": null,
+          "to_aa": "N"
+        },
+        {
+          "chain_id": "D",
+          "position": 57,
+          "from_aa": null,
+          "to_aa": "S"
+        }
+      ],
+      "strategy": "[H2 / hydrophobic-pack] Retain Trp53 and test a more hydrophobic H2 stem via I51V/S54T while converting the acidic D57-T58 pair to Asn-Ser for altered polar contacts.",
+      "risk_level": "medium",
+      "execution_backend": "llm",
+      "chains": {
+        "D": "EVQLVESGGGLVQPGGSLRLSCAASGRAHSDYAMAWFRQAPGQEREFVAGVGWTGGNSLYADSVRGRFTNSRDNSKNTLYLQMNSLRAEDTAVYYCAARQGQYIYSSMRSDSYDYWGQGTLVTVSS"
+      },
+      "gate_passed": true,
+      "gate_evidence": {
+        "contacted_hotspots": [
+          [
+            "A",
+            18
+          ],
+          [
+            "A",
+            23
+          ],
+          [
+            "A",
+            26
+          ],
+          [
+            "A",
+            27
+          ],
+          [
+            "A",
+            29
+          ],
+          [
+            "A",
+            30
+          ]
+        ],
+        "missed_hotspots": [
+          [
+            "A",
+            112
+          ],
+          [
+            "A",
+            113
+          ],
+          [
+            "A",
+            116
+          ],
+          [
+            "A",
+            117
+          ],
+          [
+            "A",
+            119
+          ],
+          [
+            "A",
+            120
+          ],
+          [
+            "A",
+            123
+          ],
+          [
+            "A",
+            124
+          ],
+          [
+            "A",
+            181
+          ],
+          [
+            "A",
+            19
+          ],
+          [
+            "A",
+            22
+          ],
+          [
+            "A",
+            25
+          ]
+        ],
+        "off_target_contacts": [
+          [
+            "A",
+            10
+          ],
+          [
+            "A",
+            11
+          ],
+          [
+            "A",
+            12
+          ],
+          [
+            "A",
+            13
+          ],
+          [
+            "A",
+            14
+          ],
+          [
+            "A",
+            147
+          ],
+          [
+            "A",
+            15
+          ],
+          [
+            "A",
+            150
+          ],
+          [
+            "A",
+            156
+          ],
+          [
+            "A",
+            159
+          ],
+          [
+            "A",
+            16
+          ],
+          [
+            "A",
+            160
+          ],
+          [
+            "A",
+            163
+          ],
+          [
+            "A",
+            164
+          ],
+          [
+            "A",
+            166
+          ],
+          [
+            "A",
+            167
+          ],
+          [
+            "A",
+            17
+          ],
+          [
+            "A",
+            170
+          ],
+          [
+            "A",
+            33
+          ],
+          [
+            "A",
+            7
+          ],
+          [
+            "A",
+            8
+          ],
+          [
+            "A",
+            9
+          ]
+        ],
+        "coverage_ratio": 0.3333333333333333,
+        "total_contacts": 28,
+        "num_contacted_hotspots": 6,
+        "num_missed_hotspots": 12,
+        "num_off_target": 22,
+        "hotspot_position_semantics": "structure_residue_id",
+        "distance_cutoff_a": 5.0,
+        "contact_map_method": "heavy_atom_distance",
+        "cdr_position_semantics": "zero_based_sequence_order",
+        "epitope_gate_skipped": false,
+        "epitope_gate_skip_reason": null,
+        "contacted_binder_residues": [
+          [
+            "D",
+            1
+          ],
+          [
+            "D",
+            100
+          ],
+          [
+            "D",
+            102
+          ],
+          [
+            "D",
+            103
+          ],
+          [
+            "D",
+            104
+          ],
+          [
+            "D",
+            105
+          ],
+          [
+            "D",
+            106
+          ],
+          [
+            "D",
+            107
+          ],
+          [
+            "D",
+            108
+          ],
+          [
+            "D",
+            110
+          ],
+          [
+            "D",
+            111
+          ],
+          [
+            "D",
+            112
+          ],
+          [
+            "D",
+            113
+          ],
+          [
+            "D",
+            114
+          ],
+          [
+            "D",
+            115
+          ],
+          [
+            "D",
+            27
+          ],
+          [
+            "D",
+            30
+          ],
+          [
+            "D",
+            31
+          ],
+          [
+            "D",
+            32
+          ],
+          [
+            "D",
+            50
+          ],
+          [
+            "D",
+            51
+          ],
+          [
+            "D",
+            52
+          ],
+          [
+            "D",
+            53
+          ],
+          [
+            "D",
+            54
+          ],
+          [
+            "D",
+            55
+          ],
+          [
+            "D",
+            56
+          ],
+          [
+            "D",
+            57
+          ],
+          [
+            "D",
+            58
+          ],
+          [
+            "D",
+            59
+          ],
+          [
+            "D",
+            65
+          ],
+          [
+            "D",
+            99
+          ]
+        ],
+        "hotspot_min_distances_a": {
+          "A:18": 3.015,
+          "A:23": 3.305,
+          "A:26": 2.528,
+          "A:27": 4.746,
+          "A:29": 4.244,
+          "A:30": 3.153
+        },
+        "contact_pairs": [
+          "D:57-A:7@4.95A",
+          "D:57-A:7@4.73A",
+          "D:59-A:7@4.59A",
+          "D:57-A:7@4.98A",
+          "D:57-A:7@3.76A",
+          "D:57-A:7@4.76A",
+          "D:57-A:7@4.11A",
+          "D:57-A:7@4.44A",
+          "D:59-A:8@4.64A",
+          "D:59-A:8@3.53A",
+          "D:65-A:8@4.49A",
+          "D:59-A:8@4.16A",
+          "D:59-A:8@2.66A",
+          "D:59-A:8@4.84A",
+          "D:59-A:9@4.01A",
+          "D:59-A:9@4.96A",
+          "D:59-A:9@3.81A",
+          "D:59-A:9@4.80A",
+          "D:106-A:9@4.62A",
+          "D:106-A:9@4.15A",
+          "D:106-A:9@3.92A",
+          "D:59-A:9@4.66A",
+          "D:59-A:9@3.83A",
+          "D:59-A:9@4.23A"
+        ],
+        "structure_path": "/data/tyy/protea/experiments/il6-learning-restart-20261101-r6/compute-output/4eeff798c78249789f799123c64f96ac/fold/batch_run_20261101_185352_opendde/output/input_0004/seed_973520/predictions/input_0004_sample_0.cif",
+        "cdr3_epitope_contacts": 7,
+        "cdr3_total_target_contacts": 53,
+        "cdr3_contacted_hotspots": [
+          [
+            "A",
+            18
+          ],
+          [
+            "A",
+            23
+          ],
+          [
+            "A",
+            26
+          ],
+          [
+            "A",
+            27
+          ],
+          [
+            "A",
+            30
+          ]
+        ],
+        "cdr_total_contacts": 86,
+        "framework_total_contacts": 2,
+        "total_binder_contacts": 88,
+        "binder_interface_residues": 31,
+        "cdr_interface_residues": 29,
+        "framework_interface_residues": 2,
+        "n_contact_antibody": 31,
+        "n_contact_cdr": 29,
+        "framework_contact_residue_ids": [
+          {
+            "chain": "D",
+            "residue_id": 1,
+            "sequence_position": 0,
+            "distance_to_antigen_a": 4.878
+          },
+          {
+            "chain": "D",
+            "residue_id": 65,
+            "sequence_position": 64,
+            "distance_to_antigen_a": 4.492
+          }
+        ],
+        "cdr_contact_fraction": 0.9355,
+        "framework_contact_fraction": 0.0645,
+        "cdr_contact_fraction_threshold": 0.5,
+        "cdr3_gate_passed": true,
+        "cdr_contact_fraction_gate_passed": true,
+        "reason": "contacted_hotspot"
+      },
+      "hotspot_gate": {
+        "contacted_hotspots": [
+          [
+            "A",
+            18
+          ],
+          [
+            "A",
+            23
+          ],
+          [
+            "A",
+            26
+          ],
+          [
+            "A",
+            27
+          ],
+          [
+            "A",
+            29
+          ],
+          [
+            "A",
+            30
+          ]
+        ],
+        "missed_hotspots": [
+          [
+            "A",
+            112
+          ],
+          [
+            "A",
+            113
+          ],
+          [
+            "A",
+            116
+          ],
+          [
+            "A",
+            117
+          ],
+          [
+            "A",
+            119
+          ],
+          [
+            "A",
+            120
+          ],
+          [
+            "A",
+            123
+          ],
+          [
+            "A",
+            124
+          ],
+          [
+            "A",
+            181
+          ],
+          [
+            "A",
+            19
+          ],
+          [
+            "A",
+            22
+          ],
+          [
+            "A",
+            25
+          ]
+        ],
+        "off_target_contacts": [
+          [
+            "A",
+            10
+          ],
+          [
+            "A",
+            11
+          ],
+          [
+            "A",
+            12
+          ],
+          [
+            "A",
+            13
+          ],
+          [
+            "A",
+            14
+          ],
+          [
+            "A",
+            147
+          ],
+          [
+            "A",
+            15
+          ],
+          [
+            "A",
+            150
+          ],
+          [
+            "A",
+            156
+          ],
+          [
+            "A",
+            159
+          ],
+          [
+            "A",
+            16
+          ],
+          [
+            "A",
+            160
+          ],
+          [
+            "A",
+            163
+          ],
+          [
+            "A",
+            164
+          ],
+          [
+            "A",
+            166
+          ],
+          [
+            "A",
+            167
+          ],
+          [
+            "A",
+            17
+          ],
+          [
+            "A",
+            170
+          ],
+          [
+            "A",
+            33
+          ],
+          [
+            "A",
+            7
+          ],
+          [
+            "A",
+            8
+          ],
+          [
+            "A",
+            9
+          ]
+        ],
+        "coverage_ratio": 0.3333333333333333,
+        "total_contacts": 28,
+        "num_contacted_hotspots": 6,
+        "num_missed_hotspots": 12,
+        "num_off_target": 22,
+        "hotspot_position_semantics": "structure_residue_id",
+        "distance_cutoff_a": 5.0,
+        "contact_map_method": "heavy_atom_distance",
+        "cdr_position_semantics": "zero_based_sequence_order",
+        "epitope_gate_skipped": false,
+        "epitope_gate_skip_reason": null,
+        "contacted_binder_residues": [
+          [
+            "D",
+            1
+          ],
+          [
+            "D",
+            100
+          ],
+          [
+            "D",
+            102
+          ],
+          [
+            "D",
+            103
+          ],
+          [
+            "D",
+            104
+          ],
+          [
+            "D",
+            105
+          ],
+          [
+            "D",
+            106
+          ],
+          [
+            "D",
+            107
+          ],
+          [
+            "D",
+            108
+          ],
+          [
+            "D",
+            110
+          ],
+          [
+            "D",
+            111
+          ],
+          [
+            "D",
+            112
+          ],
+          [
+            "D",
+            113
+          ],
+          [
+            "D",
+            114
+          ],
+          [
+            "D",
+            115
+          ],
+          [
+            "D",
+            27
+          ],
+          [
+            "D",
+            30
+          ],
+          [
+            "D",
+            31
+          ],
+          [
+            "D",
+            32
+          ],
+          [
+            "D",
+            50
+          ],
+          [
+            "D",
+            51
+          ],
+          [
+            "D",
+            52
+          ],
+          [
+            "D",
+            53
+          ],
+          [
+            "D",
+            54
+          ],
+          [
+            "D",
+            55
+          ],
+          [
+            "D",
+            56
+          ],
+          [
+            "D",
+            57
+          ],
+          [
+            "D",
+            58
+          ],
+          [
+            "D",
+            59
+          ],
+          [
+            "D",
+            65
+          ],
+          [
+            "D",
+            99
+          ]
+        ],
+        "hotspot_min_distances_a": {
+          "A:18": 3.015,
+          "A:23": 3.305,
+          "A:26": 2.528,
+          "A:27": 4.746,
+          "A:29": 4.244,
+          "A:30": 3.153
+        },
+        "contact_pairs": [
+          "D:57-A:7@4.95A",
+          "D:57-A:7@4.73A",
+          "D:59-A:7@4.59A",
+          "D:57-A:7@4.98A",
+          "D:57-A:7@3.76A",
+          "D:57-A:7@4.76A",
+          "D:57-A:7@4.11A",
+          "D:57-A:7@4.44A",
+          "D:59-A:8@4.64A",
+          "D:59-A:8@3.53A",
+          "D:65-A:8@4.49A",
+          "D:59-A:8@4.16A",
+          "D:59-A:8@2.66A",
+          "D:59-A:8@4.84A",
+          "D:59-A:9@4.01A",
+          "D:59-A:9@4.96A",
+          "D:59-A:9@3.81A",
+          "D:59-A:9@4.80A",
+          "D:106-A:9@4.62A",
+          "D:106-A:9@4.15A",
+          "D:106-A:9@3.92A",
+          "D:59-A:9@4.66A",
+          "D:59-A:9@3.83A",
+          "D:59-A:9@4.23A"
+        ],
+        "structure_path": "/data/tyy/protea/experiments/il6-learning-restart-20261101-r6/compute-output/4eeff798c78249789f799123c64f96ac/fold/batch_run_20261101_185352_opendde/output/input_0004/seed_973520/predictions/input_0004_sample_0.cif",
+        "cdr3_epitope_contacts": 7,
+        "cdr3_total_target_contacts": 53,
+        "cdr3_contacted_hotspots": [
+          [
+            "A",
+            18
+          ],
+          [
+            "A",
+            23
+          ],
+          [
+            "A",
+            26
+          ],
+          [
+            "A",
+            27
+          ],
+          [
+            "A",
+            30
+          ]
+        ],
+        "cdr_total_contacts": 86,
+        "framework_total_contacts": 2,
+        "total_binder_contacts": 88,
+        "binder_interface_residues": 31,
+        "cdr_interface_residues": 29,
+        "framework_interface_residues": 2,
+        "n_contact_antibody": 31,
+        "n_contact_cdr": 29,
+        "framework_contact_residue_ids": [
+          {
+            "chain": "D",
+            "residue_id": 1,
+            "sequence_position": 0,
+            "distance_to_antigen_a": 4.878
+          },
+          {
+            "chain": "D",
+            "residue_id": 65,
+            "sequence_position": 64,
+            "distance_to_antigen_a": 4.492
+          }
+        ],
+        "cdr_contact_fraction": 0.9355,
+        "framework_contact_fraction": 0.0645,
+        "cdr_contact_fraction_threshold": 0.5,
+        "cdr3_gate_passed": true,
+        "cdr_contact_fraction_gate_passed": true,
+        "reason": "contacted_hotspot"
+      },
+      "fold": {
+        "sequences": {
+          "A": "VPPGEDSKDVAAPHRQPLTSSERIDKQIRYILDGISALRKETCNKSNMCESSKEALAENNLNLPKMAEKDGCFQSGFNEETCLVKIITGLLEFEVYLEYLQNRFESSEEQARAVQMSTKVLIQFLQKKAKNLDAITTPDPTTNASLLTKLQAQNQWLQDMTTHLILRSFKEFLQSSLRALRQM",
+          "D": "EVQLVESGGGLVQPGGSLRLSCAASGRAHSDYAMAWFRQAPGQEREFVAGVGWTGGNSLYADSVRGRFTNSRDNSKNTLYLQMNSLRAEDTAVYYCAARQGQYIYSSMRSDSYDYWGQGTLVTVSS"
+        },
+        "structure_path": [
+          "/data/tyy/protea/experiments/il6-learning-restart-20261101-r6/compute-output/4eeff798c78249789f799123c64f96ac/fold/batch_run_20261101_185352_opendde/output/input_0004/seed_973520/predictions/input_0004_sample_0.cif"
+        ],
+        "confidence_path": [
+          "/data/tyy/protea/experiments/il6-learning-restart-20261101-r6/compute-output/4eeff798c78249789f799123c64f96ac/fold/batch_run_20261101_185352_opendde/output/input_0004/seed_973520/predictions/input_0004_summary_confidence_sample_0.json"
+        ],
+        "all_atom_confidence_path": "/data/tyy/protea/experiments/il6-learning-restart-20261101-r6/compute-output/4eeff798c78249789f799123c64f96ac/fold/batch_run_20261101_185352_opendde/output/input_0004/seed_973520/predictions/input_0004_full_data_sample_0.json",
+        "iptm": 0.5431822538375854,
+        "ptm": 0.5631316900253296,
+        "plddt": 0.6500174713134765,
+        "ranking_score": 0.5471721291542053,
+        "ipsae": 0.13430445441621203,
+        "loglikelihood": 0.0,
+        "backend": "opendde",
+        "run_dir": "/data/tyy/protea/experiments/il6-learning-restart-20261101-r6/compute-output/4eeff798c78249789f799123c64f96ac/fold/batch_run_20261101_185352_opendde",
+        "success": true,
+        "error": null
+      },
+      "loss": {
+        "formula_version": "vhh-confidence-contact8-proxy-esm2-v2",
+        "direction": "minimize",
+        "structure_loss": 1.7225942552784668,
+        "esm2_pll": -1.3043030526235861,
+        "esm2_weight": 0.1,
+        "esm2_contribution": 0.13043030526235863,
+        "loss": 1.8530245605408253,
+        "components": {
+          "plddt": {
+            "raw": 0.13132162461310604,
+            "weight": 1.0,
+            "contribution": 0.13132162461310604
+          },
+          "i_plddt": {
+            "raw": 0.22494235820404318,
+            "weight": 1.0,
+            "contribution": 0.22494235820404318
+          },
+          "pae": {
+            "raw": 0.491799496843772,
+            "weight": 0.1,
+            "contribution": 0.0491799496843772
+          },
+          "i_pae": {
+            "raw": 0.6697435336070018,
+            "weight": 0.5,
+            "contribution": 0.3348717668035009
+          },
+          "i_ptm": {
+            "raw": 0.45681774616241455,
+            "weight": 1.0,
+            "contribution": 0.45681774616241455
+          },
+          "con": {
+            "raw": 0.6731717353554958,
+            "weight": 0.1,
+            "contribution": 0.06731717353554958
+          },
+          "i_con": {
+            "raw": 5.002617245947323,
+            "weight": 0.1,
+            "contribution": 0.5002617245947323
+          },
+          "rg": {
+            "raw": -0.44550338261258204,
+            "weight": 0.1,
+            "contribution": -0.044550338261258204
+          },
+          "dgram_cce": {
+            "raw": 0.24322499420013843,
+            "weight": 0.01,
+            "contribution": 0.0024322499420013845
+          }
+        },
+        "confidence_backend": "opendde-contact8-proxy-gradient-free-v1",
+        "confidence_backend_label": "OpenDDE",
+        "contact_probability_cutoff_angstrom": 8.0,
+        "contact_probability_semantics": "P(distance < 8 angstrom)",
+        "contact_loss_proxy": "binary_nll_from_confidence_p_distance_lt_8a",
+        "reference_inter_contact_cutoff_angstrom": 20.0,
+        "reference_contact_loss_available": false,
+        "target_contact_scope": "configured_hotspots",
+        "target_hotspot_position_semantics": "zero_based_sequence_position",
+        "target_hotspots_used": {
+          "A": [
+            17,
+            18,
+            21,
+            22,
+            24,
+            25,
+            26,
+            28,
+            29,
+            111,
+            112,
+            115,
+            116,
+            118,
+            119,
+            122,
+            123,
+            180
+          ]
+        },
+        "target_hotspot_token_count": 18,
+        "target_objective_token_count": 18,
+        "gradient_free": true,
+        "loss_objective": {
+          "formula_version": "vhh-confidence-contact8-proxy-esm2-v2",
+          "direction": "minimize",
+          "structure_loss": 1.7225942552784668,
+          "esm2_pll": -1.3043030526235861,
+          "esm2_weight": 0.1,
+          "esm2_contribution": 0.13043030526235863,
+          "loss": 1.8530245605408253,
+          "components": {
+            "plddt": {
+              "raw": 0.13132162461310604,
+              "weight": 1.0,
+              "contribution": 0.13132162461310604
+            },
+            "i_plddt": {
+              "raw": 0.22494235820404318,
+              "weight": 1.0,
+              "contribution": 0.22494235820404318
+            },
+            "pae": {
+              "raw": 0.491799496843772,
+              "weight": 0.1,
+              "contribution": 0.0491799496843772
+            },
+            "i_pae": {
+              "raw": 0.6697435336070018,
+              "weight": 0.5,
+              "contribution": 0.3348717668035009
+            },
+            "i_ptm": {
+              "raw": 0.45681774616241455,
+              "weight": 1.0,
+              "contribution": 0.45681774616241455
+            },
+            "con": {
+              "raw": 0.6731717353554958,
+              "weight": 0.1,
+              "contribution": 0.06731717353554958
+            },
+            "i_con": {
+              "raw": 5.002617245947323,
+              "weight": 0.1,
+              "contribution": 0.5002617245947323
+            },
+            "rg": {
+              "raw": -0.44550338261258204,
+              "weight": 0.1,
+              "contribution": -0.044550338261258204
+            },
+            "dgram_cce": {
+              "raw": 0.24322499420013843,
+              "weight": 0.01,
+              "contribution": 0.0024322499420013845
+            }
+          },
+          "confidence_backend": "opendde-contact8-proxy-gradient-free-v1",
+          "confidence_backend_label": "OpenDDE",
+          "contact_probability_cutoff_angstrom": 8.0,
+          "contact_probability_semantics": "P(distance < 8 angstrom)",
+          "contact_loss_proxy": "binary_nll_from_confidence_p_distance_lt_8a",
+          "reference_inter_contact_cutoff_angstrom": 20.0,
+          "reference_contact_loss_available": false,
+          "target_contact_scope": "configured_hotspots",
+          "target_hotspot_position_semantics": "zero_based_sequence_position",
+          "target_hotspots_used": {
+            "A": [
+              17,
+              18,
+              21,
+              22,
+              24,
+              25,
+              26,
+              28,
+              29,
+              111,
+              112,
+              115,
+              116,
+              118,
+              119,
+              122,
+              123,
+              180
+            ]
+          },
+          "target_hotspot_token_count": 18,
+          "target_objective_token_count": 18,
+          "gradient_free": true
+        },
+        "loss_components": {
+          "plddt": 0.13132162461310604,
+          "i_plddt": 0.22494235820404318,
+          "pae": 0.491799496843772,
+          "i_pae": 0.6697435336070018,
+          "i_ptm": 0.45681774616241455,
+          "con": 0.6731717353554958,
+          "i_con": 5.002617245947323,
+          "rg": -0.44550338261258204,
+          "dgram_cce": 0.24322499420013843
+        },
+        "paratope_loss": 5.002617245947323,
+        "paratope_loss_breakdown": {
+          "cdr_contact_loss": 8.679792655737,
+          "framework_contact_loss": 16.05987702889298,
+          "offset": 1.0,
+          "paratope_loss": 5.002617245947323,
+          "contact_probability_cutoff_angstrom": 8.0,
+          "contact_probability_semantics": "P(distance < 8 angstrom)",
+          "contact_loss_proxy": "binary_nll_from_confidence_p_distance_lt_8a",
+          "reference_inter_contact_cutoff_angstrom": 20.0,
+          "reference_contact_loss_available": false,
+          "target_contact_scope": "configured_hotspots",
+          "target_hotspot_position_semantics": "zero_based_sequence_position",
+          "target_hotspots_used": {
+            "A": [
+              17,
+              18,
+              21,
+              22,
+              24,
+              25,
+              26,
+              28,
+              29,
+              111,
+              112,
+              115,
+              116,
+              118,
+              119,
+              122,
+              123,
+              180
+            ]
+          },
+          "target_hotspot_token_count": 18,
+          "target_objective_token_count": 18
+        },
+        "loss_confidence_backend": "opendde-contact8-proxy-gradient-free-v1",
+        "loss_confidence_backend_label": "OpenDDE"
+      },
+      "success": true,
+      "error": null
+    }
+  },
+  "parent": {
+    "candidate_id": "vhh_tpp3444_scaffold",
+    "sequence": "EVQLVESGGGLVQPGGSLRLSCAASGRAHSDYAMAWFRQAPGQEREFVAGIGWSGGDTLYADSVRGRFTNSRDNSKNTLYLQMNSLRAEDTAVYYCAARQGQYIYSSMRSDSYDYWGQGTLVTVSS",
+    "objective": 2.0019339747328404
+  },
+  "source_snapshot": "/data/tyy/protea/experiments/il6-learning-restart-20261101-r6/memory/tasks/4eeff798c78249789f799123c64f96ac/snapshot.json",
+  "source_archive": "/data/tyy/protea/experiments/il6-learning-restart-20261101-r6/memory/archive",
+  "note": "Actual Candidate snapshot with parent independently checked against copied MV2 root"
+}

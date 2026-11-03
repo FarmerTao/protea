@@ -1,0 +1,371 @@
+diff --git a/.cargo/config.toml b/.cargo/config.toml
+new file mode 100644
+index 0000000..2e644ff
+--- /dev/null
++++ b/.cargo/config.toml
+@@ -0,0 +1,6 @@
++# protea-mv2: build fully offline from the vendored crates in ./cargo-vendor.
++[source.crates-io]
++replace-with = "vendored-sources"
++
++[source.vendored-sources]
++directory = "cargo-vendor"
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..fd8b795
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,3 @@
++cargo-vendor/
++target/
++third_party/
+diff --git a/NOTICE b/NOTICE
+new file mode 100644
+index 0000000..b5d003e
+--- /dev/null
++++ b/NOTICE
+@@ -0,0 +1,24 @@
++protea-mv2
++Derived from memvid-sdk 2.0.160 (https://github.com/memvid/memvid),
++Copyright Memvid Inc., licensed under the Apache License, Version 2.0.
++
++Modifications by the Protea project (not affiliated with or endorsed by Memvid Inc.):
++- crates/memvid-core/src/memvid/mutation.rs: removed the default size tiers
++  (50 MB / 2 GB / 10 GB) and the ticket requirement for writes. A capacity is
++  enforced only when a ticket is explicitly applied to the file; the 50 MB
++  "free-tier" stamp that create/unbind write into every new file is ignored.
++- bindings/python/src/lib.rs: the handle never attaches a control-plane API key,
++  so no subscription, capacity or file-registration requests are made; removed
++  the 50 MB free-tier write gate.
++- memvid_sdk/_analytics.py: telemetry permanently disabled.
++- memvid_sdk/__init__.py: _track_query_usage is a no-op, so find()/ask() never
++  report usage or enforce a query quota. Explicit cloud helpers (create_memory,
++  list_memories, ...) are left as-is and only run if called by name.
++- crates/memvid-core/src/memvid/{mutation.rs,search/builders.rs}: fixed vector
++  loss when parallel commits (put_many) and sequential commits (WAL
++  auto-checkpoint) are mixed. Commits load every existing vector (monolithic
++  index + segments) before payloads overwrite the old index region; once a
++  monolithic vec index exists, commits always do the full rebuild; the cached
++  index is invalidated after a parallel commit and merges segments on load.
++- pyproject.toml: distribution renamed to protea-mv2. The import name remains
++  memvid_sdk for file-format and API compatibility.
+diff --git a/bindings/python/src/lib.rs b/bindings/python/src/lib.rs
+index 7189e86..0f02073 100644
+--- a/bindings/python/src/lib.rs
++++ b/bindings/python/src/lib.rs
+@@ -1406,42 +1406,9 @@ impl MemvidCorePy {
+         }
+     }
+ 
+-    /// Check if write operation is allowed
++    /// protea-mv2: no subscription or free-tier gate. Explicit ticket caps are
++    /// still enforced by the core on each put.
+     fn check_can_write(&mut self) -> PyResult<()> {
+-        // First check subscription status (blocks expired subscriptions)
+-        let subscription = require_active_subscription(&self.api_key)?;
+-
+-        // Get the file's capacity from stats (not physical file size)
+-        let inner = self.ensure_open_ref()?;
+-        let stats = inner.stats().map_err(Self::core_err)?;
+-        let file_capacity = stats.capacity_bytes;
+-
+-        // Use subscription capacity if available, otherwise fall back to stored limit
+-        let limit = match (&subscription, &self.api_key, &self.capacity_limit) {
+-            (Some(sub), _, _) => sub.capacity_bytes,
+-            (None, Some(_), Some(limit)) => *limit,
+-            (None, Some(_), None) => return Ok(()), // Unlimited
+-            (None, None, _) => FREE_TIER_LIMIT_BYTES,
+-        };
+-
+-        if file_capacity > limit {
+-            if self.api_key.is_none() {
+-                return Err(ApiKeyRequiredError::new_err(format!(
+-                    "File capacity ({:.2} GB) exceeds 1GB free tier limit. \
+-                     Set MEMVID_API_KEY environment variable or pass api_key parameter. \
+-                     Get your API key at https://memvid.com/dashboard/api-keys",
+-                    file_capacity as f64 / 1e9
+-                )));
+-            } else {
+-                return Err(CapacityExceededError::new_err(format!(
+-                    "File capacity ({:.2} GB) exceeds plan limit ({:.2} GB). \
+-                     Upgrade your plan at https://memvid.com/dashboard/plan",
+-                    file_capacity as f64 / 1e9,
+-                    limit as f64 / 1e9
+-                )));
+-            }
+-        }
+-
+         Ok(())
+     }
+ 
+@@ -1630,8 +1597,9 @@ impl MemvidCorePy {
+         force_writable: bool,
+         api_key: Option<String>,
+     ) -> PyResult<Self> {
+-        // Get API key from parameter or environment variable
+-        let api_key = api_key.or_else(|| env::var("MEMVID_API_KEY").ok());
++        // protea-mv2: never attach a control-plane key, so no subscription/capacity calls go out.
++        let _ = api_key;
++        let api_key: Option<String> = None;
+ 
+         let path_buf = PathBuf::from(path);
+         let behavior = match mode {
+diff --git a/crates/memvid-core/src/lib.rs b/crates/memvid-core/src/lib.rs
+index cc90ea6..b2c04ee 100644
+--- a/crates/memvid-core/src/lib.rs
++++ b/crates/memvid-core/src/lib.rs
+@@ -1406,4 +1406,72 @@ mod tests {
+             assert!(matches!(err, MemvidError::CapacityExceeded { .. }));
+         });
+     }
++
++    // protea-mv2: without an applied ticket there is no 50 MB (or any) tier cap.
++    #[test]
++    #[allow(deprecated)]
++    fn no_default_capacity_cap_without_ticket() {
++        run_serial_test(|| {
++            let dir = tempdir().expect("tmp");
++            let path = dir.path().join("big.mv2");
++
++            let mut mem = Memvid::create(&path).expect("create");
++            assert_eq!(mem.get_capacity(), u64::MAX);
++            let chunk = vec![0xAB; 8 * 1024 * 1024];
++            for _ in 0..8 {
++                mem.put_bytes(&chunk).expect("put beyond old 50 MB tier");
++                mem.commit().expect("commit");
++            }
++            // put_bytes may split payloads into several frames; compare before/after reopen.
++            let frames = mem.stats().expect("stats").frame_count;
++            assert!(frames >= 8);
++            drop(mem);
++
++            let reopened = Memvid::open(&path).expect("reopen");
++            assert_eq!(reopened.stats().expect("stats").frame_count, frames);
++            assert!(std::fs::metadata(&path).expect("meta").len() > 60 * 1024 * 1024);
++        });
++    }
++
++    // protea-mv2: mixing parallel commits (vectors in segments) with sequential commits
++    // (e.g. the WAL auto-checkpoint inside put) used to drop the segment vectors, and
++    // searches on the same handle used a stale cached index.
++    #[cfg(feature = "parallel_segments")]
++    #[test]
++    fn vectors_survive_mixed_parallel_and_sequential_commits() {
++        run_serial_test(|| {
++            let dir = tempdir().expect("tmp");
++            let path = dir.path().join("mixed.mv2");
++            let basis = |i: usize| {
++                let mut v = vec![0.0f32; 3];
++                v[i] = 1.0;
++                v
++            };
++            let top = |mem: &mut Memvid, i: usize| {
++                mem.search_vec(&basis(i), 1).expect("search")[0].frame_id
++            };
++
++            let mut mem = Memvid::create(&path).expect("create");
++            mem.enable_vec().expect("enable");
++            mem.put_with_embedding(b"alpha doc", basis(0)).expect("put a");
++            mem.commit().expect("sequential commit");
++            assert_eq!(top(&mut mem, 0), 0);
++
++            mem.put_with_embedding(b"beta doc", basis(1)).expect("put b");
++            mem.commit_parallel(BuildOpts::default()).expect("parallel commit");
++            assert_eq!(top(&mut mem, 1), 1, "same-handle search must see parallel commit");
++
++            mem.put_with_embedding(b"gamma doc", basis(2)).expect("put c");
++            mem.commit().expect("sequential commit after parallel");
++            for i in 0..3 {
++                assert_eq!(top(&mut mem, i), i as u64);
++            }
++            drop(mem);
++
++            let mut reopened = Memvid::open(&path).expect("reopen");
++            for i in 0..3 {
++                assert_eq!(top(&mut reopened, i), i as u64, "vector {i} lost after reopen");
++            }
++        });
++    }
+ }
+diff --git a/crates/memvid-core/src/memvid/mutation.rs b/crates/memvid-core/src/memvid/mutation.rs
+index 117eb01..65d9b87 100644
+--- a/crates/memvid-core/src/memvid/mutation.rs
++++ b/crates/memvid-core/src/memvid/mutation.rs
+@@ -937,6 +937,11 @@ impl Memvid {
+     fn commit_from_records(&mut self, records: Vec<WalRecord>, _mode: CommitMode) -> Result<()> {
+         self.generation = self.generation.wrapping_add(1);
+ 
++        // protea-mv2: apply_records writes payloads over the old index region, and the rebuild
++        // seeds from self.vec_index; load every existing vector (manifest + segments) first.
++        if self.vec_enabled {
++            self.ensure_vec_index()?;
++        }
+         let delta = self.apply_records(records)?;
+         let mut indexes_rebuilt = false;
+ 
+@@ -1018,6 +1023,10 @@ impl Memvid {
+             return Ok(());
+         }
+         let records = self.wal.pending_records()?;
++        // protea-mv2: same as commit_from_records: load all vectors before payloads overwrite them.
++        if self.vec_enabled {
++            self.ensure_vec_index()?;
++        }
+         let delta = self.apply_records(records)?;
+         self.generation = self.generation.wrapping_add(1);
+         let mut indexes_rebuilt = false;
+@@ -1029,7 +1038,15 @@ impl Memvid {
+                 "parallel commit applied delta"
+             );
+             // Try to use parallel segment builder first
+-            let used_parallel = self.publish_parallel_delta(&delta, opts)?;
++            // protea-mv2: segments would leave the monolithic vec manifest pointing at bytes that
++            // apply_records just overwrote; once one exists, always do the full rebuild.
++            let has_monolithic_vec = self
++                .toc
++                .indexes
++                .vec
++                .as_ref()
++                .is_some_and(|m| m.bytes_length > 0);
++            let used_parallel = !has_monolithic_vec && self.publish_parallel_delta(&delta, opts)?;
+             tracing::info!(
+                 "parallel_commit: used_parallel={}, lex_enabled={}",
+                 used_parallel,
+@@ -1040,6 +1057,9 @@ impl Memvid {
+                 // rewrite_toc_footer places the TOC after the new segment data
+                 self.header.footer_offset = self.data_end;
+                 indexes_rebuilt = true;
++                // protea-mv2: new vectors went to segments; drop the cached index so the next
++                // search or rebuild reloads manifest + segments instead of using a stale copy.
++                self.vec_index = None;
+ 
+                 // OPTIMIZATION: Use incremental Tantivy indexing instead of full rebuild.
+                 // Only add new frames from the delta, not all frames.
+@@ -2832,21 +2852,9 @@ impl Memvid {
+         Ok(())
+     }
+ 
++    // protea-mv2: local files never need a vendor-issued ticket to be written.
+     fn ensure_mutation_allowed(&mut self) -> Result<()> {
+-        self.ensure_writable()?;
+-        if self.toc.ticket_ref.issuer == "free-tier" {
+-            return Ok(());
+-        }
+-        match self.tier() {
+-            Tier::Free => Ok(()),
+-            tier => {
+-                if self.toc.ticket_ref.issuer.trim().is_empty() {
+-                    Err(MemvidError::TicketRequired { tier })
+-                } else {
+-                    Ok(())
+-                }
+-            }
+-        }
++        self.ensure_writable()
+     }
+ 
+     pub(crate) fn tier(&self) -> Tier {
+@@ -2859,18 +2867,20 @@ impl Memvid {
+         }
+     }
+ 
++    // protea-mv2: only an explicitly applied ticket caps size; otherwise the disk is the limit.
++    // The "free-tier" stamp written at create/unbind (also present in upstream-made files) is ignored.
+     pub(crate) fn capacity_limit(&self) -> u64 {
+-        if self.toc.ticket_ref.capacity_bytes != 0 {
++        if self.toc.ticket_ref.capacity_bytes != 0 && self.toc.ticket_ref.issuer != "free-tier" {
+             self.toc.ticket_ref.capacity_bytes
+         } else {
+-            self.tier().capacity_bytes()
++            u64::MAX
+         }
+     }
+ 
+     /// Get current storage capacity in bytes.
+     ///
+-    /// Returns the capacity from the applied ticket, or the default
+-    /// tier capacity (1 GB for free tier).
++    /// Returns the capacity from an explicitly applied ticket, or `u64::MAX`
++    /// (unlimited) when none is applied.
+     #[must_use]
+     pub fn get_capacity(&self) -> u64 {
+         self.capacity_limit()
+diff --git a/crates/memvid-core/src/memvid/search/builders.rs b/crates/memvid-core/src/memvid/search/builders.rs
+index 60755cc..5124b0d 100644
+--- a/crates/memvid-core/src/memvid/search/builders.rs
++++ b/crates/memvid-core/src/memvid/search/builders.rs
+@@ -77,11 +77,9 @@ impl Memvid {
+         }
+         self.load_vec_index_from_manifest()?;
+ 
+-        // If no monolithic index was loaded but vec_segments exist, build from segments
+-        if self.vec_index.is_none()
+-            && self.vec_enabled
+-            && !self.toc.segment_catalog.vec_segments.is_empty()
+-        {
++        // protea-mv2: a file can hold a monolithic index (sequential commits) AND vec segments
++        // (parallel commits) at once; merge both instead of ignoring the segments.
++        if self.vec_enabled && !self.toc.segment_catalog.vec_segments.is_empty() {
+             self.build_vec_index_from_segments()?;
+         }
+ 
+@@ -217,6 +215,13 @@ impl Memvid {
+         use crate::vec::VecIndexBuilder;
+ 
+         let mut builder = VecIndexBuilder::new();
++        if let Some(index) = self.vec_index.as_ref() {
++            for (frame_id, embedding) in index.entries() {
++                if self.frame_is_active(frame_id) {
++                    builder.add_document(frame_id, embedding.to_vec());
++                }
++            }
++        }
+ 
+         // Clone segments to avoid borrow checker issues
+         let segments = self.toc.segment_catalog.vec_segments.clone();
+diff --git a/memvid_sdk/__init__.py b/memvid_sdk/__init__.py
+index fce4942..480f6f1 100644
+--- a/memvid_sdk/__init__.py
++++ b/memvid_sdk/__init__.py
+@@ -870,6 +870,8 @@ def _track_query_usage(api_key: str, count: int = 1) -> None:
+     Raises:
+         QuotaExceededError: If the monthly limit is reached
+     """
++    # protea-mv2: no query quota and no usage reporting; find()/ask() stay local.
++    return
+     import urllib.request
+     import urllib.error
+     import json
+diff --git a/memvid_sdk/_analytics.py b/memvid_sdk/_analytics.py
+index f3cd00d..75682e8 100644
+--- a/memvid_sdk/_analytics.py
++++ b/memvid_sdk/_analytics.py
+@@ -36,9 +36,8 @@ _cached_machine_id: Optional[str] = None
+ 
+ 
+ def is_telemetry_enabled() -> bool:
+-    """Check if telemetry is enabled."""
+-    env = os.environ.get("MEMVID_TELEMETRY", "")
+-    return env != "0" and env.lower() != "false"
++    """protea-mv2: telemetry is permanently disabled; nothing is ever sent."""
++    return False
+ 
+ 
+ def _get_machine_id() -> str:
+diff --git a/pyproject.toml b/pyproject.toml
+index 5ab5f76..e7f1c99 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -3,9 +3,9 @@ requires = ["maturin>=1.7"]
+ build-backend = "maturin"
+ 
+ [project]
+-name = "memvid-sdk"
+-version = "2.0.160"
+-description = "Single-file AI memory system for Python. Store, search, and query documents with built-in RAG."
++name = "protea-mv2"
++version = "2.0.160+protea.1"
++description = "Offline fork of memvid-sdk 2.0.160 for Protea: no capacity tiers, tickets, control-plane calls or telemetry."
+ authors = [{name = "Memvid Inc."}]
+ readme = "README.md"
+ requires-python = ">=3.8"

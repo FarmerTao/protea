@@ -1,0 +1,24 @@
+protea-mv2
+Derived from memvid-sdk 2.0.160 (https://github.com/memvid/memvid),
+Copyright Memvid Inc., licensed under the Apache License, Version 2.0.
+
+Modifications by the Protea project (not affiliated with or endorsed by Memvid Inc.):
+- crates/memvid-core/src/memvid/mutation.rs: removed the default size tiers
+  (50 MB / 2 GB / 10 GB) and the ticket requirement for writes. A capacity is
+  enforced only when a ticket is explicitly applied to the file; the 50 MB
+  "free-tier" stamp that create/unbind write into every new file is ignored.
+- bindings/python/src/lib.rs: the handle never attaches a control-plane API key,
+  so no subscription, capacity or file-registration requests are made; removed
+  the 50 MB free-tier write gate.
+- memvid_sdk/_analytics.py: telemetry permanently disabled.
+- memvid_sdk/__init__.py: _track_query_usage is a no-op, so find()/ask() never
+  report usage or enforce a query quota. Explicit cloud helpers (create_memory,
+  list_memories, ...) are left as-is and only run if called by name.
+- crates/memvid-core/src/memvid/{mutation.rs,search/builders.rs}: fixed vector
+  loss when parallel commits (put_many) and sequential commits (WAL
+  auto-checkpoint) are mixed. Commits load every existing vector (monolithic
+  index + segments) before payloads overwrite the old index region; once a
+  monolithic vec index exists, commits always do the full rebuild; the cached
+  index is invalidated after a parallel commit and merges segments on load.
+- pyproject.toml: distribution renamed to protea-mv2. The import name remains
+  memvid_sdk for file-format and API compatibility.

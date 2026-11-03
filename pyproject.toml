@@ -1,26 +1,21 @@
 [project]
 name = "protein-memory"
 version = "0.3.0"
-description = "EverOS-based protein memory with lossless evidence and agent adapters"
+description = "Local MV2 protein memory with scoped evidence and Harness integration"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "fastembed==0.9.1",
+    "protea-mv2==2.0.160+protea.1",
+]
 
 [project.scripts]
-protea-continuous = "protein_memory.workflows.distillation.continuous:main"
-protein-memory = "protein_memory.__main__:main"
-protein-memory-laya = "protein_memory.laya_server:main"
+protein-memory = "protein_memory.server:main"
 
 [project.optional-dependencies]
-workflow = ["numpy>=1.26,<3", "scipy>=1.11,<2", "gemmi>=0.6,<1"]
-dream-statistics = ["scipy>=1.11,<2"]
-laya = ["laya[serve] @ git+https://github.com/NandhaKishorM/laya.git@84ca7240348e6fb3b8145d2d9f6266d5125747d8"]
+structures = ["gemmi>=0.6,<1"]
 mcp = [
     "mcp>=1.27,<2",
-]
-esm = [
-    "torch>=2.3,<3",
-    "transformers>=4.30,<6",
 ]
 
 [build-system]
@@ -45,6 +40,16 @@ ignore = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
+norecursedirs = ["tests/archive"]
 
 [tool.hatch.metadata]
 allow-direct-references = true
+
+[tool.hatch.build]
+# vendor/ holds the protea-mv2 fork plus ~1 GB of offline build inputs; it is its own package.
+exclude = ["vendor"]
+
+[tool.uv.sources]
+# Offline fork without capacity tiers, tickets or telemetry; see vendor/protea-mv2/NOTICE.
+protea-mv2 = { path = "vendor/protea-mv2" }
