@@ -1,61 +1,159 @@
-# Protea / Protein Memory
+# Protein Memory
 
-Current development source for evidence-backed protein memory and the H34/H34b workflow.
+Local MV2 protein design memory with scoped evidence, multi-modal retrieval (fastembed + MMseqs2 + Foldseek), tool-boundary attempt lineage tracking, and verified Dream replay.
 
-## Layout
+## Features
+
+- **Single-Writer Local MV2 Archive**: Immutable records, verified external blob references, and scoped `user` / `agent` partitions (`memory.mv2`).
+- **Multi-Modal Retrieval**: Semantic text search (`fastembed` + MV2), sequence search (`MMseqs2`), and interface-aware 3D structure search (`Foldseek` + `gemmi`).
+- **Chain-of-Evidence Validation**: `EvidenceReference` and `ApplicabilityValidator` verify parent/child sequence edits and similarity before injecting skills.
+- **Tool-Boundary Trajectory Recording (`TrajectoryStore`)**: Derives parent-child lineage directly from tool input/output sequence and structure hashes—usable by any coding or protein design agent via `ProteaClient`.
+- **Verified Dream Replay (`mv2_dream` + `replay_verifier`)**: Background trajectory replay that distills advisory skills and independently verifies every replay step, view hash, and holdout split before publication.
+
+Storage now uses **MV2 + immutable raw blobs**; legacy embedded attachments require explicit migration. See [storage layout, browsing CSV and backup rules](docs/BLOB_STORAGE.md).
+
+## Install
+
+Requires Python ≥ 3.10. From this repository:
+
+```bash
+# Create / sync the project environment (pulls protea-mv2 from ./vendor via uv.lock)
+uv sync
+
+# Or editable install with pip into an existing venv:
+#   python -m venv .venv && source .venv/bin/activate
+#   pip install -e ".[structures,mcp]"
+```
+
+Optional system binaries (only needed for sequence / structure search):
+
+- `mmseqs` — override with `PROTEIN_MEMORY_MMSEQS`
+- `foldseek` — override with `PROTEIN_MEMORY_FOLDSEEK`
+
+OpenDDE Harness plugin entry (see `opendde-harness-plugin.toml`):
+
+`protein_memory.integrations.harness:make_backend`
+
+### Smoke check
+
+```bash
+protein-memory --help
+python -c "from protein_memory import ProteinMemory; from protein_memory.integrations.harness import make_backend; print(ProteinMemory, make_backend)"
+python examples/basic_usage.py   # uses a stub embedder; always offline-safe
+```
+
+Production / RPC semantic search needs a verified local BGE directory via
+`--model-dir` / `PROTEIN_MEMORY_EMBEDDING_DIR` (automatic downloads are disabled).
+
+Equivalent module entry points: `python -m protein_memory --help` and `python -m protein_memory.server --help`.
+
+## Quick Start
+
+### 1. Direct Python API (`ProteinMemory`)
+
+```python
+from pathlib import Path
+from protein_memory import ProteinMemory
+
+with ProteinMemory(Path("./my_memory"), owner_type="agent", owner_id="designer") as mem:
+    case_id = mem.add_case({
+        "description": "IL6 binder with D102F mutation",
+        "target": "IL6",
+        "protocol": "af2-v1",
+        "sequence": "EVQLVESGGGLVQPGGSLRLSCAASGFTFS",
+        "parent_sequence": "EVQLVESGGGLVQPGGSLRLSCAASGFTDS",
+        "child_sequence": "EVQLVESGGGLVQPGGSLRLSCAASGFTFS",
+        "outcome": {"loss_change": -2.3, "success": True},
+    })
+
+    # Text, sequence, structure, or RRF multi-modal search
+    hits = mem.search_by_text("IL6 binder", top_k=5, target="IL6")
+    seq_hits = mem.search_by_sequence("EVQLVESGGGLVQPGGSLRLSCAASGFTFS", min_identity=0.7)
+
+    # Validate applicable skills against a new parent sequence
+    skills = mem.get_validated_skills({
+        "parent_sequence": "EVQLVESGGGLVQPGGSLRLSCAASGFTDS",
+        "target": "IL6",
+    })
+```
+
+### 2. Local RPC Service & Universal Agent Client (`server.py` / `client.py`)
+
+Start the loopback-only single-writer service:
+
+```bash
+python -m protein_memory.server \
+  --root ./my_memory \
+  --project il6-campaign \
+  --user-id researcher \
+  --agent-id coding-agent \
+  --model-dir /path/to/local/fastembed_model \
+  --token-file ./token.txt \
+  --port 18805
+```
+
+Record tool attempts from any agent (lineage is derived automatically from `inputs` -> `output` hashes):
+
+```python
+from protein_memory.client import ProteaClient
+
+client = ProteaClient("http://127.0.0.1:18805", token="...", project="il6-campaign", agent_id="coding-agent")
+
+s = client.call(
+    "trajectory_open",
+    target="IL6",
+    objective={"metric": "ipae", "direction": "lower", "evaluator": "af2", "evaluator_version": "2.3", "cost_unit": "gpu_s"},
+    root={"sequence": "EVQLVESGGGLVQPGGSLRLSCAAS"},
+    root_utility=9.0,
+)
+
+client.call(
+    "trajectory_record",
+    session_id=s["session_id"],
+    tool="proteinmpnn",
+    inputs=[{"sequence": "EVQLVESGGGLVQPGGSLRLSCAAS"}],
+    output={"sequence": "EVQLAESGGGLVQPGGSLRLSCAAS"},
+    utility=7.5,
+    cost=10.0,
+)
+
+client.call("trajectory_close", session_id=s["session_id"])
+client.call("trajectory_submit", session_id=s["session_id"], budget=4)
+```
+
+## Architecture
 
 ```text
 src/protein_memory/
-  storage/          evidence, cards, compression and EverOS
-  retrieval/        sequence/structure indexes and neighborhood retrieval
-  memory/           skill contracts, consolidation and iterative Dream
-  workflows/        discovery, distillation and protein workflows
-    discovery/      campaign, experiment, scheduler and learning
-    distillation/   continuous and iterative distillation
-    protein/        CDR, features, storage and infrastructure
-  adapters/         agent and design integrations
-  judging/          typed judgment and serving
-  diagnostics/      telemetry and replay diagnostics
-tests/              package and current workflow regression tests
-docs/               source provenance, migration and operations
+├── protein_memory.py          # Core ProteinMemory facade (cases, skills, multi-modal search)
+├── server.py                  # Loopback HTTP RPC server (LocalService)
+├── client.py                  # Zero-dependency loopback RPC client (Python & CLI)
+├── storage/
+│   ├── mv2.py                 # Single-writer MV2Archive over protea-mv2
+│   ├── evidence_reference.py  # Sequence-diff reconstruction & applicability checks
+│   └── skill_with_evidence.py # Skill provenance & serialization
+├── memory/
+│   ├── trajectory.py          # Tool-boundary attempt recorder & hash-lineage tree builder
+│   ├── mv2_dream.py           # MV2-backed Dream queue, worker, and skill publisher
+│   ├── trajectory_dream.py    # Pure recorded-tree replay & skill proposal engine
+│   └── replay_verifier.py     # Independent step-by-step replay & leak verifier
+├── retrieval/
+│   ├── mmseqs.py              # MMseqs2 sequence search & clustering
+│   ├── foldseek.py            # Foldseek 3Di/TM-align interface structure search
+│   └── interactions.py        # Atomic interaction contact profiling (gemmi)
+├── validation/
+│   └── applicability_validator.py
+├── integrations/
+│   └── harness.py             # OpenDDE Harness MemoryBackend & tool plugin
+└── mcp/
+    ├── spec.py                # Read/consult-only MCP tool contract
+    └── server.py              # Stdio / Streamable-HTTP MCP server
 ```
 
-Historical experiment launchers, benchmark copies and outputs live outside this development checkout at `/data/tyy/protea/legacy-code/pre-cleanup-20261013`. Historical experiment directories are under `/data/tyy/protea/experiments`. The old `/data/tyy/protea-*` paths are compatibility symlinks for frozen receipts and runtimes.
+More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Document index: [docs/README.md](docs/README.md).
 
-## Use
+## Testing
 
-```sh
-python -m pip install -e .
-protea-continuous status --service /data/tyy/protea/experiments/protea-h34b-skill-distillation-20261013/continuous-v1
+```bash
+.venv/bin/pytest
 ```
-
-For the pre-existing server environment, use `scripts/continuous.sh status`. This uses this checkout's `src` without any experiment-specific Python overlay. Agent request/response generation remains orchestrated by the chat heartbeat. No model computation happens on import.
-
-Current workflow commands:
-- `python -m protein_memory.workflows.discovery.campaign` - run discovery campaigns
-- `python -m protein_memory.workflows.discovery.experiment` - execute experiments
-- `python -m protein_memory.workflows.distillation.iterative` - iterative distillation
-- `python -m protein_memory.workflows.distillation.distill` - one-shot distillation
-
-Configured native computation requires the previously registered model/tool runtimes; source cleanup does not rerun scientific experiments.
-
-## Memory lifecycle
-
-The agent-facing observe → consolidate → consult → feedback loop is tool-native and
-fully documented in [MEMORY_LIFECYCLE.md](MEMORY_LIFECYCLE.md). Lesson/skill derivation
-requires the local Laya judgment service: `status()["learning_degraded"]` is `true` when
-Laya is not configured, meaning observations are recorded but no lessons are derived.
-
-## Validation
-
-```sh
-PYTHONPATH=src python -m pytest -q
-```
-
-Development tests need pytest, FastAPI/HTTPX, NumPy, SciPy and Gemmi. Optional live EverOS, ESM and MCP checks require their own dependencies or explicit configuration. See `docs/REORGANIZATION.md` for historical verification results and recovery instructions.
-
-Latest local run (2026-10-18): `610 passed, 6 skipped, 15 subtests passed`. The 6 failures are confined to `test_comparative_dream.py` / `test_contrastive_dream.py` and are caused by the optional `scipy` package being absent from this checkout's environment (no pip/network available), not by any source change.
-
-## Evidence status
-
-Continuous Dream has no total round cap; two independent lanes resume on new authorized training evidence. Reused development feedback is adaptive evidence, not an independent test. Existing audits and heldout records are excluded from continuous adaptation. This cleanup changes source organization and import paths, not result contents, model settings or scientific conclusions.

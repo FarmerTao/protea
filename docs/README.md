@@ -1,46 +1,31 @@
 # 文档索引
 
-本目录包含 Protein Memory 项目的技术文档和历史记录。
+核对日期：2026-11-03。现行文档描述开发 checkout；冻结实验以其自身源码与 manifest 为准。
 
-## 核心文档
+## 新人路径
 
-### [ARCHITECTURE.md](ARCHITECTURE.md)
-系统架构说明，包括：
-- 核心模块组织（storage/memory/retrieval/workflows/adapters/judging/diagnostics）
-- 工作流分类（discovery/distillation/protein）
-- 依赖关系和测试策略
+1. [项目 README](../README.md) — **安装、冒烟、Quick Start、架构树**（唯一安装入口）
+2. [快速开始](../QUICKSTART.md) — 与现行 API 对齐的短示例
+3. [当前架构](ARCHITECTURE.md) — 存储、检索、Cluster、Dream 与接入边界
+4. 需要时再读专题文档（下列）
 
-### [../MEMORY_LIFECYCLE.md](../MEMORY_LIFECYCLE.md) ⭐
-**记忆生命周期权威文档**，包括：
-- Tool-Native 设计原则
-- 核心操作（observe/consolidate/consult/feedback/validate）
-- 可运行示例
-- Laya 裁决服务依赖说明
+## 专题
 
-## 历史记录
+- [案例解释与生物证据](CASE_ANALYSIS.md)
+- [精简召回证据卡](COMPACT_RECALL.md)
+- [Dream 确定性调度](DREAM_SCHEDULING.md)
+- [设计家族](DESIGN_FAMILIES.md)
+- [MV2 与内容寻址附件](BLOB_STORAGE.md)
+- [学习失败显式确认](LEARNING_RECOVERY.md)
+- [项目结构入口](PROJECT_STRUCTURE.md)
 
-### [REORGANIZATION.md](REORGANIZATION.md)
-2026-10-13 代码重组记录：
-- 从实验代号（h34）重构到功能化命名
-- 源代码合并和验证结果
-- 路径兼容性和恢复说明
+## 接入命名（现行）
 
-### [CLEANUP_NOTES.md](CLEANUP_NOTES.md)
-2026-10-18 清理记录：
-- 删除的冗余目录和文件
-- 保留的历史遗留及原因
-- 后续清理建议
+- Harness：`src/protein_memory/integrations/harness.py`，factory `protein_memory.integrations.harness:make_backend`
+- 本地 RPC：`protein_memory.server` / `protein_memory.client`
+- MCP：`protein_memory.mcp`（只读咨询面）
 
-## 数据文件
+旧 `adapters.harness` / `create_harness_backend` / EverOS / Laya 名称仅见于 [历史归档](archive/README.md)，不要用于安装或启动。
 
-### [SOURCE_PROVENANCE.json](SOURCE_PROVENANCE.json)
-源代码溯源清单，记录每个模块的来源和版本
-
-### [SOURCE_FILES.json](SOURCE_FILES.json)
-当前源文件列表
-
-## 阅读顺序建议
-
-1. **新用户**：README.md → MEMORY_LIFECYCLE.md → ARCHITECTURE.md
-2. **维护者**：ARCHITECTURE.md → REORGANIZATION.md → CLEANUP_NOTES.md
-3. **集成者**：MEMORY_LIFECYCLE.md（足够）
+SOURCE_FILES.json 与 SOURCE_PROVENANCE.json 是既有来源清单，不应自动视为当前工作树的完整哈希证明。
+docs/fixes/ 内的日期性修复记录同样不代表当前实验状态。
