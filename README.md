@@ -14,15 +14,25 @@ Storage now uses **MV2 + immutable raw blobs**; legacy embedded attachments requ
 
 ## Install
 
-Requires Python ≥ 3.10. From this repository:
+Requires Python ≥ 3.10, and a Rust toolchain (`cargo`), because `protea-mv2` is
+built from `vendor/protea-mv2`. From this repository:
 
 ```bash
-# Create / sync the project environment (pulls protea-mv2 from ./vendor via uv.lock)
+# Create / sync the project environment (builds protea-mv2 from ./vendor via uv.lock)
 uv sync
 
 # Or editable install with pip into an existing venv:
 #   python -m venv .venv && source .venv/bin/activate
 #   pip install -e ".[structures,mcp]"
+```
+
+The build fetches Rust crates from crates.io on a fresh clone. For a machine
+without network access, provision the crates once and switch to the vendored
+source config:
+
+```bash
+cd vendor/protea-mv2 && cargo vendor cargo-vendor
+cp .cargo/config.toml.offline .cargo/config.toml   # git-ignored, local only
 ```
 
 Optional system binaries (only needed for sequence / structure search):
