@@ -1,4 +1,4 @@
-"""CPU text embeddings usable both by Memvid and complete-link clustering.
+"""CPU text embeddings shared by MV2 and the source-vendored EverAlgo clusterer.
 
 No Laya requests or lexical/hash fallbacks. Model failures remain visible.
 """
@@ -16,52 +16,16 @@ from pathlib import Path
 from protein_memory.storage.serialization import canonical
 
 
-def cosine(left, right):
-    if not left or len(left) != len(right):
-        raise ValueError("Empty or incompatible embedding dimensions")
-    if any(isinstance(x, bool) or not math.isfinite(x) for x in (*left, *right)):
+def vector_norm(vector):
+    """Validate the embedding contract before normalization or native algorithms."""
+    if not vector:
+        raise ValueError("Empty embedding")
+    if any(isinstance(x, bool) or not math.isfinite(x) for x in vector):
         raise ValueError("Nonfinite embedding")
-    a, b = math.sqrt(sum(x * x for x in left)), math.sqrt(sum(x * x for x in right))
-    if not a or not b:
+    norm = math.sqrt(sum(x * x for x in vector))
+    if not norm:
         raise ValueError("Zero embedding")
-    return max(-1.0, min(1.0, sum(x * y for x, y in zip(left, right)) / (a * b)))
-
-
-def compatible_scope(left, right):
-    """Do not join owners, targets, protocols or explicit experimental conditions.
-
-    Missing versus present constraints are conservatively incompatible. Outcomes
-    are deliberately not a partition key: counterexamples must remain available.
-    """
-    from protein_memory.storage.agent_case import read_case
-
-    def scope(record):
-        unified = read_case(record)
-        context = unified.get("context", {}) if unified else record.get("context", {})
-        meta = record.get("metadata") or {}
-        return {
-            key: record.get(key, context.get(key, meta.get(key)))
-            for key in (
-                "namespace",
-                "owner_type",
-                "owner_id",
-                "app_id",
-                "project_id",
-                "agent_id",
-                "user_id",
-                "target",
-                "conditions",
-                "evaluation",
-                "protocol",
-            )
-        } | {
-            "case_ref": {
-                k: (unified or {}).get("case_ref", {}).get(k)
-                for k in ("app_id", "project_id", "agent_id", "user_id")
-            }
-        }
-
-    return canonical(scope(left)) == canonical(scope(right))
+    return norm
 
 
 class TextEmbeddings:
@@ -87,14 +51,9 @@ class TextEmbeddings:
                 raise ValueError("Embedding model manifest mismatch")
             for name, expected in manifest["files"].items():
                 path = (self.model_dir / name).resolve()
-                if (
-                    not path.is_relative_to(self.model_dir)
-                    or hashlib.sha256(path.read_bytes()).hexdigest() != expected
-                ):
+                if not path.is_relative_to(self.model_dir) or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                     raise ValueError("Embedding model checksum mismatch")
-            if not {"model_optimized.onnx", "tokenizer.json", "config.json"} <= set(
-                manifest["files"]
-            ):
+            if not {"model_optimized.onnx", "tokenizer.json", "config.json"} <= set(manifest["files"]):
                 raise ValueError("Incomplete embedding model manifest")
             fingerprint = hashlib.sha256(canonical(manifest).encode()).hexdigest()
             self.model_name = self.model_name + "@" + fingerprint
@@ -134,9 +93,7 @@ class TextEmbeddings:
         if not isinstance(text, str) or not text.strip():
             raise ValueError("Cannot embed empty text")
         if len(text.encode()) > 1_000_000:
-            raise ValueError(
-                "Case text exceeds embedding input limit; no silent truncation"
-            )
+            raise ValueError("Case text exceeds embedding input limit; no silent truncation")
         parts, part, size = [], [], 0
         for char in text:
             n = len(char.encode())
@@ -158,12 +115,8 @@ class TextEmbeddings:
                 raise ValueError("Embedding provider dropped chunks")
             if any(len(row) != self.dimension for row in encoded):
                 raise ValueError("Unexpected embedding dimension")
-            value = [
-                sum(float(row[i]) for row in encoded) / len(encoded)
-                for i in range(self.dimension)
-            ]
-            cosine(value, value)
-            norm = math.sqrt(sum(x * x for x in value))
+            value = [sum(float(row[i]) for row in encoded) / len(encoded) for i in range(self.dimension)]
+            norm = vector_norm(value)
             vectors.append([x / norm for x in value])
         return vectors
 

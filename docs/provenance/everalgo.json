@@ -1,0 +1,655 @@
+{
+  "repository": "https://github.com/EverMind-AI/EverAlgo",
+  "commit": "7398133c673333abe6043360fd385cedcc04b57d",
+  "files": [
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/types/raw.py",
+      "local": "src/protein_memory/schemas/raw.py",
+      "upstream_sha256": "1a6e0526a3ccf53adbf27c0697138ce52e7f26d3c679bdc721023b953f8cb87a",
+      "fork_sha256": "8edd50d8055c2fe8cd3c38bea73b38624e5233f874a72e6b2807c6db4e5b01d6"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/types/conversation.py",
+      "local": "src/protein_memory/schemas/conversation.py",
+      "upstream_sha256": "ab275c731c5909bda7c857fc1b82a408e1820372a81c6289ff2eba4a9ecdaf49",
+      "fork_sha256": "29aa9adb6e6e10a47a4c067397c55669e04ffe6ef9be4317d484e91dfdb7dec5"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/types/__init__.py",
+      "local": "src/protein_memory/schemas/__init__.py",
+      "upstream_sha256": "24e67f91eb6cbb15e77a3c6eb01ef9ada4c0d32f89d8073c25488f14e4b3c26f",
+      "fork_sha256": "68a806a04954341a601ca0cc0ce4c94f4a82f58eaecb210e3d155a3420240017"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/types/modality.py",
+      "local": "src/protein_memory/schemas/modality.py",
+      "upstream_sha256": "bfef0f6fb4387b7461f2132c7bde9578a751b03c114f0054186cc5168b28d724",
+      "fork_sha256": "bfef0f6fb4387b7461f2132c7bde9578a751b03c114f0054186cc5168b28d724"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/types/chat.py",
+      "local": "src/protein_memory/schemas/chat.py",
+      "upstream_sha256": "5a0e2789438a69d8a2b149977e5429e4dbebe2abdbb903eb5cc3a3c0d5b16189",
+      "fork_sha256": "5a0e2789438a69d8a2b149977e5429e4dbebe2abdbb903eb5cc3a3c0d5b16189"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/types/agent.py",
+      "local": "src/protein_memory/schemas/agent.py",
+      "upstream_sha256": "503ad3a2a2c3842cae74ecc2e08a4a7263981cf567c8f31b4972581b25dbf329",
+      "fork_sha256": "503ad3a2a2c3842cae74ecc2e08a4a7263981cf567c8f31b4972581b25dbf329"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/types/py.typed",
+      "local": "src/protein_memory/schemas/py.typed",
+      "upstream_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fork_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/types/memories.py",
+      "local": "src/protein_memory/schemas/memories.py",
+      "upstream_sha256": "6e7e62f87dadab7bed15154a25e8fbda0c6385208d1bc69d124d79cea3c89579",
+      "fork_sha256": "6e7e62f87dadab7bed15154a25e8fbda0c6385208d1bc69d124d79cea3c89579"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/types/parsed.py",
+      "local": "src/protein_memory/schemas/parsed.py",
+      "upstream_sha256": "5b734c4045704e4b9b3b9a1695f869b173835c31a51feef7004bab4cc85b47a0",
+      "fork_sha256": "0a984642096f9ee9885ed1ef5c278231dd721d636481cee4c3d411398091ccd3"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/types/rank.py",
+      "local": "src/protein_memory/schemas/rank.py",
+      "upstream_sha256": "463996698cc524b8501fb6ba8b0aad3b47267cab02316e5351c457b8d9a4b491",
+      "fork_sha256": "463996698cc524b8501fb6ba8b0aad3b47267cab02316e5351c457b8d9a4b491"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/types/knowledge.py",
+      "local": "src/protein_memory/schemas/knowledge.py",
+      "upstream_sha256": "5add86f00d3cde2e130e198010054058a6bb3158d405bd50e2024276c1fee1be",
+      "fork_sha256": "5add86f00d3cde2e130e198010054058a6bb3158d405bd50e2024276c1fee1be"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/llm/protocols.py",
+      "local": "src/protein_memory/llm/protocols.py",
+      "upstream_sha256": "7a5389d20a631a2f5b17e1400fdb1a0455fd9551edbd9e22c44fe852f7e49e20",
+      "fork_sha256": "e920b2c40c0c681f49018aa834f0cb51f30eaf1e7ee1d6764b7e3dea37d2b2c4"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/llm/__init__.py",
+      "local": "src/protein_memory/llm/__init__.py",
+      "upstream_sha256": "76e87fc63c044f6510f5673c426326201c383dc2ac6d2f12ad729e83b4b2e963",
+      "fork_sha256": "f1fd39b1ddb7e3fd56fe75c078ffe5c6d946108a110c81449668de65f6038879"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/llm/types.py",
+      "local": "src/protein_memory/llm/types.py",
+      "upstream_sha256": "9a2180fc7ac73b22d496a4ef85aa2a37e65e338ce9f3a2504f1ae07a133a2fc1",
+      "fork_sha256": "9a2180fc7ac73b22d496a4ef85aa2a37e65e338ce9f3a2504f1ae07a133a2fc1"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/llm/openai_compat.py",
+      "local": "src/protein_memory/llm/openai_compat.py",
+      "upstream_sha256": "54e8fe9b14110b43e29cd9c450e886a63b9fef7c2f87effb86ac1427a9bf52ce",
+      "fork_sha256": "fbdf8ff7b7291f1b78a457d6ad89987049ef61f29728ba8b53c38b9b7a40c05f"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/llm/py.typed",
+      "local": "src/protein_memory/llm/py.typed",
+      "upstream_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fork_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/llm/errors.py",
+      "local": "src/protein_memory/llm/errors.py",
+      "upstream_sha256": "856d8dcb259daa832fea719d758b51a982fb13cbf42dfad1dbf62e9dbb259337",
+      "fork_sha256": "856d8dcb259daa832fea719d758b51a982fb13cbf42dfad1dbf62e9dbb259337"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/llm/output.py",
+      "local": "src/protein_memory/llm/output.py",
+      "upstream_sha256": "7bd37483750471221252d8e3ee795647468963c0b334fed3df02617d9a3913ab",
+      "fork_sha256": "a9eb8b013f9884282c89cde36da4d24cc201af9d30a68d62e68948ba6002ee5b"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/llm/schema.py",
+      "local": "src/protein_memory/llm/schema.py",
+      "upstream_sha256": "eb320c2d7eff50d37c72c32d3010eb36110ff863029435c97d5ce7ace8b32325",
+      "fork_sha256": "eb320c2d7eff50d37c72c32d3010eb36110ff863029435c97d5ce7ace8b32325"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/utils/timestamps.py",
+      "local": "src/protein_memory/utils/timestamps.py",
+      "upstream_sha256": "cd7449a5a89910df6aa8956aeb9ef709cb97b1a83af8bca90a891c16ff5b2209",
+      "fork_sha256": "d969ed60130903fb38522e74b13fcca812f1b2014ebbd58bd5c9ed062f282959"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/utils/__init__.py",
+      "local": "src/protein_memory/utils/__init__.py",
+      "upstream_sha256": "1f703ea877801aedacc0a69679daa7e6514f589028872bf83fc9ecb7fde85000",
+      "fork_sha256": "646b12094e15e982d319027ad188f1dfff1dbbe71279088b44e102b029423a01"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/utils/tokens.py",
+      "local": "src/protein_memory/utils/tokens.py",
+      "upstream_sha256": "ae1e434b37ad98c84a1588a7eff9df4489c528220961915416cf5fa1632d3dd8",
+      "fork_sha256": "ae1e434b37ad98c84a1588a7eff9df4489c528220961915416cf5fa1632d3dd8"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/utils/markup.py",
+      "local": "src/protein_memory/utils/markup.py",
+      "upstream_sha256": "5108c180e3549da5d83698c7afeeeffc1b39925ba1072715fb649d8fc9b83e1f",
+      "fork_sha256": "5108c180e3549da5d83698c7afeeeffc1b39925ba1072715fb649d8fc9b83e1f"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/utils/templates.py",
+      "local": "src/protein_memory/utils/templates.py",
+      "upstream_sha256": "a2761c8fd4f21ab49785c45fb7367870ac9220993b5161e9c0f3e933aa103e60",
+      "fork_sha256": "a2761c8fd4f21ab49785c45fb7367870ac9220993b5161e9c0f3e933aa103e60"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/utils/http.py",
+      "local": "src/protein_memory/utils/http.py",
+      "upstream_sha256": "62d879c8cde4ce5de993dd64de52c52adeea8613cee3da9d57c299948e962dcb",
+      "fork_sha256": "15b017faeaf7e74947caf5deb248b5d45db0db7eaac67b1bdc81190b28665b5d"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/utils/text.py",
+      "local": "src/protein_memory/utils/text.py",
+      "upstream_sha256": "bbf3f91f3add6b50bfec04ab553804d7ee057e3b3e36295c45ee149be970c96c",
+      "fork_sha256": "bbf3f91f3add6b50bfec04ab553804d7ee057e3b3e36295c45ee149be970c96c"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/utils/py.typed",
+      "local": "src/protein_memory/utils/py.typed",
+      "upstream_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fork_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/utils/errors.py",
+      "local": "src/protein_memory/utils/errors.py",
+      "upstream_sha256": "74adefad4ef2fb5492b4e1971fd5d7743fba66f1d0f919162e0dcd2c4914f90a",
+      "fork_sha256": "74adefad4ef2fb5492b4e1971fd5d7743fba66f1d0f919162e0dcd2c4914f90a"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/utils/chat_lines.py",
+      "local": "src/protein_memory/utils/chat_lines.py",
+      "upstream_sha256": "568d104924327a100a5948cbaf00dea59bd9f718cd9787f2c22867d8874f7a82",
+      "fork_sha256": "6bf8dee6917371667e57e6d9ca70c316a07683aa5b56984c055ea906b7aa81b8"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/utils/json.py",
+      "local": "src/protein_memory/utils/json.py",
+      "upstream_sha256": "31babb018ef6bc1b0a4879dff8b104f1e5fce2257fd02de49f7cbc32f9d441a4",
+      "fork_sha256": "31babb018ef6bc1b0a4879dff8b104f1e5fce2257fd02de49f7cbc32f9d441a4"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/testing/__init__.py",
+      "local": "src/protein_memory/testing/__init__.py",
+      "upstream_sha256": "78e90a56449bb2d8e6f7a5269aa9202b182d463929e428a9150813596ec901c8",
+      "fork_sha256": "eb28b4fe04c5862b373e27494287cb62482a640b3588208d3433f164886882e0"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/testing/assertions.py",
+      "local": "src/protein_memory/testing/assertions.py",
+      "upstream_sha256": "9003247ececbedca2a08b844fe035ecd2ca1e227c76d14af005fb36a5a08dfc4",
+      "fork_sha256": "4f3cc9997ed70eb94652cc633f0697d45a487720c759adaabd0550621aff6623"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/testing/py.typed",
+      "local": "src/protein_memory/testing/py.typed",
+      "upstream_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fork_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/testing/conformance.py",
+      "local": "src/protein_memory/testing/conformance.py",
+      "upstream_sha256": "a08c340b32d5b98c95a18b4f97028be1460f09d9bbcef56e97737bbb0903a812",
+      "fork_sha256": "cfbeba6a8367fbffb5add95cb041104865b9058857b7c48bbc03d350be0eff33"
+    },
+    {
+      "upstream": "packages/everalgo-core/src/everalgo/testing/fake_llm.py",
+      "local": "src/protein_memory/testing/fake_llm.py",
+      "upstream_sha256": "7301bf22cd290deede133e43cc9a75db97f030f6e9e49f2d26ce98f59c7a55b6",
+      "fork_sha256": "3f1e5b511aaf766613691d09953aa181609010fe9066b14f1be4bda866b21bd5"
+    },
+    {
+      "upstream": "packages/everalgo-boundary/src/everalgo/boundary/_replies.py",
+      "local": "src/protein_memory/memory/boundary/_replies.py",
+      "upstream_sha256": "6d7d8638c1d92e173d864f00f2293092aeb65ce49b5e87568490cf4d238aabdd",
+      "fork_sha256": "4b6c1b5b310ba08adde34e3e0509bed981d23a2b1d997e4b9c77cff8984a3af1"
+    },
+    {
+      "upstream": "packages/everalgo-boundary/src/everalgo/boundary/_detector.py",
+      "local": "src/protein_memory/memory/boundary/_detector.py",
+      "upstream_sha256": "3a37c90fd5ab87054eb2f74dfaa02bc5928c3aba5ca61a451df5055e62382e43",
+      "fork_sha256": "8ce5d09539b0db25d190af00786b680afe3b06ea72edc00087470d596a76bba0"
+    },
+    {
+      "upstream": "packages/everalgo-boundary/src/everalgo/boundary/__init__.py",
+      "local": "src/protein_memory/memory/boundary/__init__.py",
+      "upstream_sha256": "228863ead11dfda226536bedb338731651d06c92a3eff1406c9d680084bac9dd",
+      "fork_sha256": "c53cad0d2f0594540e764e1395159874f10ac7eb9b6768ffd4ae7fc33c3f4971"
+    },
+    {
+      "upstream": "packages/everalgo-boundary/src/everalgo/boundary/_segments.py",
+      "local": "src/protein_memory/memory/boundary/_segments.py",
+      "upstream_sha256": "0579724125b249f5272c5b3f27960ab2ff5bb424ce3d3614b7c1d2c7ade64562",
+      "fork_sha256": "f85f4d86d4fb9fd27dc6670a7f75c0a6da69450b29e29a6dfedc0ebfde10ba06"
+    },
+    {
+      "upstream": "packages/everalgo-boundary/src/everalgo/boundary/py.typed",
+      "local": "src/protein_memory/memory/boundary/py.typed",
+      "upstream_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fork_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "upstream": "packages/everalgo-boundary/src/everalgo/boundary/_render.py",
+      "local": "src/protein_memory/memory/boundary/_render.py",
+      "upstream_sha256": "27f03c575347b88aec5d26d6da9d849fb7f25f5b9b55923ee39b1d4400b26e99",
+      "fork_sha256": "2062ff9b207839710f6b03a755a578e32fe2f7a7ed2a10e5ee8edf836093cb8c"
+    },
+    {
+      "upstream": "packages/everalgo-boundary/src/everalgo/boundary/workspace.py",
+      "local": "src/protein_memory/memory/boundary/workspace.py",
+      "upstream_sha256": "1866284a99ea6078ac5c40bf245944bb5667f8ef6fa34951372ed12ee5cd3139",
+      "fork_sha256": "c6c9700e7afb09c780abe4479f237ce34d26e3922275f811b14266cdaff3b52b"
+    },
+    {
+      "upstream": "packages/everalgo-boundary/src/everalgo/boundary/prompts/__init__.py",
+      "local": "src/protein_memory/memory/boundary/prompts/__init__.py",
+      "upstream_sha256": "a42512b74f3acc3bd7e063e44edb9ee1b7a9d38049f2034efbb35bb910df957b",
+      "fork_sha256": "a42512b74f3acc3bd7e063e44edb9ee1b7a9d38049f2034efbb35bb910df957b"
+    },
+    {
+      "upstream": "packages/everalgo-boundary/src/everalgo/boundary/prompts/en/__init__.py",
+      "local": "src/protein_memory/memory/boundary/prompts/en/__init__.py",
+      "upstream_sha256": "6e480c583411eb0f1e86d277655b047c1fa4e4f98e655e1775eae6d80ea4389a",
+      "fork_sha256": "6e480c583411eb0f1e86d277655b047c1fa4e4f98e655e1775eae6d80ea4389a"
+    },
+    {
+      "upstream": "packages/everalgo-boundary/src/everalgo/boundary/prompts/en/chat.py",
+      "local": "src/protein_memory/memory/boundary/prompts/en/chat.py",
+      "upstream_sha256": "8c263d8a1ed50047dc23bb851aeae6f8abcb822986a05d657690c1461932d6cd",
+      "fork_sha256": "f060b4e256ef2d05a93747594620e293dc9bc03975c736edc7d9768193f6d09d"
+    },
+    {
+      "upstream": "packages/everalgo-clustering/src/everalgo/clustering/algorithm.py",
+      "local": "src/protein_memory/retrieval/clustering/algorithm.py",
+      "upstream_sha256": "f56fa65b52237a287d91bf18435334d000c699efcc1082861fd764c284a1043b",
+      "fork_sha256": "f75671ff690d3d4e2a413e02af26685ee44843f63745fa77330b2a0721be63b1"
+    },
+    {
+      "upstream": "packages/everalgo-clustering/src/everalgo/clustering/_replies.py",
+      "local": "src/protein_memory/retrieval/clustering/_replies.py",
+      "upstream_sha256": "5de437ce3c30231287f810abfac76ee44885a85a6247333c0aacdb54335fd40a",
+      "fork_sha256": "4fd3e2c2787a2336d3dd397cb6aacacbdc7ede79aafb8f787dc43dba10f21b34"
+    },
+    {
+      "upstream": "packages/everalgo-clustering/src/everalgo/clustering/__init__.py",
+      "local": "src/protein_memory/retrieval/clustering/__init__.py",
+      "upstream_sha256": "ee4e0ff00a29d39de603a84df810b052507b1eed376accf289822b91b690457e",
+      "fork_sha256": "eb12d881ac3060da0e747cf0e7e96dca3c00c6c92fe58fcbc5126741216e8ea9"
+    },
+    {
+      "upstream": "packages/everalgo-clustering/src/everalgo/clustering/py.typed",
+      "local": "src/protein_memory/retrieval/clustering/py.typed",
+      "upstream_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fork_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "upstream": "packages/everalgo-clustering/src/everalgo/clustering/state.py",
+      "local": "src/protein_memory/retrieval/clustering/state.py",
+      "upstream_sha256": "710ce895d82e93ec150d11921241c233709178dc9bd5bfe63c1bae2f550e4077",
+      "fork_sha256": "710ce895d82e93ec150d11921241c233709178dc9bd5bfe63c1bae2f550e4077"
+    },
+    {
+      "upstream": "packages/everalgo-clustering/src/everalgo/clustering/prompts/__init__.py",
+      "local": "src/protein_memory/retrieval/clustering/prompts/__init__.py",
+      "upstream_sha256": "a6abc0cfbaeee60f6d015481cda0decf95e097001f3ac152bc381bf06d909f04",
+      "fork_sha256": "a6abc0cfbaeee60f6d015481cda0decf95e097001f3ac152bc381bf06d909f04"
+    },
+    {
+      "upstream": "packages/everalgo-clustering/src/everalgo/clustering/prompts/zh/__init__.py",
+      "local": "src/protein_memory/retrieval/clustering/prompts/zh/__init__.py",
+      "upstream_sha256": "d600f571c89da03b9b0df74d62862dca526f4cb70f33e1670efa85ce44f7f6e3",
+      "fork_sha256": "d600f571c89da03b9b0df74d62862dca526f4cb70f33e1670efa85ce44f7f6e3"
+    },
+    {
+      "upstream": "packages/everalgo-clustering/src/everalgo/clustering/prompts/zh/cluster.py",
+      "local": "src/protein_memory/retrieval/clustering/prompts/zh/cluster.py",
+      "upstream_sha256": "ffcc92ccfe55c4a94b82c22f4bd71a371dbc5c92c43bb103b8ba08cb8280dcb4",
+      "fork_sha256": "82187252a835eeae99a20cb209682eb2d5033860b12199d14b3e0b691ef4a528"
+    },
+    {
+      "upstream": "packages/everalgo-clustering/src/everalgo/clustering/prompts/en/__init__.py",
+      "local": "src/protein_memory/retrieval/clustering/prompts/en/__init__.py",
+      "upstream_sha256": "4c539fa09dbc3a961d656e24e246379380e6d3f7177665d274f123c070e33ab1",
+      "fork_sha256": "4c539fa09dbc3a961d656e24e246379380e6d3f7177665d274f123c070e33ab1"
+    },
+    {
+      "upstream": "packages/everalgo-clustering/src/everalgo/clustering/prompts/en/cluster.py",
+      "local": "src/protein_memory/retrieval/clustering/prompts/en/cluster.py",
+      "upstream_sha256": "26d454c190088f6ac09290cc6d6d972362e350c788d0c51d3c339c56ff1fe89b",
+      "fork_sha256": "2886ba5629a38310b121aefc1f8bc17d27e6a2b4b55136c8d676a21ddb5c6776"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/skill.py",
+      "local": "src/protein_memory/memory/agent/skill.py",
+      "upstream_sha256": "f15d4a0814c559b05bc215989945aeb8df3295799e1d8f459c691139668f178a",
+      "fork_sha256": "b72967f2ebb1ff597e8138c4ddae179cfddd7ce11e4752ee30b8e953ffd128ce"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/boundary.py",
+      "local": "src/protein_memory/memory/agent/boundary.py",
+      "upstream_sha256": "148f2480a5174258a52d1cd2b84cca6674ee777709d3d9718a5b84777b62b37b",
+      "fork_sha256": "9fe69458b03891f48913de1a7c2fcc712de5c3cdfd3b8bdcc81e286e89af98d4"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/_replies.py",
+      "local": "src/protein_memory/memory/agent/_replies.py",
+      "upstream_sha256": "ecd53ab6c84eb4457fcbf224d051b0a86576698ab4bbe7685bd455f76020cb08",
+      "fork_sha256": "79af9612c5c43bc41e8ead39fbba8ce0bdab2e379cb54b21a5f9bb1a96870d3d"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/reasons.py",
+      "local": "src/protein_memory/memory/agent/reasons.py",
+      "upstream_sha256": "e922b999c058725e8e466b4078fb584a71d303561dbf2106b8fddcecb1ae8c4e",
+      "fork_sha256": "084c01517a7167973f6d0a0f9ecaa5f795805af213b61c2d9480796eb9abdcf0"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/profile.py",
+      "local": "src/protein_memory/memory/agent/profile.py",
+      "upstream_sha256": "97a614e7dabcffab4d188559be0f0df0bfb6c3a39aef3fcc0fcb05374115e879",
+      "fork_sha256": "550c6457f3eebca406c796e150686f51b4b77a81394c2afbc63f0dfd529efc7d"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/skill_ops.py",
+      "local": "src/protein_memory/memory/agent/skill_ops.py",
+      "upstream_sha256": "82be64fc7bc6b42a5e069db1fe71dc8623d74af35f078b0f3d35ec03c1007076",
+      "fork_sha256": "127bc15054433e5fff228c9672a26f077e3907be079cdd02b7114c9f6a8f1c6f"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/__init__.py",
+      "local": "src/protein_memory/memory/agent/__init__.py",
+      "upstream_sha256": "e9dbd2fd14ede5fb00017c9e068cd7ffc84a6e2d210c47a955e279fc15a12907",
+      "fork_sha256": "6bfa9cb083473c9028b9dddfc8b29c706bf3173b5956b26f1338a6cb568f4f6a"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/gate.py",
+      "local": "src/protein_memory/memory/agent/gate.py",
+      "upstream_sha256": "e442d2664c82febf77877b5714dc87bb178c94d9ae0a785573a5c0ac3c179c45",
+      "fork_sha256": "875cdf88ad861a375ec310e547bea25970021017d08a9846cec985540c42de9c"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/py.typed",
+      "local": "src/protein_memory/memory/agent/py.typed",
+      "upstream_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fork_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/case.py",
+      "local": "src/protein_memory/memory/agent/case.py",
+      "upstream_sha256": "cd4acb14d99e80860338062234f2954294bd5c3826a4013586ee796e47a67d20",
+      "fork_sha256": "0bb284dcbabf664ffed55698dad17eac09f62d6d6f84e0c305c6346b77a9214c"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/prompts/skill_maturity.py",
+      "local": "src/protein_memory/memory/agent/prompts/skill_maturity.py",
+      "upstream_sha256": "1bbf2393d12a41b3f6f655b31fdb33936413b8dc1d1920e089fba81feb64e406",
+      "fork_sha256": "896109c03e166944194a6fba65c0d268c2ebcc51626579b3c791287295a57b05"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/prompts/__init__.py",
+      "local": "src/protein_memory/memory/agent/prompts/__init__.py",
+      "upstream_sha256": "351f2986978f3594674be8fd7e7c28e71378f5f34524fd1486eb1c9856a80ce7",
+      "fork_sha256": "351f2986978f3594674be8fd7e7c28e71378f5f34524fd1486eb1c9856a80ce7"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/prompts/case_gate.py",
+      "local": "src/protein_memory/memory/agent/prompts/case_gate.py",
+      "upstream_sha256": "1f6fd01193e936c5fc47c470798c46dc91931def30a162fe26ef9659f871fb6a",
+      "fork_sha256": "1f6fd01193e936c5fc47c470798c46dc91931def30a162fe26ef9659f871fb6a"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/prompts/case_filter.py",
+      "local": "src/protein_memory/memory/agent/prompts/case_filter.py",
+      "upstream_sha256": "882d3c845eacd3955b65fa5ef0e548df9da65e2f7f802e9b0990edb964a3b2c1",
+      "fork_sha256": "782237ca313147afad44fa0af671aa96e1d6aa9ef988a6abd7b295f6a7f58d0b"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/prompts/case_compress.py",
+      "local": "src/protein_memory/memory/agent/prompts/case_compress.py",
+      "upstream_sha256": "04e3f6bb5534d72c0bd94dc50cae02b3aeab6986b206fdd7e42d81edb944a314",
+      "fork_sha256": "acbfa2476b25597193539482b2116c35a86cf0dd8d43a4b38d821350befb0866"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/prompts/profile_update.py",
+      "local": "src/protein_memory/memory/agent/prompts/profile_update.py",
+      "upstream_sha256": "919525cce22d3b76da5fe828fad8f81808d9a244e6289c668e58be539c65d4f9",
+      "fork_sha256": "03c83dcd81ed6ab3b3fca54f83d08c27fde959ea59a9c10293a7871ba79b801f"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/prompts/tool_pre_compress.py",
+      "local": "src/protein_memory/memory/agent/prompts/tool_pre_compress.py",
+      "upstream_sha256": "f324f76afc490e1da7236cf853f2c2472d30db42a66a27c775fcea841f5a9f7c",
+      "fork_sha256": "92ce7c9a8576fe0438197de9bf3372dda8b9b7104c312078b82005b76ca349fb"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/prompts/skill_success.py",
+      "local": "src/protein_memory/memory/agent/prompts/skill_success.py",
+      "upstream_sha256": "43a6c7ee1677750a1c2f3c3b5dd39d93c3c5690841e2dad7f1216011eb99171a",
+      "fork_sha256": "fc677b90289b2590d9412ce24a3158f2a891a7deb5351c969655701e19bcd1da"
+    },
+    {
+      "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/prompts/skill_failure.py",
+      "local": "src/protein_memory/memory/agent/prompts/skill_failure.py",
+      "upstream_sha256": "b20a81c0031b56b02d98730f86737afd549483da8bcbfa3b8157c16a5c3597c2",
+      "fork_sha256": "b20a81c0031b56b02d98730f86737afd549483da8bcbfa3b8157c16a5c3597c2"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/boundary.py",
+      "local": "src/protein_memory/memory/user/boundary.py",
+      "upstream_sha256": "7fb13f0f3139e2f4d07ca2bca3572dbd3bebe994bf35515c6253592da5b1e821",
+      "fork_sha256": "af4f26a2062d128c6b02631afec9d2e45906aa0e960a874564e0ef31a9164c54"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/_replies.py",
+      "local": "src/protein_memory/memory/user/_replies.py",
+      "upstream_sha256": "2dc7b860a5de966eb082475fee6f484ec241e567ce188e5c9b83ce4d1db19a16",
+      "fork_sha256": "5edc0c9cc6122c9c1417db43a033b4fb3c35355d7403d5fbdbdb2cf2d557ffc9"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/foresight.py",
+      "local": "src/protein_memory/memory/user/foresight.py",
+      "upstream_sha256": "22bb7d09185b07c4671885343e1dd50da26ceb513bdcbc12470290356d088d0f",
+      "fork_sha256": "6a0e10a59f4a4cea0a22b359edbf6c406e30f1b226ab062d16b3df286dc85072"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/__init__.py",
+      "local": "src/protein_memory/memory/user/__init__.py",
+      "upstream_sha256": "4f71b6c8c8878971ac4f16c43ea3a3a908d6bcbac0469acc25391f8a218ede04",
+      "fork_sha256": "d73d115213c457cd8078d1826d09bcde7548de56e5ab4b40288c804272328aa3"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/_language.py",
+      "local": "src/protein_memory/memory/user/_language.py",
+      "upstream_sha256": "23024e029dc02264b8e5a6f4a16485380924e0342ed67a2a9df4cb885f1540e4",
+      "fork_sha256": "cdafe435f9f9db600b0688b40e37d0df4ed3438aead02e8eddb775c2511af2eb"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/py.typed",
+      "local": "src/protein_memory/memory/user/py.typed",
+      "upstream_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fork_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/_render.py",
+      "local": "src/protein_memory/memory/user/_render.py",
+      "upstream_sha256": "fd00671a00d826c212d8e0930abfd3dbed6ad3950573e0633d74e391f406532d",
+      "fork_sha256": "7593421e0ecac51d443ab84b2c57ef89dbf254288aedf4d9394d5317b9201505"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/reflect.py",
+      "local": "src/protein_memory/memory/user/reflect.py",
+      "upstream_sha256": "1dae6fba1b4c1fc9796671b6c1700a016df97f385edfd0fdac8cca9b9589017d",
+      "fork_sha256": "62b61b701fddae3238b7783aa5a4d31d67e34a616e939f9e858426b42dddb604"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/atomic_fact.py",
+      "local": "src/protein_memory/memory/user/atomic_fact.py",
+      "upstream_sha256": "1a12d0994672330bf32360ed6a76df6266d53773062575439bf603c5f77f5b92",
+      "fork_sha256": "6e64fa712580f7db82f09d5aae0278c1f45f4e9deec568f20df1a54e46b66713"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/episode/_replies.py",
+      "local": "src/protein_memory/memory/user/episode/_replies.py",
+      "upstream_sha256": "a731b2b2564b81f07120789eaf21f57fd53b826a1c34d87376c4dfab11c7157a",
+      "fork_sha256": "86c3426b345240d364e88e8ae0cd7fb25a68368ebecb255bf0a45e9538ce7d5f"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/episode/_extractor.py",
+      "local": "src/protein_memory/memory/user/episode/_extractor.py",
+      "upstream_sha256": "e154387cb7c66112c5b7cc52aa3f0ed9a8dc612f8339da5b4b897abd0a967c22",
+      "fork_sha256": "e46de00472e236d0a062c0f2d61542cb608ab6b95c41fbc9ff508bc7b3470f37"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/episode/__init__.py",
+      "local": "src/protein_memory/memory/user/episode/__init__.py",
+      "upstream_sha256": "be39e89fdb3b19dad4b96baf720e4ef978201280a73993cf0c192cd4b95419fd",
+      "fork_sha256": "d42837e886af4f4ce221fb2b2ef27c5f19b60e2c6db4e9452e8df31ad1b2925e"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/episode/_summary.py",
+      "local": "src/protein_memory/memory/user/episode/_summary.py",
+      "upstream_sha256": "c29902efeef7aca838cf944dd09b1499524df65f72289c0615d90d7c693b3a03",
+      "fork_sha256": "5b26370d88aca927d15cc0e4a3c81727b00fa039fe9fdd2ac6dc67b472461f7f"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/episode/_render.py",
+      "local": "src/protein_memory/memory/user/episode/_render.py",
+      "upstream_sha256": "3daeff17c5ad27918c25d6862690e093ce0890dd8600f2a0fdeb1cb7bc7637f8",
+      "fork_sha256": "a1d2f65d431cf8f7a19606fd85c9e92a8ec4a13d13caa4e7c38f980d74c1328f"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/episode/_summarizer.py",
+      "local": "src/protein_memory/memory/user/episode/_summarizer.py",
+      "upstream_sha256": "4f5843d8988bbb4df0068ee5821422ae2950ae51396d7303dbd4968fbda07943",
+      "fork_sha256": "6acfc3e4ad2e22575733490c6834f6fd74a47fb8551c12a7dbc77d79d16a0581"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/profile/_replies.py",
+      "local": "src/protein_memory/memory/user/profile/_replies.py",
+      "upstream_sha256": "ba22a71710c6fe21b7fa5e06575b3a070052147d85aad42c0277d44f38f77462",
+      "fork_sha256": "5e70fef0c033c90064d675013dd834535c43fef919a321fd0f16cd4b154316b4"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/profile/_extractor.py",
+      "local": "src/protein_memory/memory/user/profile/_extractor.py",
+      "upstream_sha256": "326c2a7bbafab037dbb755c80541444234357ad00d6b6ec19744854c7dd55e7f",
+      "fork_sha256": "23c504b495e5d8e12fe5d52eda9ff9b1cce5495b44f27c14a23c977c293110ac"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/profile/__init__.py",
+      "local": "src/protein_memory/memory/user/profile/__init__.py",
+      "upstream_sha256": "8fafa7d073c32dd2245b63887a478696fe2ebdd26541f8b2959102a3042413ba",
+      "fork_sha256": "7a23de016cb521617842fe93a056731b4ced8a33706f8c6d34b641a5aed2c0e3"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/profile/_merge.py",
+      "local": "src/protein_memory/memory/user/profile/_merge.py",
+      "upstream_sha256": "7abefbd8f30eac7f440b3414687265c2c94155aabf309f4bd70284caa63c8939",
+      "fork_sha256": "d13182cfd88561e7e6d0be1d89277f45bf916159c8c5383c0089c6833793cc28"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/profile/_stages.py",
+      "local": "src/protein_memory/memory/user/profile/_stages.py",
+      "upstream_sha256": "0b507b673c912c733c530195cd17093ba9eba28f05c1cd86921eac7fecd2b1fe",
+      "fork_sha256": "58c1ad10fd32128cda76a88688242e1d5f4df0da7a1e71a73f22a88ebbe5af73"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/profile/_items.py",
+      "local": "src/protein_memory/memory/user/profile/_items.py",
+      "upstream_sha256": "fa95de4496b73e7bd0932c29d7a816c2424d345b4948071a5bd1759a6fc45b0d",
+      "fork_sha256": "138b6c98359d678c81c4b6fe6c9bfd570ceea4ffcac27a4fcc9c5ca627d7f2ae"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/profile/_render.py",
+      "local": "src/protein_memory/memory/user/profile/_render.py",
+      "upstream_sha256": "ffd9e856bdd178e99c44731f08106cd48198425bcfce2bccd2fe3dbc3cf64b03",
+      "fork_sha256": "ad3565dd49c622f48d77b4b3c0ac2f28c2d96dbd5747ec2bc1b3c1d66952a92c"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/prompts/__init__.py",
+      "local": "src/protein_memory/memory/user/prompts/__init__.py",
+      "upstream_sha256": "dc15c3df90c954e9e64640c5824478e6f8bd32c8e822bdd903d911752efcda1e",
+      "fork_sha256": "dc15c3df90c954e9e64640c5824478e6f8bd32c8e822bdd903d911752efcda1e"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/prompts/en/foresight.py",
+      "local": "src/protein_memory/memory/user/prompts/en/foresight.py",
+      "upstream_sha256": "eab299c5615450abfe2fed151f7ce48dbbbaff875763186a3629df512208ce86",
+      "fork_sha256": "b2a92bcfd1a9b5357ceeced931eb28864f619324a788892b6daa3a4f735c621a"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/prompts/en/episode.py",
+      "local": "src/protein_memory/memory/user/prompts/en/episode.py",
+      "upstream_sha256": "eaad99d60a75e22c7329ba1fe42a2ab693c6922c250103111d60b6f30e07775d",
+      "fork_sha256": "ce0b48cdbf6f61fcbe49900b53a168f9b6ea3a91ae164ba4a6d805895828a5e7"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/prompts/en/profile_from_episode_texts.py",
+      "local": "src/protein_memory/memory/user/prompts/en/profile_from_episode_texts.py",
+      "upstream_sha256": "032d43c635c7fc70d7b1d1a7a0efae66a2abb05beee15e0dfb94efd525e2f0e6",
+      "fork_sha256": "f7dc3c2a3b7c266ca5ebd553dc030579d1e8ded415877729e4b6e7f653ad71ed"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/prompts/en/profile.py",
+      "local": "src/protein_memory/memory/user/prompts/en/profile.py",
+      "upstream_sha256": "fd0588475341c988b5ecd5f5336aa180ec6a34d2ead3a8809258b3eb85ac7e77",
+      "fork_sha256": "fd0588475341c988b5ecd5f5336aa180ec6a34d2ead3a8809258b3eb85ac7e77"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/prompts/en/__init__.py",
+      "local": "src/protein_memory/memory/user/prompts/en/__init__.py",
+      "upstream_sha256": "4ecd75629e4d0be5aa003cd5649f5158330e765d222d56b56a80e5d755897306",
+      "fork_sha256": "4ecd75629e4d0be5aa003cd5649f5158330e765d222d56b56a80e5d755897306"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/prompts/en/episode_summary.py",
+      "local": "src/protein_memory/memory/user/prompts/en/episode_summary.py",
+      "upstream_sha256": "c9898a8a36e0d27aa612596657e215d683df2c4c3316b6177836654ce782357a",
+      "fork_sha256": "4d7e64283b81b258a78bb56af2b51e39f31dde9b689ec07f4bcc7041fa206259"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/prompts/en/_language.py",
+      "local": "src/protein_memory/memory/user/prompts/en/_language.py",
+      "upstream_sha256": "69f1e84de751e40e4f0d80d4bb78422022cecf3b94b151c4c2e1cd83780bf50e",
+      "fork_sha256": "69f1e84de751e40e4f0d80d4bb78422022cecf3b94b151c4c2e1cd83780bf50e"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/prompts/en/atomic_fact_from_text.py",
+      "local": "src/protein_memory/memory/user/prompts/en/atomic_fact_from_text.py",
+      "upstream_sha256": "d72b917ec09b6815480174a0ef76b750e70fd82d9087221edff5faa09de3681f",
+      "fork_sha256": "41c534ae85eda94201b5d8a90b180b85bff9b492832120f248cf959a2bc25e43"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/prompts/en/reflect.py",
+      "local": "src/protein_memory/memory/user/prompts/en/reflect.py",
+      "upstream_sha256": "33070ed0424f209647e12a5a7e5e23fef2f9bdc98a204efc07f8c9ebb46f6701",
+      "fork_sha256": "f592ed0a78f0ad0629a9422381781eef6dd111af6d7a7542961c827600069483"
+    },
+    {
+      "upstream": "packages/everalgo-user-memory/src/everalgo/user_memory/prompts/en/atomic_fact.py",
+      "local": "src/protein_memory/memory/user/prompts/en/atomic_fact.py",
+      "upstream_sha256": "cb9ce1f7f50e401da50219b95a2e5506a8f3d89d646ec906586dc8783f9ba802",
+      "fork_sha256": "cb9ce1f7f50e401da50219b95a2e5506a8f3d89d646ec906586dc8783f9ba802"
+    }
+  ],
+  "domain_adaptations": [
+    "agent_memory/case.py:aextract_evidence",
+    "agent_memory/skill.py:aextract_evidence",
+    "agent_memory/evidence_replies.py",
+    "agent_memory/prompts/protein_evidence.py",
+    "protein case payload uses verified evidence and recorded events only; raw trajectory remains archived"
+  ]
+}

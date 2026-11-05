@@ -3,9 +3,8 @@ import json
 import pytest
 
 from protein_memory import ProteinMemory
-from protein_memory.storage.evidence_reference import EvidenceReference
+from protein_memory.retrieval.candidates import CandidateView
 from protein_memory.storage.mv2 import MV2Archive
-from protein_memory.storage.skill_with_evidence import SkillWithEvidence
 
 
 class Fixture:
@@ -30,15 +29,15 @@ def test_roundtrip_attachment_markdown_and_reopen(tmp_path):
         markdown="# Exact\r\nUser text\n",
     )
     with ProteinMemory(tmp_path / "memory", embedder=Fixture(), artifact_roots=[tmp_path]) as mem:
-        mem.add_case(case)
-        assert mem.get_case("case-1")["description"] == case["description"]
-        assert mem._materialize(mem.get_case("case-1"), str(artifact)).read_bytes() == raw
+        mem.record_observation(case)
+        assert mem.observation("case-1")["description"] == case["description"]
+        assert mem._materialize(mem.observation("case-1"), str(artifact)).read_bytes() == raw
     artifact.unlink()
     with ProteinMemory(tmp_path / "memory", embedder=Fixture()) as mem:
-        row = mem.get_case("case-1")
+        row = mem.observation("case-1")
         assert row["markdown"] == case["markdown"]
         assert mem._materialize(row, str(artifact)).read_bytes() == raw
-        assert mem.search_by_text("scientific")[0]["case_id"] == "case-1"
+        assert mem.observations()[0]["id"] == "case-1"
     assert not list(tmp_path.rglob("*.sqlite*")) and not list(tmp_path.rglob("*.db"))
 
 
@@ -67,30 +66,30 @@ def test_owner_isolation_and_drafts(tmp_path):
     try:
         user = ProteinMemory(tmp_path, archive=archive, owner_type="user", owner_id="tao")
         agent = ProteinMemory(tmp_path, archive=archive, owner_type="agent", owner_id="agent")
-        user.add_case(dict(id="same", content="private user text"))
-        agent.add_case(dict(id="same", content="agent evidence"))
-        assert user.get_case("same")["content"] == "private user text"
-        assert agent.search_by_text("private")[0]["record"]["content"] == "agent evidence"
+        user.record_observation(dict(id="same", content="private user text"))
+        agent.record_observation(dict(id="same", content="agent evidence"))
+        assert user.observation("same")["content"] == "private user text"
+        assert agent.observations()[0]["content"] == "agent evidence"
         md = tmp_path / "users/tao/.cases/same.md"
         md.write_text("unpublished draft")
-        user.add_case(dict(id="same", content="private user text"))
+        user.record_observation(dict(id="same", content="private user text"))
         assert md.read_text() == "unpublished draft"
         with pytest.raises(ValueError):
-            agent.add_case(dict(id="x", namespace={"owner_type": "user", "owner_id": "tao"}))
+            agent.record_observation(dict(id="x", namespace={"owner_type": "user", "owner_id": "tao"}))
     finally:
         archive.close()
 
 
 def test_immutable_retry_and_single_writer(tmp_path):
     with ProteinMemory(tmp_path, embedder=Fixture()) as mem:
-        mem.add_case(dict(id="x", content="first"))
-        mem.add_case(dict(id="x", content="first"))
-        assert mem.stats()["total_cases"] == 1
+        mem.record_observation(dict(id="x", content="first"))
+        mem.record_observation(dict(id="x", content="first"))
+        assert mem.stats()["observation_count"] == 1
         with pytest.raises(ValueError, match="Immutable"):
-            mem.add_case(dict(id="x", content="changed"))
+            mem.record_observation(dict(id="x", content="changed"))
         with pytest.raises(BlockingIOError):
             ProteinMemory(tmp_path, embedder=Fixture())
-        assert mem.get_case("x")["content"] == "first"
+        assert mem.observation("x")["content"] == "first"
 
 
 def test_commit_failure_blocks_new_writes(tmp_path, monkeypatch):
@@ -101,69 +100,22 @@ def test_commit_failure_blocks_new_writes(tmp_path, monkeypatch):
 
         monkeypatch.setattr(mem.archive._memory, "commit", broken)
         with pytest.raises(RuntimeError, match="fsync"):
-            mem.add_case(dict(id="one", content="original"))
+            mem.record_observation(dict(id="one", content="original"))
         with pytest.raises(RuntimeError, match="uncertain"):
-            mem.add_case(dict(id="two", content="next"))
+            mem.record_observation(dict(id="two", content="next"))
 
 
 def test_model_mismatch(tmp_path):
     with ProteinMemory(tmp_path, embedder=Fixture()) as mem:
-        mem.add_case(dict(id="x", content="hello"))
+        mem.record_observation(dict(id="x", content="hello"))
     other = Fixture()
     other.model_name = "different-space"
     with pytest.raises(ValueError, match="identity"):
         ProteinMemory(tmp_path, embedder=other)
 
 
-def example_skill(status="advisory"):
-    ref = EvidenceReference(
-        "e1",
-        "c1",
-        "supporting",
-        {"position": 2, "from": "A", "to": "C"},
-        "AAAA",
-        "AACA",
-        {"loss_change": -1},
-        context={"target": "IL6", "protocol": "p1"},
-    )
-    return SkillWithEvidence(
-        "s1",
-        "Example",
-        "Example",
-        "Example",
-        "single_observation",
-        [ref],
-        {"target": "IL6", "protocol": "p1"},
-        ["c1"],
-        status=status,
-    )
-
-
-def test_skill_evidence_persistence_and_guard(tmp_path):
-    context = dict(parent_sequence="AAAA", target="IL6", protocol="p1")
-    with ProteinMemory(tmp_path, embedder=Fixture()) as mem:
-        with pytest.raises(ValueError, match="unknown"):
-            mem.add_skill(example_skill())
-        mem.add_case(
-            dict(
-                id="c1",
-                parent_sequence="AAAA",
-                child_sequence="AACA",
-                outcome={"loss_change": -1},
-            )
-        )
-        mem.add_skill(example_skill())
-        assert mem.get_validated_skills(context)[0]["applicable_evidence"] == 1
-        assert mem.get_validated_skills({**context, "target": "TNF"}) == []
-        assert mem.get_validated_skills({**context, "protocol": "other"}) == []
-        assert mem.get_validated_skills(context, [example_skill("retired")]) == []
-    with ProteinMemory(tmp_path, embedder=Fixture()) as mem:
-        assert mem.get_evidence_chain("s1") == ["c1"]
-        assert mem.get_validated_skills(context)[0]["skill_id"] == "s1"
-
-
 def test_rrf_channels_have_equal_ranks():
-    result = ProteinMemory._reciprocal_rank_fusion([[{"case_id": "a"}], [{"case_id": "b"}]], 10)
+    result = CandidateView._reciprocal_rank_fusion([[{"case_id": "a"}], [{"case_id": "b"}]], 10)
     assert result[0]["score"] == result[1]["score"]
 
 
@@ -178,33 +130,8 @@ def test_no_api_keys_or_network_for_archive(tmp_path, monkeypatch):
         lambda *a: (_ for _ in ()).throw(AssertionError("network forbidden")),
     )
     with ProteinMemory(tmp_path, embedder=Fixture()) as mem:
-        mem.add_case(dict(id="offline", content="offline test"))
-        assert mem.search_by_text("offline")
-
-
-def test_advisory_sources_and_scope(tmp_path):
-    with ProteinMemory(tmp_path, embedder=Fixture()) as mem:
-        mem.add_case(dict(id="a", content="case one", target="IL6", protocol="p1"))
-        mem.add_case(dict(id="b", content="case two", target="TNF", protocol="p1"))
-        with pytest.raises(ValueError, match="Incompatible"):
-            mem.publish_advisory(
-                dict(
-                    source_case_ids=["a", "b"],
-                    steps=["step"],
-                    target="IL6",
-                    protocol="p1",
-                )
-            )
-        ident = mem.publish_advisory(
-            dict(
-                source_case_ids=["a"],
-                steps=["Review the observed result"],
-                target="IL6",
-                protocol="p1",
-            )
-        )
-        saved = mem.archive.get("agent", "default", "skill", ident)
-        assert saved["status"] == "advisory" and saved["online_benefit_established"] is False
+        mem.record_observation(dict(id="offline", content="offline test"))
+        assert mem.observation("offline")["content"] == "offline test"
 
 
 def test_http_auth_scope_and_service_roundtrip(tmp_path):
@@ -232,19 +159,19 @@ def test_http_auth_scope_and_service_roundtrip(tmp_path):
     try:
         payload = dict(
             project="p",
-            owner_type="user",
-            owner_id="u",
-            operation="remember",
-            arguments={"case": {"id": "one", "content": "user data"}},
+            owner_type="agent",
+            owner_id="a",
+            operation="observation_record",
+            arguments={"observation": {"id": "one", "content": "user data"}},
         )
         assert call(payload)["result"]["id"] == "one"
         with pytest.raises(urllib.error.HTTPError) as e:
             call(payload, "wrong")
         assert e.value.code == 401
         with pytest.raises(urllib.error.HTTPError) as e:
-            call({**payload, "owner_id": "a"})
+            call({**payload, "owner_id": "u"})
         assert e.value.code == 400
-        assert service.call(dict(project="p", owner_type="agent", owner_id="a", operation="cases")) == []
+        assert service.call(dict(project="p", owner_type="agent", owner_id="a", operation="memory_records")) == []
     finally:
         server.shutdown()
         server.server_close()
@@ -260,27 +187,23 @@ def test_service_project_binding_is_durable(tmp_path):
         LocalService(tmp_path, project="second", user_id="u", agent_id="a", embedder=Fixture())
 
 
-def test_job_claim_and_failure_are_durable(tmp_path):
-    from protein_memory.server import LocalService
+def test_canonical_memory_is_semantically_indexed_and_observations_are_not(tmp_path):
+    class SemanticFixture(Fixture):
+        model_name = "two-topic-test-space"
 
-    service = LocalService(tmp_path, project="p", user_id="u", agent_id="a", embedder=Fixture())
-    payload = dict(project="p", owner_type="agent", owner_id="a")
-    service.memories["agent"].add_case(dict(id="source", content="evidence"))
-    args = dict(id="job-1", source_case_ids=["source"], model="test", algorithm="test")
-    assert service.call({**payload, "operation": "claim_job", "arguments": args})["claimed"]
-    assert not service.call({**payload, "operation": "claim_job", "arguments": args})["claimed"]
-    service.call(
-        {
-            **payload,
-            "operation": "job_result",
-            "arguments": dict(id="job-1", status="failed", error_type="TimeoutError"),
-        }
-    )
-    service.close()
-    service = LocalService(tmp_path, project="p", user_id="u", agent_id="a", embedder=Fixture())
+        def embed_documents(self, texts):
+            return [[1.0, 0.0, 0.0] if "alpha" in text else [0.0, 1.0, 0.0] for text in texts]
+
+        def embed_query(self, text):
+            return self.embed_documents([text])[0]
+
+    archive = MV2Archive(tmp_path, embedder=SemanticFixture())
     try:
-        assert service.call({**payload, "operation": "claim_job", "arguments": args}) == dict(
-            claimed=False, status="failed"
-        )
+        archive.put("agent", "a", "memory", "beta", {"id": "beta"}, text="beta topic")
+        archive.put("agent", "a", "memory", "alpha", {"id": "alpha"}, text="alpha topic")
+        archive.put("agent", "a", "observation", "raw", {"id": "raw"}, text="alpha topic")
+        assert archive.search("agent", "a", "alpha", top_k=1)[0]["id"] == "alpha"
+        assert archive.search("agent", "a", "beta", top_k=1)[0]["id"] == "beta"
+        assert {h["id"] for h in archive.search("agent", "a", "alpha", top_k=10)} == {"alpha", "beta"}
     finally:
-        service.close()
+        archive.close()

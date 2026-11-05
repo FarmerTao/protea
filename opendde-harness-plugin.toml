@@ -1,6 +1,6 @@
 [plugin]
 id = "protein-memory"
-version = "1.0.0"
+version = "0.5.0"
 display_name = "Protein Memory"
 description = "Cooperative memory system for protein design experiments"
 opendde_harness = ">=0.1"

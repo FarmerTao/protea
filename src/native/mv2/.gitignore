@@ -1,0 +1,9 @@
+cargo-vendor/
+target/
+third_party/*
+!third_party/hnsw/
+
+# Local cargo source config: points crates-io at ./cargo-vendor for an offline
+# build. Tracked template is config.toml.offline. On a clean clone cargo uses
+# crates.io unless you provision cargo-vendor and copy the template here.
+.cargo/config.toml

@@ -92,9 +92,17 @@ class Agent:
                 ]
             )
         if phase == "evidence_audit":
-            return dict(reviews=[dict(statement_id=row["id"], verdict="hypothesis",
-                                     reason="Tentative procedural recommendation, no numeric claims", evidence_ids=[])
-                                 for row in payload["statements"]])
+            return dict(
+                reviews=[
+                    dict(
+                        statement_id=row["id"],
+                        verdict="hypothesis",
+                        reason="Tentative procedural recommendation, no numeric claims",
+                        evidence_ids=[],
+                    )
+                    for row in payload["statements"]
+                ]
+            )
         if phase == "replay_action":
             # The unrevealed scores/tree must never be in this payload.
             assert "trajectories" not in payload
@@ -142,12 +150,11 @@ def test_full_replay_publish_reopen_and_no_sqlite(service, tmp_path):
     assert all(r["new_fold_calls"] == 0 and r["new_mpnn_calls"] == 0 for r in result["report"]["replays"])
     assert "replay_action" in agent.phases and "select" in agent.phases
     rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=result))
-    skills = rpc(service, "skills", dict(protocol="p"))
+    skills = service.dream.skills("p")
     assert skills[0]["lane"] == "dream" and skills[0]["revision"] == 1
     assert not skills[0]["online_benefit_established"]
     assert list(tmp_path.glob("agents/a/skills/*/SKILL.md"))
-    assert rpc(service, "skills", dict(protocol="other")) == []
-    assert rpc(service, "skills", dict(protocol="p"), owner="user") == []
+    assert service.dream.skills("other") == []
     service.close()
     other = LocalService(tmp_path, project="project", user_id="u", agent_id="a", embedder=Fixture())
     try:
@@ -255,7 +262,12 @@ async def _checkpoint(monkeypatch, tmp_path):
     await b.checkpoint_distillation(task_id="run", cycle=0, config=cfg, task_dir=tmp_path, snapshot=snap)
     await b.checkpoint_distillation(task_id="run", cycle=4, config=cfg, task_dir=tmp_path, snapshot=snap)
     await b.record_task_distillation(snapshot=snap, config=cfg, task_dir=tmp_path)
-    assert [x[0] for x in calls] == ["trajectory_schedule", "trajectory_schedule", "trajectory_close", "trajectory_schedule"]
+    assert [x[0] for x in calls] == [
+        "trajectory_schedule",
+        "trajectory_schedule",
+        "trajectory_close",
+        "trajectory_schedule",
+    ]
     assert calls[-1][1]["expected_steps"] == 40
 
 

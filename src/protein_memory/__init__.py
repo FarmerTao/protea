@@ -1,14 +1,7 @@
-"""
-Protein Memory: Lightweight protein design memory system.
+"""Public Python entry points for local, evidence-linked agent memory."""
 
-Integrates:
-- Memvid for text/vector search
-- MMseqs2 for sequence search
-- Foldseek for structure search
-- Chain-of-Evidence for validation
-"""
-
+from .client import ProteaClient
 from .protein_memory import ProteinMemory
 
-__version__ = "0.3.0"
-__all__ = ["ProteinMemory"]
+__version__ = "0.5.0"
+__all__ = ["ProteaClient", "ProteinMemory"]

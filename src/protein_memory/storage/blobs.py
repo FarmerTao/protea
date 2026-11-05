@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 MEDIA_TYPES = {
+    ".json": "application/json",
     ".cif": "chemical/x-mmcif",
     ".pdb": "chemical/x-pdb",
     ".fasta": "text/x-fasta",

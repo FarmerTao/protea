@@ -16,3 +16,16 @@ build/
 # Local review / edit backups — never commit
 .*-backup*/
 .*backup*/
+# Local credentials, generated archives and interpreter tooling
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.mv2
+*.mv2.*
+.coverage*
+htmlcov/
+.mypy_cache/
+.pyright/
+.claude/

@@ -5,33 +5,37 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import math
 from pathlib import Path
-from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import urlopen
 
+from protein_memory.client import RetryPolicy, loopback_url, retry_call_async
+from protein_memory.client import call as rpc_call
+from protein_memory.observations import finite as _finite
 from protein_memory.storage.mv2 import digest
 
 log = logging.getLogger(__name__)
 
 
-def _finite(value):
-    return type(value) in (int, float) and math.isfinite(value)
-
-
 def protocol_id(config):
-    return (
-        "protea-v1:"
-        + digest(
-            dict(
-                target=getattr(config, "target", None),
-                objective_key=getattr(config, "objective_key", "loss"),
-                minimize=bool(getattr(config, "minimize", True)),
-                fold_backend=getattr(config, "fold_backend", None),
-                fold_options=getattr(config, "fold_options", None),
-                design_type=getattr(config, "design_type", None),
-            )
-        )[:24]
+    """The host owns Harness evaluator identity; never mint a fallback namespace."""
+    try:
+        from opendde_harness.plugin.protein_design.core.runtime import evaluation_protocol_id
+    except ModuleNotFoundError as exc:
+        raise RuntimeError(
+            "HarnessBackend needs the opendde_harness package: the evaluator protocol identity "
+            "must come from the host, and this package will not invent a second one"
+        ) from exc
+
+    return evaluation_protocol_id(config)
+
+
+def evaluation_objective(config):
+    return dict(
+        metric=config.objective_key,
+        direction="lower" if config.minimize else "higher",
+        evaluator="opendde-harness",
+        evaluator_version=protocol_id(config),
+        cost_unit="candidate_evaluations",
     )
 
 
@@ -100,6 +104,8 @@ def normalize_harness_candidate(raw, *, objective_key="loss", minimize=True):
 
 
 class HarnessBackend:
+    requires_llm_provider = True
+
     def __init__(self, ctx):
         self.settings = ctx.config
         self.project_id = self.settings["project_id"]
@@ -107,56 +113,48 @@ class HarnessBackend:
         self.agent_id = ctx.services.agent_id
         self.user_id = ctx.services.user_id
         self.source = "opendde"
-        self.url = self.settings["base_url"].rstrip("/")
-        parsed = urlsplit(self.url)
-        if parsed.scheme != "http" or parsed.hostname not in {
-            "127.0.0.1",
-            "localhost",
-            "::1",
-        }:
-            raise ValueError("Local MV2 backend requires a loopback HTTP endpoint")
+        self.url = loopback_url(self.settings["base_url"])
         self.token = Path(self.settings["token_file"]).expanduser().read_text().strip()
         self.last_error = None
+        self._memory_provider = getattr(ctx.services, "provider", None)
+        self._memory_model = getattr(ctx.services, "model", None)
+        self._memory_store_lock = asyncio.Lock()
 
     def _rpc(self, op, args=None, *, owner="agent"):
-        payload = dict(
-            project=self.project_id,
-            owner_type=owner,
-            owner_id=self.user_id if owner == "user" else self.agent_id,
-            operation=op,
-            arguments=args or {},
-        )
-        request = Request(
-            self.url + "/rpc",
-            data=json.dumps(payload, allow_nan=False).encode(),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": "Bearer " + self.token,
-            },
-        )
         timeout = float(self.settings.get("timeout", 180))
-        if op in {"cluster_design_cases", "refresh_interface_cases", "create_design_family", "rebuild_structure_view"}:
-            timeout = max(timeout, float(self.settings.get("interface_timeout", 600)))
-        with urlopen(request, timeout=timeout) as response:
-            data = json.load(response)
-        return data["result"]
+        return rpc_call(
+            self.url,
+            self.token,
+            self.project_id,
+            owner,
+            self.user_id if owner == "user" else self.agent_id,
+            op,
+            args,
+            timeout=timeout,
+            opener=urlopen,
+        )
 
     async def _rpc_retry(self, operation, arguments, attempts=3):
-        """An already-published skill must not look like a failed job after one lost receipt."""
-        for attempt in range(attempts):
-            try:
-                return await asyncio.to_thread(self._rpc, operation, arguments)
-            except Exception:
-                if attempt + 1 == attempts:
-                    raise
-                await asyncio.sleep(1 + attempt)
+        """Retry transient transport failure when delivering an idempotent receipt."""
+        return await retry_call_async(lambda: self._rpc(operation, arguments), policy=RetryPolicy(attempts=attempts))
 
     async def start(self):
         await asyncio.to_thread(self._rpc, "status")
         await asyncio.to_thread(self._rpc, "status", owner="user")
 
     async def stop(self):
-        pass
+        # Pending tails are committed in MV2, including tails left by a restart.
+        # Failure leaves the tail intact and remains visible to the caller.
+        sessions = await asyncio.to_thread(self._rpc, "memory_sessions")
+        errors = []
+        for session in sessions:
+            try:
+                await self.finalize_session(session["session_id"])
+            except Exception as exc:
+                errors.append(type(exc).__name__ + ": " + str(exc))
+        if errors:
+            self.last_error = "; ".join(errors)
+            raise RuntimeError("Memory tail finalization failed: " + self.last_error)
 
     async def recall(self, query, *, user_id=None, agent_id=None, top_k=8):
         if (user_id is None) == (agent_id is None):
@@ -172,17 +170,27 @@ class HarnessBackend:
 
         hits = await asyncio.to_thread(
             self._rpc,
-            "recall",
+            "memory_search",
             dict(query=query, top_k=top_k, target=target, protocol=protocol),
             owner=owner,
         )
+        from ..memory.unified_cases import render_case
+
+        hits = [
+            h
+            for h in hits
+            if not (
+                h["memory_type"] == "agent_skill"
+                and h["record"]["data"].get("applicability", {}).get("domain") == "protein_design"
+            )
+        ]
         return [
             Memory(
-                text=h["content"],
+                text=render_case(h["record"]) if h["memory_type"] == "agent_case" else h["content"],
                 score=max(0.0, min(1.0, float(h["score"]))),
                 metadata=dict(
                     id=h["case_id"],
-                    type="case" if owner == "agent" else "episode",
+                    type=h["memory_type"],
                     owner_type=owner,
                     record=h["record"],
                 ),
@@ -218,6 +226,8 @@ class HarnessBackend:
             target=target,
             protocol=kwargs.get("protocol"),
             top_k=top_k,
+            include_skills=True,
+            conditions=kwargs.get("conditions"),
         )
         return [
             Memory(
@@ -225,7 +235,9 @@ class HarnessBackend:
                 score=h["score"],
                 metadata=dict(
                     id=h["case_id"],
-                    type="case",
+                    type="skill" if h.get("memory_type") == "agent_skill" else "case",
+                    name=h["record"].get("data", {}).get("name"),
+                    applicability=h["record"].get("data", {}).get("applicability"),
                     owner_type="agent",
                     record=h["record"],
                     matches=h.get("matches", []),
@@ -236,11 +248,21 @@ class HarnessBackend:
         ]
 
     async def search_multi_modal(
-        self, text=None, sequence=None, structure_path=None, top_k=10, *, chain_roles=None, target=None, protocol=None
+        self,
+        text=None,
+        sequence=None,
+        structure_path=None,
+        top_k=10,
+        *,
+        chain_roles=None,
+        target=None,
+        protocol=None,
+        include_skills=False,
+        conditions=None,
     ):
         return await asyncio.to_thread(
             self._rpc,
-            "search_multi_modal",
+            "memory_case_search",
             dict(
                 text=text,
                 sequence=sequence,
@@ -249,253 +271,118 @@ class HarnessBackend:
                 chain_roles=chain_roles,
                 target=target,
                 protocol=protocol,
+                include_skills=include_skills,
+                conditions=conditions,
             ),
         )
 
+    def bind_provider(self, provider, model):
+        """Bind the active host model; never silently load a different default config."""
+        if provider is None or not isinstance(model, str) or not model.strip():
+            raise ValueError("Active host provider and model are required")
+        self._memory_provider, self._memory_model = provider, model
+
+    async def extract_conversation(self, session_id, messages, *, metadata=None, provider=None, model=None):
+        from ..memory.extraction import MemoryWriter
+
+        metadata = dict(metadata or {})
+        if (
+            metadata.get("project_id", self.project_id) != self.project_id
+            or metadata.get("app_id", self.app_id) != self.app_id
+        ):
+            raise ValueError("Memory scope mismatch")
+        provider = provider if provider is not None else self._memory_provider
+        model = model if model is not None else self._memory_model
+        if provider is None or model is None:
+            raise RuntimeError("Native memory extraction needs the active host provider; call bind_provider")
+
+        async def rpc(op, args=None, *, owner="agent"):
+            return await asyncio.to_thread(self._rpc, op, args, owner=owner)
+
+        writer = MemoryWriter(
+            rpc, user_id=self.user_id, agent_id=self.agent_id, provider=provider, model=model, settings=self.settings
+        )
+        async with self._memory_store_lock:
+            return await writer.ingest(session_id, messages, metadata=metadata)
+
     async def store(self, session_id, messages, *, metadata=None):
-        metadata = metadata or {}
         try:
-            if (
-                metadata.get("project_id", self.project_id) != self.project_id
-                or metadata.get("app_id", self.app_id) != self.app_id
-            ):
-                raise ValueError("Memory scope mismatch")
-            design = metadata.get("memory_type") == "design_case"
-            # Synthetic design prompts are agent work, not user autobiographical memory.
-            partitions = (
-                {"agent": messages}
-                if design
-                else {
-                    "user": [m for m in messages if m.get("role") == "user"],
-                    "agent": [m for m in messages if m.get("role") != "user"],
-                }
-            )
-            for owner, rows in partitions.items():
-                if not rows:
-                    continue
-                case = dict(
-                    session_id=session_id,
-                    messages=rows,
-                    metadata=metadata,
-                    content=json.dumps(rows, ensure_ascii=False),
-                    case_kind="protein_design" if design else "general",
-                )
-                if metadata.get("target"):
-                    case["target"] = metadata["target"]
-                case["id"] = "turn-" + digest(case)[:24]
-                await asyncio.to_thread(self._rpc, "remember", {"case": case}, owner=owner)
+            await self.extract_conversation(session_id, messages, metadata=metadata)
             self.last_error = None
             return True
         except Exception as exc:
             self.last_error = type(exc).__name__ + ": " + str(exc)
-            log.error("MV2 memory write failed: %s", self.last_error)
+            log.error("MV2 extraction failed (%s)", type(exc).__name__)
+            if (metadata or {}).get("memory_type") == "design_case":
+                raise
             return False
 
-    async def feedback(self, signals):
-        case = dict(case_kind="general", content="Observed skill feedback", feedback=signals)
-        case["id"] = "feedback-" + digest(case)[:24]
-        await asyncio.to_thread(self._rpc, "remember", {"case": case})
+    async def finalize_session(self, session_id, *, provider=None, model=None):
+        state = await asyncio.to_thread(self._rpc, "memory_session", dict(session_id=session_id))
+        scope = state.get("tail_scope") or {}
+        if not state["tail"]:
+            return dict(status="no_pending_tail", session_id=session_id)
+        metadata = dict(
+            target=scope.get("target"),
+            protocol=scope.get("protocol"),
+            is_final=True,
+            memory_type="design_case" if scope.get("synthetic") else "conversation",
+            source_id="finalize-" + digest(state["tail"])[:24],
+        )
+        return await self.extract_conversation(session_id, [], metadata=metadata, provider=provider, model=model)
 
-    async def supports_evolution(self, action):
-        return False
+    async def reflect_user_memory(
+        self, episode_ids, *, session_id, summary_only=False, output_language=None, provider=None, model=None
+    ):
+        from ..memory.extraction import MemoryWriter
+
+        async def rpc(op, args=None, *, owner="agent"):
+            return await asyncio.to_thread(self._rpc, op, args, owner=owner)
+
+        writer = MemoryWriter(
+            rpc,
+            user_id=self.user_id,
+            agent_id=self.agent_id,
+            provider=provider if provider is not None else self._memory_provider,
+            model=model if model is not None else self._memory_model,
+            settings=self.settings,
+        )
+        async with self._memory_store_lock:
+            return await writer.reflect(
+                episode_ids, session_id=session_id, summary_only=summary_only, output_language=output_language
+            )
+
+    async def memory_profile(self, *, owner):
+        if owner not in {"user", "agent"}:
+            raise ValueError("Invalid memory owner")
+        return await asyncio.to_thread(self._rpc, "memory_profile", owner=owner)
 
     async def record_cycle(self, *, task_id, cycle, config, parent, candidates, skill_id, **kwargs):
-        try:
-            from opendde_harness.plugin.protein_design.core import runtime
+        from .design_recording import record_cycle
 
-            evaluation_protocol_id = getattr(runtime, "evaluation_protocol_id", protocol_id)
-        except ModuleNotFoundError:
-            evaluation_protocol_id = protocol_id
-        try:
-            from opendde_harness.plugin.protein_design.core.search_history import normalize_search_candidate
-        except ModuleNotFoundError:
-            normalize_search_candidate = normalize_harness_candidate
-
-        def normalize(value):
-            raw = value.model_dump(mode="json") if hasattr(value, "model_dump") else value
-            from ..storage.case_analysis import capture_candidate_evidence
-
-            row = normalize_search_candidate(raw, objective_key=config.objective_key, minimize=config.minimize)
-            row["biological_evidence"] = capture_candidate_evidence(raw)
-            return row
-
-        protocol = evaluation_protocol_id(config)
-        parent = normalize(parent) if parent else None
-        rows = [parent] if parent else []
-        rows += [normalize(c) for c in candidates]
-        receipts = []
-        pending = []
-        for row in rows:
-            if not row:
-                continue
-            score = row.get("objective")
-            finite = type(score) in (float, int) and math.isfinite(score)
-            ident = "observation-" + digest([task_id, row["candidate_id"]])[:24]
-            existing = await asyncio.to_thread(self._rpc, "get", {"id": ident})
-            parent_id = row.get("parent_id")
-            linked_parent = parent if parent and parent_id == parent.get("candidate_id") else None
-            if parent_id and linked_parent is None:
-                archived_parent = await asyncio.to_thread(self._rpc, "get", {
-                    "id": "observation-" + digest([task_id, parent_id])[:24]})
-                if archived_parent is not None:
-                    if (archived_parent.get("task_id"), archived_parent.get("target"), archived_parent.get("protocol")) != (task_id, config.target, protocol):
-                        raise ValueError("Parent observation scope mismatch")
-                    linked_parent = dict(sequence=archived_parent.get("sequence"),
-                        objective=(archived_parent.get("outcome") or {}).get("objective"),
-                        structure_path=archived_parent.get("structure_path"),
-                        biological_evidence=archived_parent.get("biological_evidence") or {})
-            parent_seq = linked_parent.get("sequence") if linked_parent else None
-            # Root observations legitimately have no parent. New descendants must
-            # carry a resolvable producer, never a guessed sequence or residue.
-            is_root = not parent_id and (row is parent or (parent is None and cycle == 0))
-            if existing is None and not is_root and not parent_id:
-                raise ValueError("New child observation lacks parent_id")
-            if existing is None and parent_id and (not isinstance(parent_seq, str) or not parent_seq):
-                raise ValueError("New child observation lacks verified parent sequence: " + str(parent_id))
-            child_seq = row.get("sequence")
-            mutations = None
-            if isinstance(parent_seq, str) and isinstance(child_seq, str) and len(parent_seq) == len(child_seq):
-                mutations = [dict(position=i, **{"from": a, "to": b})
-                             for i, (a, b) in enumerate(zip(parent_seq, child_seq), 1) if a != b]
-            case = dict(
-                id=ident,
-                case_kind="protein_design",
-                candidate_id=row["candidate_id"],
-                cycle=row.get("cycle"),
-                task_id=task_id,
-                target=config.target,
-                protocol=protocol,
-                sequence=row.get("sequence"),
-                parent_sequence=parent_seq,
-                parent_candidate_id=parent_id,
-                parent_structure_path=linked_parent.get("structure_path") if linked_parent else None,
-                lineage_status="root" if is_root else "verified_parent" if parent_seq else "unavailable",
-                position_semantics={
-                    "conditions.cdr_regions": "zero_based_chain_sequence_position",
-                    "conditions.fixed_residues": "zero_based_chain_sequence_position",
-                    "conditions.hotspots": "zero_based_target_chain_sequence_position",
-                    "action.mutations.position": "one_based_candidate_sequence_position",
-                    "structure_residue_ids": "file_author_numbering_not_sequence_position",
-                },
-                child_sequence=row.get("sequence"),
-                outcome={
-                    "objective": score if finite else None,
-                    "scoring_status": "recorded" if finite else "unavailable",
-                    "direction": "lower" if config.minimize else "higher",
-                    "objective_key": config.objective_key,
-                    "parent_objective": linked_parent.get("objective")
-                    if linked_parent
-                    and type(linked_parent.get("objective")) in (int, float)
-                    and math.isfinite(linked_parent["objective"])
-                    else None,
-                    "gate_passed": row.get("gate_passed") if type(row.get("gate_passed")) is bool else None,
-                    "gate_reason": row.get("gate_reason"),
-                },
-                biological_evidence=row["biological_evidence"],
-                parent_biological_evidence=linked_parent["biological_evidence"] if linked_parent else {},
-                action={"kind": "design", "name": row.get("skill_id") or "unspecified",
-                        "mutations": mutations, "mutation_evidence": "actual_sequence_diff" if mutations is not None else "not_comparable"},
-                description=f"Recorded predicted design result for {config.target}; no experimental binding validation",
-                conditions={
-                    "design_type": config.design_type,
-                    "hotspots": config.hotspots,
-                    "fixed_residues": config.fixed_residues,
-                    "cdr_regions": getattr(config, "cdr_regions", {}),
-                },
-            )
-            structure = row.get("structure_path")
-            if structure and Path(structure).is_file():
-                case["structure_path"] = structure
-                case["chain_roles"] = {
-                    **{c: "antigen" for c in config.target_chain_ids},
-                    **{c: "binder" for c in config.binder_chains},
-                }
-            # Observation identity does not depend on when this candidate became a parent.
-            if existing is not None:
-                if (
-                    existing.get("sequence") != case["sequence"]
-                    or any(
-                        (existing.get("outcome") or {}).get(k) != case["outcome"].get(k)
-                        for k in ("objective", "scoring_status", "direction", "objective_key")
-                    )
-                    or any(
-                        (existing.get("outcome") or {}).get(k) is not None
-                        and case["outcome"].get(k) is not None
-                        and existing["outcome"][k] != case["outcome"][k]
-                        for k in ("parent_objective", "gate_passed", "gate_reason")
-                    )
-                    or (
-                        existing.get("parent_sequence") is not None
-                        and case["parent_sequence"] is not None
-                        and existing["parent_sequence"] != case["parent_sequence"]
-                    )
-                    or existing.get("protocol") != protocol
-                    or existing.get("target") != config.target
-                ):
-                    raise ValueError("Recorded candidate changed on retry")
-                receipts.append({"id": case["id"]})
-                continue
-            pending.append(case)
-        # Validate the complete batch before persisting any new observations.
-        for case in pending:
-            receipts.append(await asyncio.to_thread(self._rpc, "remember", {"case": case}))
-        if self.settings.get("case_formation") == "native_interface_cluster":
-            catalog = await asyncio.to_thread(self._rpc, "refresh_interface_cases", dict(
-                task_id=task_id, target=config.target, protocol=protocol,
-                interface_min=float(self.settings.get("interface_case_min", 0.5))))
-            if catalog.get("status") != "ready" or not catalog.get("case_ids"):
-                raise RuntimeError("Native interface case formation produced no usable cases: " + json.dumps(catalog))
-            task_dir = (getattr(config, "metadata", None) or {}).get("task_dir")
-            if task_dir:
-                out = Path(task_dir) / "interface-case-catalogs"
-                out.mkdir(parents=True, exist_ok=True)
-                (out / f"cycle-{cycle:04d}.json").write_text(json.dumps(catalog, indent=2))
-        return receipts
-
-    async def record_task_completion(self, *, snapshot, config, task_dir):
-        from opendde_harness.plugin.memory.protea.task_completion import (
-            build_task_completion_case,
+        return await record_cycle(
+            self,
+            task_id=task_id,
+            cycle=cycle,
+            config=config,
+            parent=parent,
+            candidates=candidates,
+            skill_id=skill_id,
+            protocol=protocol_id(config),
+            **kwargs,
         )
-
-        case = build_task_completion_case(snapshot=snapshot, config=config, task_dir=task_dir)
-        if case is None:
-            return None
-        case.update(id="task-" + digest(case)[:24], case_kind="general", target=config.target)
-        return await asyncio.to_thread(self._rpc, "remember", {"case": case})
-
-    async def distilled_skills(self, *, protocol, limit=4):
-        return await asyncio.to_thread(self._rpc, "skills", {"protocol": protocol, "limit": limit})
 
     async def record_trajectory(self, *, task_id, config, records):
         """Persist recorded design lineage directly to MV2, independent of local databases."""
-        try:
-            from opendde_harness.plugin.memory.protea.distillation import (
-                _action_for as h_action_for,
-            )
-            from opendde_harness.plugin.memory.protea.distillation import (
-                _finite as h_finite,
-            )
-            from opendde_harness.plugin.memory.protea.distillation import (
-                protocol_id as h_protocol_id,
-            )
-        except ModuleNotFoundError:
-            h_action_for, h_finite, h_protocol_id = _action_for, _finite, protocol_id
-
         if not records:
             raise ValueError("No recorded trajectory root")
         roots = [row for row in records if not row.get("parent_id")]
-        if len(roots) != 1 or not h_finite(roots[0].get("objective")):
+        if len(roots) != 1 or not _finite(roots[0].get("objective")):
             raise ValueError("Trajectory requires exactly one scored initial root")
         root = roots[0]
         if not root.get("sequence"):
             raise ValueError("Trajectory root sequence is missing")
-        objective = dict(
-            metric=config.objective_key,
-            direction="lower" if config.minimize else "higher",
-            evaluator="opendde-harness",
-            evaluator_version=h_protocol_id(config),
-            cost_unit="candidate_evaluations",
-        )
+        objective = evaluation_objective(config)
         await asyncio.to_thread(
             self._rpc,
             "trajectory_open",
@@ -503,7 +390,7 @@ class HarnessBackend:
                 session_id=task_id,
                 target=config.target,
                 objective=objective,
-                protocol=h_protocol_id(config),
+                protocol=protocol_id(config),
                 root={"sequence": root["sequence"]},
                 root_utility=root["objective"],
                 root_observation=dict(candidate_id=root["candidate_id"], structure_path=root.get("structure_path")),
@@ -517,8 +404,8 @@ class HarnessBackend:
             parent = parents.get(row.get("parent_id"))
             if parent is None:
                 raise ValueError("Trajectory parent is missing or out of order")
-            completed = h_finite(row.get("objective"))
-            action = h_action_for(row)
+            completed = _finite(row.get("objective"))
+            action = _action_for(row)
             receipt = await asyncio.to_thread(
                 self._rpc,
                 "trajectory_record",
@@ -598,354 +485,6 @@ class HarnessBackend:
     async def dream_status(self):
         return await asyncio.to_thread(self._rpc, "dream_status")
 
-    async def consolidate(self, *, target=None, protocol=None, provider=None, model=None, case_ids=None):
-        """Synthesize advisory skills with the Harness provider; never validates benefit."""
-        arguments = {"case_ids": case_ids} if case_ids is not None else {}
-        report = await asyncio.to_thread(self._rpc, "cluster", arguments)
-        comparisons = report.get("biological_comparisons", [])
-        unavailable = [c for c in comparisons if c.get("status") == "unavailable"]
-        # An unavailable pair removes an edge, not the other groups' evidence.
-        if unavailable and len(unavailable) == len(comparisons):
-            raise RuntimeError("Cluster biological comparison unavailable: " + json.dumps(unavailable[:1]))
-        cases = await asyncio.to_thread(self._rpc, "cases", arguments)
-        rows = {r["id"]: r for r in cases}
-        if provider is None:
-            from opendde_harness.cli._helpers import make_provider
-            from opendde_harness.config.loader import load_config
-
-            config = load_config()
-            provider = make_provider(config)
-            model = str(config.agents.defaults.model)
-        existing = await self.distilled_skills(protocol=protocol, limit=10000)
-        known = {tuple(sorted(r["source_case_ids"])) for r in existing if r.get("source") != "dream"}
-        try:
-            from opendde_harness.providers import messages as msg
-        except ModuleNotFoundError:
-            from types import SimpleNamespace
-
-            msg = SimpleNamespace(
-                system_message=lambda c: {"role": "system", "content": c},
-                user_message=lambda c: {"role": "user", "content": c},
-            )
-
-        # Reasoning tokens share the provider's output ceiling. Reserve room for
-        # the JSON answer, keep synthesis effort bounded, and never retry a paid
-        # call automatically after a truncated or ambiguous response.
-        max_tokens = self.settings.get("synthesis_max_tokens", 8192)
-        effort = self.settings.get("synthesis_reasoning_effort", "low")
-        if type(max_tokens) is not int or not 2048 <= max_tokens <= 32768:
-            raise ValueError("synthesis_max_tokens must be an integer in 2048..32768")
-        if effort not in {"minimal", "low", "medium"}:
-            raise ValueError("synthesis_reasoning_effort must be minimal, low, or medium")
-        published = []
-        for group in report["groups"]:
-            ids = group["case_ids"]
-            if len(ids) < 2 or tuple(sorted(ids)) in known:
-                continue
-            subset = [rows[i] for i in ids]
-            if any(
-                (target is not None and r.get("target") != target)
-                or (protocol is not None and r.get("protocol") != protocol)
-                for r in subset
-            ):
-                continue
-            is_design = any(r.get("case_kind") == "protein_design" for r in subset)
-            # Budget the actual provider payload, not unused full case metadata.
-            if is_design:
-                from ..memory.cluster_evidence import case_facts
-
-                facts = case_facts(subset)
-                prompt = json.dumps(
-                    dict(verified_evidence_facts=facts, scope=dict(target=target, protocol=protocol))
-                )
-            else:
-                evidence = [{k: v for k, v in r.items() if k != "_artifacts"} for r in subset]
-                prompt = json.dumps(evidence, ensure_ascii=False)
-            if len(prompt.encode()) > 32000:
-                published.append(
-                    {
-                        "status": "deferred",
-                        "reason": "evidence_exceeds_synthesis_budget",
-                        "case_ids": ids,
-                        "prompt_bytes": len(prompt.encode()),
-                        "budget_bytes": 32000,
-                    }
-                )
-                continue
-            job = {
-                "source_case_ids": sorted(ids),
-                "model": model,
-                "algorithm": "embedding-advisory-evidence-v6"
-                if any(r.get("case_kind") == "protein_design" for r in subset)
-                else "embedding-advisory-v2",
-                "max_tokens": max_tokens,
-                "reasoning_effort": effort,
-            }
-            job_id = "job-" + digest(job)[:24]
-            job["id"] = job_id
-            claim = await asyncio.to_thread(self._rpc, "claim_job", job)
-            if not claim["claimed"]:
-                published.append({"job_id": job_id, "status": claim["status"]})
-                continue
-            provider_receipt = {"max_tokens": max_tokens, "reasoning_effort": effort}
-            try:
-                if is_design:
-                    from ..memory.trajectory_dream import output_schema
-
-                    structured_schema = output_schema(
-                        "cluster_propose",
-                        {},
-                        dict(
-                            hypothesis="tentative strategy",
-                            applicability="observable precondition",
-                            test_steps=["prospective action"],
-                            evidence_ids=["exact case ID"],
-                            limitation="uncertainty",
-                        ),
-                    )
-                response = await asyncio.wait_for(
-                    provider.chat(
-                        messages=[
-                            msg.system_message(
-                                (
-                                    "Propose a narrow testable protein design policy from verified_evidence_facts. "
-                                    "Return hypothesis, applicability, test_steps, evidence_ids, limitation. "
-                                    "Select one to four exact case IDs, including relevant adverse observations. Code renders all scores, actual edits and gates. "
-                                    "Never rewrite numbers, mutation coordinates or empirical comparisons in policy prose; no digits. "
-                                    "At most three concise test_steps and five hundred characters per field. "
-                                    "No inferred region annotations, causal claims, proven effects, optimal quotas or hard bans. "
-                                    "Every strategy remains unvalidated. Return test_steps=[] if no supported lesson exists."
-                                )
-                                if is_design
-                                else "Summarize only the supplied observations into advisory steps. Preserve failures and limitations. "
-                                "Never claim causal or experimentally validated benefit. Be concise: at most 5 steps and 3 counterexamples; "
-                                "keep each field focused on the supplied evidence. Return JSON with title, steps (list of strings), "
-                                'when_to_use, counterexamples, limitations. Return {"steps": []} if there is no supported lesson.'
-                            ),
-                            msg.user_message(prompt),
-                        ],
-                        model=model,
-                        tools=[
-                            {
-                                "type": "function",
-                                "function": {
-                                    "name": "emit_skill",
-                                    "description": "Return the evidence-grounded advisory.",
-                                    "parameters": structured_schema
-                                    if is_design
-                                    else {
-                                        "type": "object",
-                                        "properties": {
-                                            "title": {"type": "string"},
-                                            "steps": {
-                                                "type": "array",
-                                                "items": {"type": "string"},
-                                            },
-                                            "when_to_use": {"type": "string"},
-                                            "counterexamples": {
-                                                "type": "array",
-                                                "items": {"type": "string"},
-                                            },
-                                            "limitations": {"type": "string"},
-                                        },
-                                        "required": [
-                                            "title",
-                                            "steps",
-                                            "when_to_use",
-                                            "counterexamples",
-                                            "limitations",
-                                        ],
-                                        "additionalProperties": False,
-                                    },
-                                },
-                            }
-                        ],
-                        tool_choice=("auto" if type(provider).__module__.endswith("pi_provider") else "required"),
-                        max_tokens=max_tokens,
-                        reasoning_effort=effort,
-                    ),
-                    timeout=float(self.settings.get("synthesis_timeout", 120)),
-                )
-                provider_receipt.update(
-                    finish_reason=getattr(response, "finish_reason", None),
-                    usage=getattr(response, "usage", None) or {},
-                    content=getattr(response, "content", None),
-                    tool_calls=[
-                        dict(name=c.name, arguments=c.arguments) for c in (getattr(response, "tool_calls", None) or [])
-                    ],
-                )
-                if provider_receipt["finish_reason"] in {"length", "max_tokens", "error"}:
-                    raise RuntimeError(
-                        "Incomplete synthesis response; finish_reason=" + str(provider_receipt["finish_reason"])
-                    )
-                calls = getattr(response, "tool_calls", None)
-                if calls:
-                    if len(calls) != 1 or calls[0].name != "emit_skill":
-                        raise ValueError("Unexpected synthesis tool response")
-                    answer = calls[0].arguments
-                    if isinstance(answer, str):
-                        answer = json.loads(answer)
-                else:
-                    content = (getattr(response, "content", None) or "").strip()
-                    if content.startswith("```json") and content.endswith("```"):
-                        content = content[7:-3].strip()
-                    if not content:
-                        raise RuntimeError(
-                            "Harness returned no synthesis content; finish_reason="
-                            + str(getattr(response, "finish_reason", None))
-                        )
-                    answer = json.loads(content)
-                if not isinstance(answer, dict):
-                    raise ValueError("Synthesis must return an object")
-                if not answer.get("test_steps" if is_design else "steps"):
-                    await self._rpc_retry(
-                        "job_result",
-                        {
-                            "id": job_id,
-                            "status": "skipped",
-                            "reason": "no_supported_lesson",
-                            "model_response": answer,
-                            "provider_receipt": provider_receipt,
-                        },
-                    )
-                    published.append({"job_id": job_id, "status": "skipped", "reason": "no_supported_lesson"})
-                    continue
-                if is_design:
-                    from ..memory.cluster_evidence import render_and_review
-
-                    skill, audit = await render_and_review(
-                        provider,
-                        model,
-                        dict(id="cluster-" + digest([ids, answer])[:24], **answer),
-                        facts,
-                        provider_receipt,
-                        max_tokens=max_tokens,
-                        effort=effort,
-                        timeout=float(self.settings.get("synthesis_timeout", 120)),
-                    )
-                    if not audit["passed"]:
-                        from ..memory.cluster_evidence import correct_policy
-
-                        # Preserve the completed rejection before the sole bounded revision.
-                        provider_receipt["initial_rejection"] = dict(
-                            model_response=answer,
-                            evidence_audit=audit,
-                            evidence_audit_provider=provider_receipt.pop("evidence_audit_provider", None),
-                        )
-                        await self._rpc_retry(
-                            "job_progress",
-                            dict(
-                                id=job_id,
-                                status="running",
-                                phase="correcting_rejected_policy",
-                                provider_receipt=provider_receipt,
-                            ),
-                        )
-                        answer = await correct_policy(
-                            provider,
-                            model,
-                            answer,
-                            facts,
-                            audit,
-                            provider_receipt,
-                            max_tokens=max_tokens,
-                            effort=effort,
-                            timeout=float(self.settings.get("synthesis_timeout", 120)),
-                        )
-                        if not answer.get("test_steps"):
-                            await self._rpc_retry(
-                                "job_result",
-                                dict(
-                                    id=job_id,
-                                    status="skipped",
-                                    reason="no_supported_lesson_after_correction",
-                                    model_response=answer,
-                                    provider_receipt=provider_receipt,
-                                ),
-                            )
-                            published.append(
-                                dict(job_id=job_id, status="skipped", reason="no_supported_lesson_after_correction")
-                            )
-                            continue
-                        skill, audit = await render_and_review(
-                            provider,
-                            model,
-                            dict(id="cluster-" + digest([ids, answer])[:24], **answer),
-                            facts,
-                            provider_receipt,
-                            max_tokens=max_tokens,
-                            effort=effort,
-                            timeout=float(self.settings.get("synthesis_timeout", 120)),
-                        )
-                    if not audit["passed"]:
-                        await self._rpc_retry(
-                            "job_result",
-                            dict(
-                                id=job_id,
-                                status="skipped",
-                                reason="evidence_audit_rejected",
-                                model_response=answer,
-                                evidence_audit=audit,
-                                provider_receipt=provider_receipt,
-                            ),
-                        )
-                        published.append(dict(job_id=job_id, status="skipped", reason="evidence_audit_rejected"))
-                        continue
-                    skill["evidence_audit"] = audit
-                    await self._rpc_retry(
-                        "job_progress",
-                        dict(
-                            id=job_id,
-                            phase="policy_audited",
-                            model_response=answer,
-                            evidence_audit=audit,
-                            provider_receipt=provider_receipt,
-                        ),
-                    )
-                else:
-                    skill = {
-                        k: answer.get(k)
-                        for k in (
-                            "title",
-                            "steps",
-                            "when_to_use",
-                            "counterexamples",
-                            "limitations",
-                        )
-                    }
-                skill.update(
-                    source_case_ids=ids,
-                    target=subset[0].get("target"),
-                    protocol=subset[0].get("protocol"),
-                    lane="embedding-cluster",
-                    evidence_type="recorded_observations_not_independent_validation",
-                )
-                receipt = await asyncio.to_thread(self._rpc, "publish_advisory", {"skill": skill})
-                published.append(receipt)
-                await self._rpc_retry(
-                    "job_result",
-                    {
-                        "id": job_id,
-                        "status": "completed",
-                        "skill_id": receipt["id"],
-                        "model_response": answer,
-                        "provider_receipt": provider_receipt,
-                    },
-                )
-            except Exception as exc:
-                await self._rpc_retry(
-                    "job_result",
-                    {
-                        "id": job_id,
-                        "status": "failed",
-                        "error_type": type(exc).__name__,
-                        "error": str(exc),
-                        "provider_receipt": provider_receipt,
-                    },
-                )
-                raise
-        return dict(clustering=report, published=published, unavailable_comparisons=unavailable)
-
 
 def make_backend(ctx):
     return HarnessBackend(ctx)
@@ -955,11 +494,9 @@ def make_tool(ctx, operation):
     from opendde_harness.agent.tools.base import Tool
 
     if not ctx.config.get("enabled", False) or operation not in {
-        "remember",
         "recall",
         "get",
         "status",
-        "maintain",
     }:
         return None
     backend = ctx.services.memory_backend
@@ -979,15 +516,11 @@ def make_tool(ctx, operation):
             return (
                 "Local, agent-scoped MV2 memory. recall returns compact evidence cards, not full records. "
                 "Use memory_get(id=case_id) for original evidence and omitted details. "
-                "When remembering an analysis, supply a concise analysis.summary with source/evidence references; "
-                "keep design hypotheses separate from observed results. "
-                "maintain drafts advisory skills from archived cases."
             )
 
         @property
         def parameters(self):
             fields = {
-                "remember": {"case": {"type": "object"}},
                 "recall": {
                     "query": {"type": "string"},
                     "sequence": {"type": "string"},
@@ -1002,7 +535,6 @@ def make_tool(ctx, operation):
                 },
                 "get": {"id": {"type": "string"}},
                 "status": {},
-                "maintain": {},
             }[operation]
             return {
                 "type": "object",
@@ -1012,12 +544,12 @@ def make_tool(ctx, operation):
             }
 
         async def execute(self, **kwargs):
-            if operation == "maintain":
-                result = await backend.consolidate()
-            elif operation == "recall":
+            if operation == "recall":
                 args = dict(kwargs)
                 args["text"] = args.pop("query")
                 result = await backend.search_multi_modal(**args)
+            elif operation == "get":
+                result = await asyncio.to_thread(backend._rpc, "memory_get", {"memory_id": kwargs["id"]})
             else:
                 result = await asyncio.to_thread(backend._rpc, operation, kwargs)
             return json.dumps(result, ensure_ascii=False)

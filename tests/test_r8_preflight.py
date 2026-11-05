@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 import time
 from types import SimpleNamespace
 
@@ -17,7 +18,7 @@ from protein_memory.memory.structured_skills import (
     verify_skill_semantics,
 )
 from protein_memory.memory.trajectory_dream import NativeAgent, evidence_facts
-from protein_memory.watchdog import StallTimeoutError, StallWatchdog
+from protein_memory.memory.watchdog import StallWatchdog
 from tests.test_mv2_dream import Agent, rpc, service, tree  # noqa: F401
 
 
@@ -91,9 +92,7 @@ def test_2_dream_reverse_polarity_and_overstatement_blocked():
     assert bad_polarity["publication_status"] == "rejected"
 
     # 2. Overstated hard ban on joint edits -> inference_not_overstated = False
-    bad_overstate = verify_skill_semantics(
-        ["Mutations at position 3 and 4 are strictly forbidden"], [ref], facts
-    )
+    bad_overstate = verify_skill_semantics(["Mutations at position 3 and 4 are strictly forbidden"], [ref], facts)
     assert bad_overstate["inference_not_overstated"] is False
     assert bad_overstate["publication_status"] == "rejected"
 
@@ -112,28 +111,25 @@ def test_2_dream_reverse_polarity_and_overstatement_blocked():
 
 
 def test_3_stall_watchdog_dumps_exact_stack(tmp_path):
-    """Gate 3 (Anti-R7): StallWatchdog captures thread stack at exact sleep line before raising."""
-    with pytest.raises(StallTimeoutError) as exc_info:
-        with StallWatchdog(
-            tmp_path,
-            stage="STAGE_1_CTX_PREP",
-            timeout=0.15,
-            flight_info={"request_id": "req-42", "phase": "context_prep"},
-        ):
-            time.sleep(0.5)
+    """Capture the exact blocking line without discarding completed work."""
+    with StallWatchdog(
+        tmp_path,
+        stage="STAGE_1_CTX_PREP",
+        timeout=0.15,
+        flight_info={"request_id": "req-42", "phase": "context_prep"},
+    ) as monitor:
+        time.sleep(0.5)
 
-    err = exc_info.value
-    assert err.stage == "STAGE_1_CTX_PREP"
-    assert err.evidence_dir.is_dir()
-    stacks = (err.evidence_dir / "python_stacks.txt").read_text()
-    inflight = json.loads((err.evidence_dir / "inflight.json").read_text())
+    assert monitor._stalled_dir.is_dir()
+    stacks = (monitor._stalled_dir / "python_stacks.txt").read_text()
+    inflight = json.loads((monitor._stalled_dir / "inflight.json").read_text())
     assert "test_3_stall_watchdog_dumps_exact_stack" in stacks
     assert "time.sleep(0.5)" in stacks
     assert inflight["flight_info"]["request_id"] == "req-42"
 
 
-def test_4_native_agent_no_deadlock_and_smoke_loop(service, tmp_path, monkeypatch):  # noqa: F811
-    """Gate 4: NativeAgent initializes without self-lock deadlock + 2-step checkpoint smoke loop."""
+def test_4a_native_agent_initializes_without_deadlock(tmp_path, host_stub, monkeypatch):
+    """Gate 4a: the first provider call acquires no lock twice (regression: R7 stall)."""
     receipt_file = tmp_path / "provider.jsonl"
     agent = NativeAgent(receipt_file, max_calls=5)
     agent.runtime_config = str(tmp_path / "dummy.yaml")
@@ -149,21 +145,24 @@ def test_4_native_agent_no_deadlock_and_smoke_loop(service, tmp_path, monkeypatc
                 usage={"total_tokens": 12},
             )
 
-    import sys
-    fake_helpers = SimpleNamespace(
-        load_runtime_config=lambda p, _: SimpleNamespace(agents=SimpleNamespace(defaults=SimpleNamespace(model="m"))),
-        make_provider=lambda r: FakeProvider(),
+    helpers = sys.modules["opendde_harness.cli._helpers"]
+    monkeypatch.setattr(
+        helpers,
+        "load_runtime_config",
+        lambda p, _: SimpleNamespace(agents=SimpleNamespace(defaults=SimpleNamespace(model="m"))),
     )
-    monkeypatch.setitem(sys.modules, "opendde_harness", SimpleNamespace())
-    monkeypatch.setitem(sys.modules, "opendde_harness.cli", SimpleNamespace())
-    monkeypatch.setitem(sys.modules, "opendde_harness.cli._helpers", fake_helpers)
+    monkeypatch.setattr(helpers, "make_provider", lambda r: FakeProvider())
 
     with StallWatchdog(tmp_path, stage="NATIVE_AGENT_INIT", timeout=2.0):
         res = agent.ask("dream_trigger", {"hello": "world"}, {"decision": "str", "reason": "str"})
     assert res["decision"] == "dream"
     agent.loop.close()
 
-    # Full 2-step smoke loop through HarnessBackend -> MV2 -> Dream -> Recall
+
+def test_4b_checkpoint_smoke_loop(service, tmp_path):  # noqa: F811
+    """Gate 4b: trajectory -> checkpoint -> Dream -> published skill, using the real host identity."""
+    # The host owns Harness evaluator identity, so this test needs the real package.
+    pytest.importorskip("opendde_harness.plugin.protein_design.core.runtime")
     token = tmp_path / "token"
     token.write_text("x" * 48)
     backend = HarnessBackend(
@@ -184,14 +183,31 @@ def test_4_native_agent_no_deadlock_and_smoke_loop(service, tmp_path, monkeypatc
         minimize=True,
         fold_backend="opendde",
         fold_options={"seeds": [1]},
+        quality_check_enabled=True,
+        quality_check_threshold=0.5,
+        seed=42,
         design_type="antibody",
         cycles=2,
         metadata={},
     )
     records = [
         {"candidate_id": "seed", "parent_id": None, "objective": 2.0, "cycle": -1, "sequence": "EVQLAA"},
-        {"candidate_id": "c1", "parent_id": "seed", "objective": 1.8, "cycle": 0, "sequence": "EVQLAS", "gate_passed": True},
-        {"candidate_id": "c2", "parent_id": "seed", "objective": 2.2, "cycle": 0, "sequence": "EVQLAD", "gate_passed": False},
+        {
+            "candidate_id": "c1",
+            "parent_id": "seed",
+            "objective": 1.8,
+            "cycle": 0,
+            "sequence": "EVQLAS",
+            "gate_passed": True,
+        },
+        {
+            "candidate_id": "c2",
+            "parent_id": "seed",
+            "objective": 2.2,
+            "cycle": 0,
+            "sequence": "EVQLAD",
+            "gate_passed": False,
+        },
     ]
     asyncio.run(backend.record_trajectory(task_id="smoke", config=cfg, records=records))
     cp = asyncio.run(
@@ -203,5 +219,5 @@ def test_4_native_agent_no_deadlock_and_smoke_loop(service, tmp_path, monkeypatc
     claim = rpc(service, "dream_claim", {"request_id": "smoke-claim"})
     done = rpc(service, "dream_finish", {"job_id": cp["job_id"], "outcome": execute(claim, Agent())})
     assert done["status"] == "completed"
-    skills = asyncio.run(backend.distilled_skills(protocol=claim["job"]["protocol"]))
+    skills = service.dream.skills(claim["job"]["protocol"])
     assert len(skills) == 1 and skills[0]["status"] == "advisory"

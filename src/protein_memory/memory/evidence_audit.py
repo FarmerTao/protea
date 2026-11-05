@@ -9,6 +9,9 @@ from __future__ import annotations
 import math
 import re
 
+from protein_memory.observations import observed_change
+from protein_memory.storage.serialization import HASH_SCHEME
+
 from .trajectory_dream import ask_validated, evidence_facts, normalize_for_replay, sha256
 
 
@@ -29,15 +32,7 @@ def context(trees):
     facts = evidence_facts(normalized)
     for f in facts.values():
         delta = f["child_minus_parent"]
-        f["observed_change"] = (
-            "unavailable"
-            if delta is None
-            else "equal"
-            if delta == 0
-            else "improved"
-            if (delta < 0) == (f["direction"] == "lower")
-            else "worsened"
-        )
+        f["observed_change"] = observed_change(delta, f["direction"])
     return facts
 
 
@@ -113,14 +108,15 @@ def audit(skills, reason, trees, agent):
     return audit_facts(skills, reason, context(trees), agent)
 
 
-def audit_facts(skills, reason, facts, agent):
-    rows = statements(skills, reason)
+def audit_facts(skills, reason, facts, agent, *, statement_rows=None):
+    rows = statements(skills, reason) if statement_rows is None else statement_rows
     directions = {f["direction"] for f in facts.values()}
     if len(directions) != 1:
         raise ValueError("Inconsistent evidence direction")
     issues = arithmetic_issues(rows, next(iter(directions)))
     result = dict(
         version=1,
+        hash_scheme=HASH_SCHEME,
         statements_sha256=sha256(rows),
         evidence_sha256=sha256(facts),
         deterministic_issues=issues,
@@ -143,6 +139,7 @@ def audit_facts(skills, reason, facts, agent):
                 "Use supported only for factual claims entailed by cited evidence. Use hypothesis only for explicitly tentative recommendations "
                 "or limitations with no false factual premise. Imperative hard bans, sweet spots and quotas claimed as proven need evidence; otherwise reject. "
                 "Unknown region annotations cannot establish framework/CDR identities. No online benefit can be inferred from replay. "
+                "For each statement, cite only IDs listed in that statement evidence_ids; never borrow another statement citation. "
                 "Keep reasons concise and cite only the 1-3 most relevant observations. Return one review per statement; a mixed true/false statement is reject. Do not rewrite or repair the input."
             ),
         ),
@@ -169,10 +166,12 @@ def verify_audit(receipt, skills, reason, trees):
     return verify_audit_facts(receipt, skills, reason, context(trees))
 
 
-def verify_audit_facts(receipt, skills, reason, facts):
-    rows = statements(skills, reason)
+def verify_audit_facts(receipt, skills, reason, facts, *, statement_rows=None):
+    rows = statements(skills, reason) if statement_rows is None else statement_rows
     if not isinstance(receipt, dict) or receipt.get("version") != 1:
         raise ValueError("Missing evidence audit")
+    if receipt.get("hash_scheme") != HASH_SCHEME:
+        raise ValueError("Unsupported evidence hash scheme; regenerate with the current version")
     if receipt.get("statements_sha256") != sha256(rows) or receipt.get("evidence_sha256") != sha256(facts):
         raise ValueError("Evidence audit does not bind published text and stored evidence")
     directions = {f["direction"] for f in facts.values()}

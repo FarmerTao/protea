@@ -47,7 +47,7 @@ def test_missing_or_altered_audit_cannot_publish(service):  # noqa: F811
     outcome = execute(rpc(service, "dream_claim"), Agent())
     del outcome["report"]["evidence_audit"]
     assert rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=outcome))["status"] == "failed"
-    assert rpc(service, "skills", dict(protocol="p")) == []
+    assert service.dream.skills("p") == []
 
 
 def test_binding_rejects_text_or_evidence_tampering():
@@ -91,4 +91,4 @@ def test_rejected_prose_retains_incumbent_and_records_reason(service):  # noqa: 
     assert report["rejected_candidate"]["selected"]["id"] == "trial"
     assert not report["evidence_audit"]["passed"]
     assert rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=outcome))["status"] == "completed"
-    assert rpc(service, "skills", dict(protocol="p")) == []
+    assert service.dream.skills("p") == []

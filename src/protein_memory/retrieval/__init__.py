@@ -1,4 +1,7 @@
-"""Retrieval components for protein memory."""
+"""Retrieval components, plus the pinned-binary helpers every search uses."""
+
+import shutil
+import subprocess
 
 from protein_memory.retrieval.chain_roles import (
     NAMESPACES,
@@ -14,4 +17,6 @@ __all__ = [
     "NAMESPACES",
     "extract_chain_roles",
     "verify_interface_assignments",
+    "shutil",
+    "subprocess",
 ]

@@ -3,11 +3,11 @@ import hashlib
 import shutil
 
 import pytest
-from test_local_mv2 import Fixture
 
 from protein_memory import ProteinMemory
 from protein_memory.storage.blobs import BlobStore
 from protein_memory.storage.mv2 import MV2Archive
+from tests.test_local_mv2 import Fixture
 
 
 def test_external_bytes_dedup_relocation_and_view(tmp_path):
@@ -18,7 +18,7 @@ def test_external_bytes_dedup_relocation_and_view(tmp_path):
     root = tmp_path / "memory"
     with ProteinMemory(root / "archive", embedder=Fixture(), artifact_roots=[tmp_path]) as mem:
         for ident, source in [("a", a), ("b", b)]:
-            mem.add_case(
+            mem.record_observation(
                 dict(
                     id=ident,
                     candidate_id=ident,
@@ -28,10 +28,10 @@ def test_external_bytes_dedup_relocation_and_view(tmp_path):
                     structure_path=str(source),
                 )
             )
-        ref = mem.get_case("a")["_artifacts"][str(a)]
+        ref = mem.observation("a")["_artifacts"][str(a)]
         assert set(ref) == {"storage", "sha256", "size", "suffix", "media_type", "role"}
         assert ref["sha256"] == hashlib.sha256(raw).hexdigest()
-        assert ref == mem.get_case("b")["_artifacts"][str(b)]
+        assert ref == mem.observation("b")["_artifacts"][str(b)]
         assert len(list((root / "blobs").rglob("*.cif"))) == 1
         path = mem.rebuild_structure_view()
         assert path == root / "views/structures.csv"
@@ -43,7 +43,7 @@ def test_external_bytes_dedup_relocation_and_view(tmp_path):
     shutil.copytree(root, moved)
     shutil.rmtree(root)
     with ProteinMemory(moved / "archive", embedder=Fixture()) as mem:
-        assert mem._materialize(mem.get_case("a"), str(a)).read_bytes() == raw
+        assert mem._materialize(mem.observation("a"), str(a)).read_bytes() == raw
         assert str(moved) in mem.rebuild_structure_view().read_text()
 
 
@@ -93,21 +93,21 @@ def test_blob_failure_never_commits_case(tmp_path, monkeypatch):
 
         monkeypatch.setattr("protein_memory.storage.blobs.fsync_directory", fail)
         with pytest.raises(OSError, match="disk failure"):
-            mem.add_case(dict(id="a", structure_path=str(source)))
-        assert mem.get_case("a") is None
+            mem.record_observation(dict(id="a", structure_path=str(source)))
+        assert mem.observation("a") is None
 
 
 def test_view_scope_and_failure_preserves_previous_projection(tmp_path):
     source = tmp_path / "a.cif"
     source.write_bytes(b"data_a")
     with ProteinMemory(tmp_path / "archive", embedder=Fixture(), artifact_roots=[tmp_path]) as mem:
-        mem.add_case(dict(id="a", structure_path=str(source)))
+        mem.record_observation(dict(id="a", structure_path=str(source)))
         path = mem.rebuild_structure_view()
         previous = path.read_bytes()
         other = ProteinMemory(tmp_path / "archive", archive=mem.archive, owner_type="user", owner_id="u")
         assert list(csv.DictReader(other.rebuild_structure_view().open())) == []
         assert path.read_bytes() == previous
-        mem._materialize(mem.get_case("a"), str(source)).unlink()
+        mem._materialize(mem.observation("a"), str(source)).unlink()
         with pytest.raises(FileNotFoundError):
             mem.rebuild_structure_view()
         assert path.read_bytes() == previous
@@ -144,8 +144,8 @@ def test_failed_mv2_commit_leaves_only_safe_orphan(tmp_path, monkeypatch):
 
         monkeypatch.setattr(mem.archive, "put", fail)
         with pytest.raises(RuntimeError, match="MV2 unavailable"):
-            mem.add_case(dict(id="a", structure_path=str(source)))
-        assert mem.get_case("a") is None
+            mem.record_observation(dict(id="a", structure_path=str(source)))
+        assert mem.observation("a") is None
         assert len(list(mem.blobs.root.rglob("*.cif"))) == 1
 
 

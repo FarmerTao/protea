@@ -18,6 +18,7 @@ import zlib
 from pathlib import Path
 
 from .serialization import canonical
+from .serialization import digest as digest
 
 
 def safe_id(value):
@@ -30,13 +31,9 @@ def safe_id(value):
     return value
 
 
-def digest(value):
-    return hashlib.sha256(canonical(value).encode()).hexdigest()
-
-
 class MV2Archive:
     schema = "protea-mv2-record-v1"
-    searchable_kinds = frozenset({"case", "skill"})
+    searchable_kinds = frozenset({"memory"})
 
     def __init__(self, root, *, embedder):
         os.environ["MEMVID_TELEMETRY"] = "0"
@@ -53,23 +50,18 @@ class MV2Archive:
         self._by_scope = {}
         self._by_kind = {}
         self._by_session = {}
+        self._latest_indexes = {}
         try:
             fcntl.flock(self._lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
             path = self.root / "memory.mv2"
             if path.is_symlink():
                 raise ValueError("Archive must not be a symlink")
-            self._memory = (
-                use("basic", str(path))
-                if path.exists()
-                else create(str(path), enable_vec=True)
-            )
+            self._memory = use("basic", str(path)) if path.exists() else create(str(path), enable_vec=True)
             count = self._memory.stats()["frame_count"]
             for entry in self._memory.timeline(limit=max(count, 1)):
                 uri = entry.get("uri", "")
                 if not uri.startswith("mv2://protea/"):
-                    raise ValueError(
-                        "Archive is not a Protea MV2 archive; migrate explicitly"
-                    )
+                    raise ValueError("Archive is not a Protea MV2 archive; migrate explicitly")
                 envelope = self._read(uri)
                 self._validate(envelope)
                 key = self._key(envelope)
@@ -77,9 +69,7 @@ class MV2Archive:
                     raise ValueError("Conflicting immutable record")
                 self._index_row(key, envelope)
             if len(self._rows) != count:
-                raise ValueError(
-                    "Archive enumeration incomplete; refusing partial recovery"
-                )
+                raise ValueError("Archive enumeration incomplete; refusing partial recovery")
         except BaseException:
             self.close()
             raise
@@ -121,9 +111,7 @@ class MV2Archive:
         safe_id(row["kind"])
         safe_id(row["id"])
         if row.get("embedding_model") != self.embedder.model_name:
-            raise ValueError(
-                "Embedding identity differs; explicit index rebuild required"
-            )
+            raise ValueError("Embedding identity differs; explicit index rebuild required")
 
     def _index_row(self, key, envelope):
         self._rows[key] = envelope
@@ -132,6 +120,45 @@ class MV2Archive:
         session_id = envelope["record"].get("session_id")
         if isinstance(session_id, str):
             self._by_session.setdefault((*key[:3], session_id), {})[key] = envelope
+        for (scope, kind, group_by, order_by), index in self._latest_indexes.items():
+            if scope == key[:2] and kind == key[2]:
+                self._index_latest(index, key, envelope, group_by, order_by)
+
+    @staticmethod
+    def _index_latest(index, key, envelope, group_by, order_by):
+        record = envelope["record"]
+        group = record.get(group_by)
+        timestamp = record.get(order_by, 0)
+        if not isinstance(group, str) or type(timestamp) not in (int, float):
+            return
+        order = (timestamp, key)
+        if group not in index or order > index[group][0]:
+            index[group] = (order, envelope)
+
+    def latest_records(self, owner_type, owner_id, kind, *, group_by, order_by):
+        """Index string groups by numeric timestamps; unrelated records stay unindexed."""
+        scope = self.scope(owner_type, owner_id)
+        kind = safe_id(kind)
+        index_key = (scope, kind, group_by, order_by)
+        with self._lock:
+            if index_key not in self._latest_indexes:
+                index = {}
+                for key, envelope in self._by_kind.get((*scope, kind), {}).items():
+                    self._index_latest(index, key, envelope, group_by, order_by)
+                self._latest_indexes[index_key] = index
+            return [
+                json.loads(canonical(envelope["record"]))
+                for _, (_, envelope) in sorted(self._latest_indexes[index_key].items())
+            ]
+
+    def count(self, owner_type, owner_id, kind=None, *, where=None):
+        """Count matching records without serializing them into Python objects."""
+        scope = self.scope(owner_type, owner_id)
+        with self._lock:
+            rows = self._by_kind.get((*scope, safe_id(kind)), {}) if kind is not None else self._by_scope.get(scope, {})
+            if where is None:
+                return len(rows)
+            return sum(1 for v in rows.values() if where(v["record"]))
 
     def records(self, owner_type, owner_id, kind=None, *, where=None, session_id=None):
         scope = self.scope(owner_type, owner_id)
@@ -182,9 +209,7 @@ class MV2Archive:
         self._validate(envelope)
         encoded = canonical(envelope).encode()
         if len(encoded) > 16_000_000:
-            raise ValueError(
-                "Record exceeds 16 MB limit; split large attachments explicitly"
-            )
+            raise ValueError("Record exceeds 16 MB limit; split large attachments explicitly")
         with self._lock:
             old = self._check_write(key, envelope)
             if old is not None:
@@ -226,9 +251,7 @@ class MV2Archive:
                 )
                 self._memory.commit()
                 if self._read(uri) != envelope:
-                    raise ValueError(
-                        "Committed record failed read-after-write verification"
-                    )
+                    raise ValueError("Committed record failed read-after-write verification")
             except BaseException:
                 self._failed = True
                 raise
@@ -241,10 +264,11 @@ class MV2Archive:
         owner_id,
         query,
         *,
-        kind="case",
+        kind="memory",
         top_k=10,
         target=None,
         protocol=None,
+        predicate=None,
     ):
         scope = self.scope(owner_type, owner_id)
         if not query.strip() or top_k <= 0:
@@ -280,25 +304,29 @@ class MV2Archive:
             result = []
             for hit in hits:
                 row = eligible.get(hit["uri"])
-                if row:
-                    result.append(
-                        dict(
-                            id=row["id"],
-                            score=hit["score"],
-                            record=json.loads(canonical(row["record"])),
-                        )
+                if row is None:
+                    continue
+                record = row["record"]
+                # Deserialize and filter lazily: a caller-side eligibility rule must
+                # not force a full JSON round-trip for every candidate in the kind.
+                if predicate is not None and not predicate(record):
+                    continue
+                result.append(
+                    dict(
+                        id=row["id"],
+                        score=hit["score"],
+                        record=json.loads(canonical(record)),
                     )
-            return result[:top_k]
+                )
+                if len(result) >= top_k:
+                    break
+            return result
 
     def project_markdown(self, owner_type, owner_id, kind, ident, markdown):
         scope = self.scope(owner_type, owner_id)
         folder = self.root / ("users" if scope[0] == "user" else "agents") / scope[1]
         path = folder / ("skills" if kind == "skill" else ".cases") / safe_id(ident)
-        path = (
-            path / "SKILL.md"
-            if kind == "skill"
-            else path.with_suffix(path.suffix + ".md")
-        )
+        path = path / "SKILL.md" if kind == "skill" else path.with_suffix(path.suffix + ".md")
         if not path.resolve().is_relative_to(self.root):
             raise ValueError("Markdown path escapes memory root")
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -314,6 +342,8 @@ class MV2Archive:
 
     def stats(self):
         with self._lock:
+            if self._memory is None:
+                return dict(closed=True, schema=self.schema, records=len(self._rows), write_blocked=self._failed)
             return {
                 **self._memory.stats(),
                 "schema": self.schema,
@@ -323,11 +353,11 @@ class MV2Archive:
             }
 
     def close(self):
-        try:
+        with self._lock:
             if self._memory is not None:
                 self._memory.close()
                 self._memory = None
-        finally:
+            # A failed native close retains the writer lease for explicit retry.
             if self._lease and not self._lease.closed:
                 fcntl.flock(self._lease, fcntl.LOCK_UN)
                 self._lease.close()

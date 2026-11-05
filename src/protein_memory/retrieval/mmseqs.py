@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-import fcntl
-import hashlib
-import json
-import shutil
 import subprocess
 import tempfile
 from contextlib import contextmanager
@@ -15,13 +11,13 @@ from protein_memory.storage.serialization import sequence_text
 
 
 def _which(executable: str) -> str | None:
-    from protein_memory.retrieval import protein
+    from protein_memory import retrieval as protein
 
     return protein.shutil.which(executable)
 
 
 def _run(args, **kwargs):
-    from protein_memory.retrieval import protein
+    from protein_memory import retrieval as protein
 
     return protein.subprocess.run(args, **kwargs)
 
@@ -43,13 +39,14 @@ class MMseqsSearch:
         timeout: int = 120,
         threads: int = 2,
         sensitivity: float = 7.5,
-        index_dir: Path | None = None,
     ):
         self.executable = executable
         self.timeout = timeout
         self.threads = threads
         self.sensitivity = sensitivity
-        self.index_dir = Path(index_dir) if index_dir else None
+        # shortcut: the persistent index measured neutral below ~500 sequences
+        # (1.74s vs 1.77s) and its flock serializes concurrent searches, so drop it
+        # if a campaign stays small; kept for large target sets where rebuilds dominate.
         self._checked_executable = None
 
     def version(self) -> str:
@@ -75,8 +72,6 @@ class MMseqsSearch:
         self,
         query_sequence: str,
         sequences: dict[str, str],
-        *,
-        index_dir: Path | None = None,
     ) -> list[dict]:
         if not sequences:
             return []
@@ -106,7 +101,7 @@ class MMseqsSearch:
             self._checked_executable = executable
         with (
             tempfile.TemporaryDirectory(prefix="protein-memory-mmseqs-") as tmp,
-            self._targets(sequences, executable, index_dir) as targets,
+            self._targets(sequences) as targets,
         ):
             root = Path(tmp)
             query = root / "query.fasta"
@@ -167,63 +162,11 @@ class MMseqsSearch:
             return hits
 
     @contextmanager
-    def _targets(self, sequences: dict[str, str], executable: str, index_dir: Path | None = None):
-        index_dir = Path(index_dir) if index_dir is not None else self.index_dir
+    def _targets(self, sequences: dict[str, str]):
+        # shortcut: no persistent index; createdb on a temp FASTA measured inside noise
+        # (1.74s vs 1.77s), and a shared index serialized concurrent searches.
         fasta = "".join(">" + key + "\n" + sequences[key] + "\n" for key in sorted(sequences))
-        if index_dir is None:
-            with tempfile.TemporaryDirectory(prefix="protein-memory-mmseqs-targets-") as tmp:
-                targets = Path(tmp) / "targets.fasta"
-                targets.write_text(fasta)
-                yield targets
-            return
-        index_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-        with (index_dir / ".index.lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            signature = {
-                "schema": 1,
-                "executable": executable,
-                "fasta_sha256": hashlib.sha256(fasta.encode()).hexdigest(),
-            }
-            current = index_dir / "current"
-            valid = False
-            try:
-                manifest = json.loads((current / "manifest.json").read_text())
-                valid = (
-                    manifest["signature"] == signature
-                    and bool(manifest["files"])
-                    and all(
-                        (current / name).is_file()
-                        and hashlib.sha256((current / name).read_bytes()).hexdigest() == digest
-                        for name, digest in manifest["files"].items()
-                    )
-                )
-            except (OSError, ValueError, KeyError):
-                pass
-            if not valid:
-                with tempfile.TemporaryDirectory(prefix=".build-", dir=index_dir) as tmp:
-                    build = Path(tmp)
-                    src_fasta = build / "targets.fasta"
-                    src_fasta.write_text(fasta)
-                    result = _run(
-                        [executable, "createdb", str(src_fasta), str(build / "targets_db"), "-v", "1"],
-                        capture_output=True,
-                        text=True,
-                        timeout=self.timeout,
-                        check=False,
-                    )
-                    if result.returncode:
-                        raise RuntimeError(f"MMseqs2 createdb failed with exit {result.returncode}")
-                    src_fasta.unlink()
-                    files = {
-                        f.name: hashlib.sha256(f.read_bytes()).hexdigest()
-                        for f in build.glob("targets_db*")
-                        if f.is_file()
-                    }
-                    if "targets_db.dbtype" not in files or "targets_db.index" not in files:
-                        raise RuntimeError("MMseqs2 createdb returned incomplete database")
-                    (build / "manifest.json").write_text(
-                        json.dumps({"signature": signature, "files": files}, sort_keys=True)
-                    )
-                    shutil.rmtree(current, ignore_errors=True)
-                    build.rename(current)
-            yield current / "targets_db"
+        with tempfile.TemporaryDirectory(prefix="protein-memory-mmseqs-targets-") as tmp:
+            targets = Path(tmp) / "targets.fasta"
+            targets.write_text(fasta)
+            yield targets

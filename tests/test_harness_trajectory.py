@@ -9,6 +9,7 @@ from tests.test_mv2_dream import Agent, rpc, service  # noqa: F401
 
 
 def test_harness_records_and_dream_reads_only_mv2(service, tmp_path):  # noqa: F811
+    pytest.importorskip("opendde_harness.plugin.protein_design.core.runtime")  # host-owned protocol identity
     from unittest.mock import patch
 
     from protein_memory.integrations.harness import protocol_id
@@ -79,6 +80,9 @@ def _config(**overrides):
         "binder_chains": {"D": "EVQL"},
         "target_chains": {"A": {"sequence": "MKTA"}},
         "cycles": 2,
+        "quality_check_enabled": True,
+        "quality_check_threshold": 0.5,
+        "seed": 42,
     }
     values.update(overrides)
     return SimpleNamespace(**values)
@@ -103,6 +107,7 @@ def _record(candidate_id, parent_id, objective, cycle, **extra):
 
 
 def test_full_30_cycle_budget_keeps_all_240_nodes(service, tmp_path):  # noqa: F811
+    pytest.importorskip("opendde_harness.plugin.protein_design.core.runtime")  # host-owned protocol identity
     cfg = _config(cycles=30, metadata={})
     token = tmp_path / "token"
     token.write_text("x" * 48)

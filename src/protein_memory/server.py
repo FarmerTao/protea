@@ -7,16 +7,24 @@ import hmac
 import json
 import os
 import threading
+import time
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .errors import StaleObservations
 from .memory.text_embeddings import TextEmbeddings
 from .protein_memory import ProteinMemory
-from .storage.mv2 import MV2Archive, digest, safe_id
+from .storage.mv2 import MV2Archive, safe_id
 
 
 class LocalService:
     def __init__(self, root, *, project, user_id, agent_id, embedder, artifact_roots=()):
+        self._operations = threading.Condition()
+        self._lifecycle = threading.Lock()
+        self._active = 0
+        self._available = True
+        self._transitioning = False
         self.project = safe_id(project)
         self.identities = {"user": safe_id(user_id), "agent": safe_id(agent_id)}
         self.archive = MV2Archive(root, embedder=embedder)
@@ -52,11 +60,72 @@ class LocalService:
         from .memory.trajectory import TrajectoryStore
 
         self.trajectory = TrajectoryStore(self.archive, project, agent_id, self.dream)
+        from .storage.extracted_memory import ExtractedMemoryStore
+
+        self.extracted = ExtractedMemoryStore(self.archive, self.identities)
+        from .memory.unified_cases import UnifiedCases
+
+        self.unified_cases = UnifiedCases(self.memories["agent"], self.extracted)
+        self.dream.case_products = self.unified_cases
+        self.unified_cases.dream = self.dream
         self.lock = threading.RLock()
         for memory in self.memories.values():
             memory.write_lock = self.lock
 
+    @contextmanager
+    def operation(self):
+        """Pin all service bindings until this request finishes, including native work."""
+        with self._operations:
+            if self._transitioning or not self._available:
+                raise RuntimeError("Archive unavailable during recovery or after close")
+            self._active += 1
+        try:
+            yield
+        finally:
+            with self._operations:
+                self._active -= 1
+                self._operations.notify_all()
+
+    @contextmanager
+    def _exclusive(self, timeout):
+        deadline = time.monotonic() + timeout
+        if not self._lifecycle.acquire(timeout=max(0, timeout)):
+            raise TimeoutError("Another archive lifecycle operation is in progress")
+        try:
+            with self._operations:
+                self._transitioning = True
+                while self._active:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError("Archive users did not drain; archive left untouched")
+                    self._operations.wait(remaining)
+            with self.lock:
+                yield
+        finally:
+            with self._operations:
+                self._transitioning = False
+                self._operations.notify_all()
+            self._lifecycle.release()
+
+    def health_stats(self):
+        with self.operation():
+            return self.archive.stats()
+
     def call(self, payload):
+        # Authenticate recovery before taking the exclusive gate. It must not
+        # count itself as an active reader and must remain usable after failure.
+        if payload.get("operation") == "reopen":
+            if (
+                payload.get("project") != self.project
+                or payload.get("owner_type") != "agent"
+                or payload.get("owner_id") != self.identities["agent"]
+            ):
+                raise ValueError("Archive reopen is service-scoped")
+            return self.reopen()
+        with self.operation():
+            return self._call(payload)
+
+    def _call(self, payload):
         if payload.get("project") != self.project:
             raise ValueError("Project mismatch")
         owner = payload.get("owner_type")
@@ -65,32 +134,40 @@ class LocalService:
         memory = self.memories[owner]
         op = payload.get("operation")
         args = payload.get("arguments", {})
-        if op in {"recall", "search_multi_modal"}:
-            from .storage.evidence_cards import prompt_hit
-
-            hits = memory.search_by_text(**args) if op == "recall" else memory.search_multi_modal(**args)
-            return [prompt_hit(h) for h in hits]
-        if op == "cluster":
-            ids = args.get("case_ids")
-            rows = None
-            if ids is not None:
-                if not isinstance(ids, list) or not ids or len(set(ids)) != len(ids):
-                    raise ValueError("Unique non-empty case_ids required")
-                rows = [memory.get_case(i) for i in ids]
-                if any(row is None for row in rows):
-                    raise ValueError("Unknown cluster case")
-            return memory.cluster_cases(cases=rows, text_min=args.get("text_min", 0.8))
+        if op in {"memory_case_search", "memory_prepare_protein"}:
+            if owner != "agent":
+                raise ValueError("Case products are agent-scoped")
+            return (
+                self.unified_cases.search(**args) if op == "memory_case_search" else self.unified_cases.prepare(**args)
+            )
         # Native tools and blob verification must not hold the queue/state lock.
         if op == "rebuild_structure_view":
             return dict(path=str(memory.rebuild_structure_view()))
-        if op == "refresh_interface_cases":
-            return memory.refresh_interface_cases(**args)
-        if op == "cluster_design_cases":
-            return memory.cluster_design_cases(**args)
-        if op == "create_design_family":
-            record = memory.create_design_family(**args)
-            return dict(id=record["id"], record=record)
         with self.lock:
+            if isinstance(op, str) and op.startswith("memory_"):
+                if op == "memory_search":
+                    return self.extracted.search(owner, **args)
+                if op == "memory_records":
+                    return self.extracted.records(owner, **args)
+                if op == "memory_get":
+                    return self.extracted.get(owner, **args)
+                if op == "memory_profile":
+                    kind = "user_profile" if owner == "user" else "agent_profile"
+                    rows = self.extracted.records(owner, memory_type=kind, limit=1)
+                    return rows[0] if rows else None
+                if owner != "agent":
+                    raise ValueError("Extraction orchestration is host/agent scoped")
+                operations = {
+                    "memory_begin": self.extracted.begin,
+                    "memory_commit": self.extracted.commit,
+                    "memory_fail": self.extracted.fail,
+                    "memory_jobs": self.extracted.jobs,
+                    "memory_session": self.extracted.state,
+                    "memory_sessions": self.extracted.sessions,
+                }
+                if op not in operations:
+                    raise ValueError("Unknown native memory operation")
+                return operations[op](**args)
             if isinstance(op, str) and op.startswith("dream_"):
                 if owner != "agent":
                     raise ValueError("Dream is agent-scoped")
@@ -98,6 +175,7 @@ class LocalService:
                     "dream_submit": self.dream.submit,
                     "dream_claim": self.dream.claim,
                     "dream_finish": self.dream.finish,
+                    "dream_delivery_status": self.dream.delivery_status,
                     "dream_recover": self.dream.recover,
                     "dream_abandon": self.dream.abandon,
                     "dream_status": self.dream.status,
@@ -125,15 +203,18 @@ class LocalService:
                 return operations[op](**args)
             if op == "status":
                 stats = memory.stats()
-                catalogs = self.archive.records(owner, self.identities[owner], "interface_catalog")
-                latest_catalogs = {}
-                for catalog in catalogs:
-                    scope = (catalog["target"], catalog["protocol"])
-                    if catalog["generation"] > latest_catalogs.get(scope, {}).get("generation", 0):
-                        latest_catalogs[scope] = catalog
-                stats["interface_case_catalogs"] = list(latest_catalogs.values())
-                stats["active_interface_case_count"] = sum(len(c["case_ids"]) for c in latest_catalogs.values())
-                stats["design_observation_count"] = sum(c.get("case_kind") == "protein_design" for c in memory.cases())
+                from .storage.extracted_memory import PRODUCTS, VERSION
+
+                stats["native_memory"] = dict(
+                    version=VERSION,
+                    products={
+                        kind: len(self.extracted.records(owner, memory_type=kind, limit=1000))
+                        for kind, (track, _) in PRODUCTS.items()
+                        if track == owner
+                    },
+                )
+                if owner == "agent":
+                    stats["native_memory"]["jobs"] = self.extracted.jobs()
                 if owner == "agent":
                     stats["dream_jobs"] = self.dream.status()
                     latest = {}
@@ -141,124 +222,69 @@ class LocalService:
                         if r.get("revision", 0) > latest.get(r["key"], {}).get("revision", 0):
                             latest[r["key"]] = r
                     stats["dream_skill_count"] = sum(len(r.get("skills") or []) for r in latest.values())
-                    stats["cluster_skill_count"] = sum(
-                        r.get("lane") == "embedding-cluster"
-                        for r in self.archive.records(owner, self.identities[owner], "skill")
-                    )
-                    stats["total_skills"] += stats["dream_skill_count"]
-                    stats["cluster_jobs"] = [
-                        dict(
-                            id=j["id"],
-                            source_case_ids=j["source_case_ids"],
-                            status=(self.archive.get(owner, self.identities[owner], "job_result", j["id"]) or {}).get(
-                                "status", "running_or_interrupted"
-                            ),
-                        )
-                        for j in self.archive.records(owner, self.identities[owner], "job")
-                    ]
+                products = stats["native_memory"]["products"]
+                stats["total_cases"] = products.get("agent_case", 0)
+                stats["total_skills"] = products.get("agent_skill", 0) + stats.get("dream_skill_count", 0)
                 return stats
-            if op == "remember":
-                ident = memory.add_case(args["case"])
-                return dict(id=ident, record=memory.get_case(ident))
-            if op == "get":
-                # Skill IDs are exported through the same lookup; cases win on collision.
-                return memory.get_case(args["id"]) or memory.get_skill(args["id"])
-            if op == "publish_advisory":
-                ident = memory.publish_advisory(args["skill"])
-                return dict(id=ident)
-            if op == "skills":
-                limit = args.get("limit", 4)
-                dream = self.dream.skills(args.get("protocol"), args.get("target"), limit) if owner == "agent" else []
-                advisory = [
-                    r
-                    for r in self.archive.records(owner, self.identities[owner], "skill")
-                    if r.get("status") == "advisory"
-                    and r.get("source") != "dream"
-                    and r.get("lane") != "dream"
-                    and r.get("protocol") == args.get("protocol")
-                    and (args.get("target") is None or r.get("target") == args["target"])
-                ]
-                # Both learning lanes remain visible when the prompt budget is small.
-                combined = []
-                for index in range(max(len(dream), len(advisory))):
-                    for lane in (dream, advisory):
-                        if index < len(lane):
-                            combined.append(lane[index])
-                return combined[:limit]
-            if op == "claim_job":
+            if op == "observation_record":
                 if owner != "agent":
-                    raise ValueError("Learning jobs belong to agents")
-                ident = safe_id(args["id"])
-                if any(memory.get_case(i) is None for i in args["source_case_ids"]):
-                    raise ValueError("Job references unknown cases")
-                old = self.archive.get(owner, self.identities[owner], "job", ident)
-                if old is not None:
-                    if old != args:
-                        raise ValueError("Job ID reused for different inputs")
-                    result = self.archive.get(owner, self.identities[owner], "job_result", ident)
-                    return {
-                        "claimed": False,
-                        "status": result["status"] if result else "running_or_interrupted",
-                    }
-                self.archive.put(
-                    owner,
-                    self.identities[owner],
-                    "job",
-                    ident,
-                    args,
-                    text="Learning job inputs",
-                )
-                return {"claimed": True}
-            if op == "job_progress":
-                if owner != "agent" or args.get("phase") not in {"correcting_rejected_policy", "policy_audited"}:
-                    raise ValueError("Invalid learning job progress")
-                if self.archive.get(owner, self.identities[owner], "job", args["id"]) is None:
-                    raise ValueError("Job has not been claimed")
-                # Progress and final receipts are distinct immutable records.
-                self.archive.put(
-                    owner,
-                    self.identities[owner],
-                    "job_progress",
-                    "progress-" + digest(args)[:24],
-                    args,
-                    text="Learning job intermediate receipt",
-                )
-                return args
-            if op == "job_result":
-                if owner != "agent" or args.get("status") not in {
-                    "completed",
-                    "failed",
-                    "skipped",
-                }:
-                    raise ValueError("Invalid learning job result")
-                if self.archive.get(owner, self.identities[owner], "job", args["id"]) is None:
-                    raise ValueError("Job has not been claimed")
-                self.archive.put(
-                    owner,
-                    self.identities[owner],
-                    "job_result",
-                    args["id"],
-                    args,
-                    text="Learning job result",
-                )
-                return args
-            if op == "case_catalog":
-                return [
-                    {k: row.get(k) for k in ("id", "target", "protocol", "task_id", "case_kind")}
-                    for row in memory.cases()
-                ]
-            if op == "cases":
-                ids = args.get("case_ids")
-                if ids is None:
-                    return memory.cases()
-                rows = [memory.get_case(i) for i in ids]
-                if any(row is None for row in rows):
-                    raise ValueError("Unknown case")
-                return rows
+                    raise ValueError("Design observations are agent-scoped")
+                ident = memory.record_observation(args["observation"])
+                return dict(id=ident, record=memory.observation(ident))
+            if op == "observation_get":
+                if owner != "agent":
+                    raise ValueError("Design observations are agent-scoped")
+                return memory.observation(args["id"])
             raise ValueError("Unsupported operation")
 
-    def close(self):
-        self.archive.close()
+    def reopen(self, *, timeout=30):
+        """Drain requests, then atomically replace all archive-dependent bindings."""
+        with self._exclusive(timeout):
+            root, embedder = self.archive.root, self.archive.embedder
+            artifact_roots = self.memories["agent"].artifact_roots
+            self._available = False
+            self.archive.close()
+            archive = MV2Archive(root, embedder=embedder)
+            try:
+                marker = archive.get("agent", "system", "metadata", "project")
+                if marker is None or marker.get("project") != self.project:
+                    raise ValueError("Archive project identity changed during recovery")
+                from .memory.mv2_dream import DreamStore
+                from .memory.trajectory import TrajectoryStore
+
+                memories = {
+                    owner: ProteinMemory(
+                        root, owner_type=owner, owner_id=ident, archive=archive, artifact_roots=artifact_roots
+                    )
+                    for owner, ident in self.identities.items()
+                }
+                for memory in memories.values():
+                    memory.write_lock = self.lock
+                dream = DreamStore(archive, self.project, self.identities["agent"])
+                trajectory = TrajectoryStore(archive, self.project, self.identities["agent"], dream)
+                stats = archive.stats()
+            except BaseException:
+                # Keep the new instance reachable if its close fails, retaining
+                # its writer lease until an explicit recovery can close it.
+                self.archive = archive
+                archive.close()
+                raise
+            self.archive, self.memories, self.dream, self.trajectory = archive, memories, dream, trajectory
+            from .storage.extracted_memory import ExtractedMemoryStore
+
+            self.extracted = ExtractedMemoryStore(archive, self.identities)
+            from .memory.unified_cases import UnifiedCases
+
+            self.unified_cases = UnifiedCases(self.memories["agent"], self.extracted)
+            self.dream.case_products = self.unified_cases
+            self.unified_cases.dream = self.dream
+            self._available = True
+            return dict(status="reopened", write_blocked=stats.get("write_blocked"))
+
+    def close(self, *, timeout=30):
+        with self._exclusive(timeout):
+            self._available = False
+            self.archive.close()
 
 
 def http_server(service, token, port):
@@ -279,13 +305,22 @@ def http_server(service, token, port):
         def do_GET(self):
             if self.path != "/health":
                 return self.reply(404, {"error": "not found"})
+            # A permanently blocked writer means every write fails; reporting "ok"
+            # here would hide a dead memory behind a green probe.
+            try:
+                stats = service.health_stats()
+            except Exception as exc:
+                return self.reply(503, dict(status="unavailable", error=str(exc)))
+            blocked = bool(stats.get("write_blocked"))
             self.reply(
-                200,
+                503 if blocked else 200,
                 dict(
-                    status="ok",
+                    status="blocked" if blocked else "ok",
                     schema="protea-local-mv2-v1",
+                    write_blocked=blocked,
+                    records=stats.get("records"),
                     capabilities={
-                        "storage": True,
+                        "storage": not blocked,
                         "local_embedding": True,
                         "llm": None,
                         "multimodal": None,
@@ -304,6 +339,8 @@ def http_server(service, token, port):
                     raise ValueError("Invalid body size")
                 result = service.call(json.loads(self.rfile.read(size)))
                 self.reply(200, {"result": result})
+            except StaleObservations as exc:
+                self.reply(409, {"error": str(exc), "code": exc.code})
             except (ValueError, KeyError, TypeError) as exc:
                 self.reply(400, {"error": str(exc)})
             except Exception as exc:

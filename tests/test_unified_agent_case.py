@@ -1,0 +1,518 @@
+"""One extractor, verified protein products, multimodal recall and bounded skill scope."""
+
+import asyncio
+import copy
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from tests.test_native_memory_flow import STAMP, Provider, rpc, writer
+from tests.test_native_memory_flow import service as service
+from tests.test_structure_io import write_cif
+
+
+class ProteinProvider(Provider):
+    def __init__(self, overrides=None):
+        def summary(kw):
+            evidence = json.loads(kw["messages"][1]["content"])["protein_evidence"]
+            ids = [c["candidate_id"] for c in evidence["candidates"]]
+            return {
+                key: dict(text=text, evidence_ids=ids)
+                for key, text in dict(
+                    problem="Explore the supplied protein candidates.",
+                    actions="Generate and evaluate the recorded variants.",
+                    outcomes="The available observations do not establish biological benefit.",
+                    applicability="Use the recorded target and evaluation conditions.",
+                    limitations="Similarity alone does not establish transfer.",
+                ).items()
+            }
+
+        def audit(kw):
+            payload = json.loads(kw["messages"][1]["content"])
+            return dict(
+                reviews=[
+                    dict(
+                        statement_id=r["id"],
+                        verdict="hypothesis",
+                        reason="Bounded statement",
+                        evidence_ids=r["evidence_ids"],
+                    )
+                    for r in payload["statements"]
+                ]
+            )
+
+        super().__init__({"CaseSummary": summary, "ProteinEvidenceReview": audit, **(overrides or {})})
+
+
+def messages(candidates, *, target="T", protocol="p", stamp=STAMP, conditions=None):
+    manifest = dict(
+        schema="protein-artifacts-v1",
+        target=target,
+        protocol=protocol,
+        conditions=conditions or {},
+        candidates=candidates,
+    )
+    return [
+        dict(role="user", content="Design a protein and examine the result.", timestamp=stamp),
+        dict(
+            role="assistant",
+            content="Run the recorded design operation.",
+            timestamp=stamp + 1,
+            tool_calls=[dict(id="design", type="function", function=dict(name="protein_design", arguments="{}"))],
+        ),
+        dict(
+            role="tool",
+            tool_call_id="design",
+            content=json.dumps(dict(protein_artifacts=manifest)),
+            timestamp=stamp + 2,
+        ),
+        dict(role="assistant", content="Keep the evaluation limitations.", timestamp=stamp + 3),
+    ]
+
+
+def ingest(service, candidates, *, session="s", provider=None, **kw):
+    p = provider or ProteinProvider()
+    result = asyncio.run(
+        writer(service, p).ingest(
+            session, messages(candidates, **kw), metadata=dict(is_final=True, memory_type="design_case")
+        )
+    )
+    return result, p
+
+
+def sequence_candidate(ident="c", sequence="ACDEFGHIK"):
+    return dict(
+        candidate_id=ident,
+        role="evaluated",
+        sequences={"D": sequence},
+        evaluation=dict(objective=None, gate_passed=False),
+    )
+
+
+def test_one_tool_round_protein_case_is_canonical_and_idempotent(service):
+    first, p = ingest(service, [sequence_candidate()])
+    cases = rpc(service, "memory_records", dict(memory_type="agent_case"))
+    assert len(cases) == 1
+    case = cases[0]["data"]
+    assert case["case_kind"] == "protein_design"
+    assert case["protein"]["candidates"][0]["sequences"] == {"D": "ACDEFGHIK"}
+    assert case["protein"]["candidates"][0]["evaluation"]["gate_passed"] is False
+    assert case["evidence_review"]["passed"]
+    assert service.memories["agent"].observations() == []
+    assert "_CaseFilterReply" not in {name for name, _ in p.calls}
+    assert [name for name, _ in p.calls].count("CaseSummary") == 1
+    count = len(p.calls)
+    second, _ = ingest(service, [sequence_candidate()], provider=p)
+    assert first == second and len(p.calls) == count
+    skill = rpc(service, "memory_records", dict(memory_type="agent_skill"))[0]["data"]
+    assert skill["applicability"]["source_case_ids"] == [case["id"]]
+    assert skill["applicability"]["transfer_status"] == "hypothesis_requires_query_match"
+    assert skill["evidence_review"]["passed"]
+
+
+def test_multicandidate_sequence_recall_binds_case_and_restricts_skills(service, monkeypatch):
+    ingest(service, [sequence_candidate("first", "AAAA"), sequence_candidate("second", "CCCC")])
+
+    def search(self, query, sequences):
+        return [dict(id=i, bits=100, fident=1.0) for i, seq in sequences.items() if seq == query]
+
+    monkeypatch.setattr("protein_memory.retrieval.mmseqs.MMseqsSearch.search_details", search)
+    hits = rpc(
+        service,
+        "memory_case_search",
+        dict(sequence="CCCC", target="T", protocol="p", conditions={}, include_skills=True),
+    )
+    assert len(hits) == 2
+    assert hits[0]["memory_type"] == "agent_case" and hits[0]["matched_candidate_id"] == "second"
+    assert hits[1]["memory_type"] == "agent_skill"
+    assert "Similarity" in hits[1]["content"]
+    assert not rpc(service, "memory_case_search", dict(sequence="CCCC", target="OTHER"))
+    assert not rpc(
+        service, "memory_case_search", dict(sequence="CCCC", target="T", protocol="p", conditions={"different": True})
+    )
+    text_only = rpc(
+        service, "memory_case_search", dict(text="protein variants", target="T", protocol="p", include_skills=True)
+    )
+    assert all(h["memory_type"] == "agent_case" for h in text_only)
+
+
+def test_structure_is_archived_analyzed_clustered_and_searchable_after_source_changes(service, tmp_path, monkeypatch):
+    path = tmp_path / "complex.cif"
+    write_cif(
+        path,
+        [
+            dict(auth_asym_id="A", label_asym_id="A", auth_seq_id="1"),
+            dict(auth_asym_id="D", label_asym_id="D", auth_seq_id="1", Cartn_x="3"),
+        ],
+    )
+    calls = []
+
+    def cluster(view, ids, **kw):
+        calls.append(ids)
+        return dict(
+            method="foldseek-easy-interfacecluster-v1",
+            groups=[dict(case_ids=ids, representative_interface_id=ids[0] + "_A_D")],
+            status="completed",
+        )
+
+    monkeypatch.setattr("protein_memory.retrieval.interface_clustering.cluster_records", cluster)
+    cand = sequence_candidate(sequence="A")
+    cand.update(structure_path=str(path), chain_roles={"A": "target", "D": "binder"})
+    ingest(service, [cand])
+    data = rpc(service, "memory_records", dict(memory_type="agent_case"))[0]["data"]
+    assert calls and data["protein"]["clusters"][0]["candidate_ids"] == ["c"]
+    c = data["protein"]["candidates"][0]
+    assert c["analysis"]["chain_lengths"] == {"A": 1, "D": 1}
+    assert c["analysis"]["sequence_structure_match"] == {"D": True}
+    archived = service.memories["agent"].blobs.resolve(c["_artifacts"][str(path)])
+    original = archived.read_bytes()
+    query = tmp_path / "query.cif"
+    query.write_bytes(original)
+    path.write_text("original file overwritten")
+
+    def search(self, query_path, targets, **kw):
+        assert all(__import__("pathlib").Path(t["path"]).read_bytes() == original for t in targets.values())
+        return [dict(id=i, score=0.9) for i in targets]
+
+    monkeypatch.setattr("protein_memory.retrieval.foldseek.FoldseekSearch.search_details", search)
+    hits = rpc(
+        service,
+        "memory_case_search",
+        dict(structure_path=str(query), chain_roles={"A": "target", "D": "binder"}, target="T", protocol="p"),
+    )
+    assert len(hits) == 1 and hits[0]["case_id"] == data["id"]
+    assert hits[0]["matches"][0]["lane"] == "structure"
+
+
+def test_foreign_manifest_scope_and_invalid_structure_publish_nothing(service, tmp_path):
+    p = ProteinProvider()
+    with pytest.raises(ValueError, match="scope mismatch"):
+        asyncio.run(
+            writer(service, p).ingest(
+                "foreign", messages([sequence_candidate()]), metadata=dict(target="OTHER", is_final=True)
+            )
+        )
+    assert not p.calls
+    path = tmp_path / "bad.pdb"
+    path.write_text("not a protein structure")
+    candidate = dict(sequence_candidate(), structure_path=str(path))
+    with pytest.raises(ValueError):
+        ingest(service, [candidate], provider=p)
+    assert not rpc(service, "memory_records", dict(memory_type="agent_case"))
+    assert "CaseSummary" not in {n for n, _ in p.calls}
+
+
+def test_failed_protein_review_is_not_published(service):
+    def reject(kw):
+        payload = json.loads(kw["messages"][1]["content"])
+        return dict(
+            reviews=[
+                dict(statement_id=r["id"], verdict="reject", reason="unsupported", evidence_ids=r["evidence_ids"])
+                for r in payload["statements"]
+            ]
+        )
+
+    with pytest.raises(ValueError, match="rejected"):
+        ingest(service, [sequence_candidate()], provider=ProteinProvider({"ProteinEvidenceReview": reject}))
+    assert not rpc(service, "memory_records", dict(memory_type="agent_case"))
+    assert not rpc(service, "memory_records", dict(memory_type="agent_skill"))
+
+
+def test_same_target_unrelated_sequences_do_not_update_one_skill(service):
+    ingest(service, [sequence_candidate(sequence="AAAA")])
+    ingest(service, [sequence_candidate(sequence="CCCC")], session="other", stamp=STAMP + 100)
+    skills = rpc(service, "memory_records", dict(memory_type="agent_skill"))
+    assert len(skills) == 2
+    assert all(len(s["data"]["source_case_ids"]) == 1 for s in skills)
+
+
+def test_recorded_event_without_fabricated_user_turn_uses_same_extractor(service):
+    event = messages([sequence_candidate()])[1:3]
+    result = asyncio.run(
+        writer(service, ProteinProvider()).ingest(
+            "recorded-event", event, metadata=dict(is_final=True, memory_type="design_case")
+        )
+    )
+    assert result["status"] == "completed"
+    assert len(rpc(service, "memory_records", dict(memory_type="agent_case"))) == 1
+    assert not rpc(service, "memory_records", owner="user")
+
+
+def test_dream_only_binds_development_products_and_keeps_conditions(service):
+    from protein_memory.memory.protein_case import dream_applicability
+    from tests.test_mv2_dream import tree
+
+    ingest(service, [sequence_candidate(sequence="AAAA")], session="dev", conditions={"fixed": [1]})
+    ingest(service, [sequence_candidate(sequence="CCCC")], session="validation", stamp=STAMP + 100)
+    rows = rpc(service, "memory_records", dict(memory_type="agent_case"))
+    dev_case = next(r for r in rows if r["session_id"] == "dev")
+    validation_case = next(r for r in rows if r["session_id"] == "validation")
+    dev, val = tree("dev@c4", "dev"), tree("validation@c4", "validation")
+    for t in (dev, val):
+        t.update(scope="p", target="T")
+    val["initial_observation"]["sequence"] = "CCCC"
+    rpc(service, "dream_submit", dict(development=[dev], validation=[val], budget=2))
+    claim = rpc(service, "dream_claim")
+    bindings = claim["protein_bindings"]
+    assert all(key.startswith("dev@c4:") for key in bindings)
+    assert bindings["dev@c4:root"]["source_case_ids"] == [dev_case["logical_id"]]
+    assert validation_case["logical_id"] not in json.dumps(bindings)
+    bound = dream_applicability(dict(id="skill", evidence_ids=["dev@c4:root"]), bindings)
+    assert bound["conditions"] == [{"fixed": [1]}]
+    assert bound["source_case_versions"] == {dev_case["logical_id"]: dev_case["id"]}
+    assert bound["transfer_status"] == "hypothesis_requires_query_match"
+
+
+def test_commit_rejects_forged_protein_binding(service):
+    w = writer(service, ProteinProvider())
+    original = w.rpc
+
+    async def forged(op, args=None, **kw):
+        if op == "memory_commit":
+            args = copy.deepcopy(args)
+            case = next(o for o in args["outputs"] if o["memory_type"] == "agent_case")
+            case["data"]["protein"]["candidates"][0]["sequences"]["D"] = "YYYY"
+        return await original(op, args, **kw)
+
+    w.rpc = forged
+    with pytest.raises(ValueError, match="binding differs"):
+        asyncio.run(
+            w.ingest(
+                "forged", messages([sequence_candidate()]), metadata=dict(is_final=True, memory_type="design_case")
+            )
+        )
+    assert not rpc(service, "memory_records", dict(memory_type="agent_case"))
+
+
+def backend_for(service, tmp_path):
+    from protein_memory.integrations.harness import HarnessBackend
+
+    token = tmp_path / "backend-token"
+    token.write_text("x" * 48)
+    backend = HarnessBackend(
+        SimpleNamespace(
+            config=dict(project_id="p", app_id="protea", base_url="http://localhost:18815", token_file=str(token)),
+            services=SimpleNamespace(user_id="u", agent_id="a", provider=ProteinProvider(), model="fixture"),
+        )
+    )
+    backend._rpc = lambda op, args=None, owner="agent": rpc(service, op, args, owner)
+    return backend
+
+
+def test_record_cycle_publishes_one_canonical_case_and_keeps_raw_evidence(service, tmp_path, monkeypatch):
+    backend = backend_for(service, tmp_path)
+    monkeypatch.setattr("protein_memory.integrations.harness.protocol_id", lambda config: "p")
+    config = SimpleNamespace(
+        target="T", minimize=True, objective_key="loss", design_type="minibinder", hotspots=[], fixed_residues={}
+    )
+    parent = dict(candidate_id="parent", sequence="AAAA", objective=2.0)
+    child = dict(candidate_id="child", parent_id="parent", sequence="AAAC", objective=3.0, gate_passed=False)
+    arguments = dict(task_id="recorded-run", cycle=1, config=config, parent=parent, candidates=[child], skill_id="s")
+    receipts = asyncio.run(backend.record_cycle(**arguments))
+    assert len(receipts) == 2
+    cases = rpc(service, "memory_records", dict(memory_type="agent_case"))
+    assert len(cases) == 1
+    candidates = cases[0]["data"]["protein"]["candidates"]
+    assert [c["candidate_id"] for c in candidates] == ["parent", "child"]
+    assert candidates[1]["evaluation"]["gate_passed"] is False
+    assert candidates[1]["parent_id"] == "parent"
+    calls = len(backend._memory_provider.calls)
+    repeated = asyncio.run(backend.record_cycle(**arguments))
+    assert [r["id"] for r in repeated] == [r["id"] for r in receipts]
+    assert len(backend._memory_provider.calls) == calls
+    assert len(service.memories["agent"].observations()) == 2
+    assert len(rpc(service, "memory_records", dict(memory_type="agent_case"))) == 1
+
+
+def test_real_host_recall_places_canonical_case_and_skill_into_design_prompt(service, tmp_path, monkeypatch):
+    pytest.importorskip("opendde_harness.plugin.protein_design.agents.phases")
+    from opendde_harness.plugin.protein_design.agents.phases import ProteinDesignPhases
+    from opendde_harness.plugin.protein_design.core.contracts import AnalyzeAgentOutput, Candidate, WorkflowConfig
+    from opendde_harness.plugin.protein_design.core.design_cases import _binder_type, build_design_case_v2
+    from opendde_harness.plugin.protein_design.core.memory import DesignMemory
+    from opendde_harness.plugin.protein_design.core.runtime import evaluation_protocol_id
+
+    config = WorkflowConfig(target="T", binder_chains={"D": "ACDE"}, target_chain_ids=["A"])
+    conditions = dict(
+        design_type=_binder_type(config),
+        hotspots=config.hotspots,
+        fixed_residues=config.fixed_residues,
+        cdr_regions=config.cdr_regions,
+    )
+    monkeypatch.setattr(
+        "protein_memory.retrieval.mmseqs.MMseqsSearch.search_details",
+        lambda self, query, seqs: [dict(id=i, bits=100, fident=1.0) for i, seq in seqs.items() if seq == query],
+    )
+    backend = backend_for(service, tmp_path)
+    memory = DesignMemory(backend, agent_id="a", app_id="protea", project_id="p")
+    candidate = Candidate(
+        candidate_id="evaluated", sequence="ACDE", objective=1.0, metadata=dict(chains={"D": "ACDE"}, gate_passed=False)
+    )
+    outcome = build_design_case_v2(
+        task_id="host-run",
+        config=config,
+        cycle=1,
+        triggers=["mixed_gate_outcome"],
+        candidates=[candidate],
+        population=[candidate],
+        population_size_before=1,
+        population_actions={},
+        admitted_ids=set(),
+        selected_parent=None,
+        previous_global_best=None,
+        best=candidate,
+        working_parent=candidate,
+        selected_skill_id="test",
+        no_improvement_streak_before=0,
+        no_improvement_streak=1,
+    )
+    assert asyncio.run(memory.record("host-run", 1, "T", outcome, []))
+    calls = len(backend._memory_provider.calls)
+    assert asyncio.run(memory.record("host-run", 1, "T", outcome, []))
+    assert len(backend._memory_provider.calls) == calls
+    cases = rpc(service, "memory_records", dict(memory_type="agent_case"))
+    assert len(cases) == 1 and cases[0]["data"]["protein"]["conditions"] == conditions
+    assert not rpc(service, "memory_records", owner="user")
+
+    class Captured(Exception):
+        pass
+
+    class Session:
+        async def run(self, profile, prompt, **kwargs):
+            self.prompt, self.skills = prompt, kwargs["skills"]
+            raise Captured
+
+    session = Session()
+    phases = ProteinDesignPhases(session, SimpleNamespace(), memory=memory)
+    with pytest.raises(Captured):
+        asyncio.run(
+            phases.design_cycle(
+                config,
+                1,
+                AnalyzeAgentOutput(downstream_header="context"),
+                [dict(candidate_id="parent", sequence="ACDE", chains={"D": "ACDE"})],
+                None,
+            )
+        )
+    assert "Explore the supplied protein candidates" in session.prompt
+    assert "Similarity alone does not establish transfer" in session.prompt
+    assert "verify-a-correction" in session.prompt.lower()
+    assert session.skills
+    assert not asyncio.run(
+        memory.retrieve_skills(
+            "T", "variants", sequence="ACDE", protocol=evaluation_protocol_id(config), conditions={"different": True}
+        )
+    )
+
+
+def test_explicit_sequence_structure_disagreement_is_rejected(service, tmp_path):
+    path = tmp_path / "monomer.cif"
+    write_cif(path, [dict(auth_asym_id="D", label_asym_id="D", auth_seq_id="1")])
+    with pytest.raises(ValueError, match="does not match"):
+        ingest(service, [dict(sequence_candidate(sequence="C"), structure_path=str(path))])
+    assert not rpc(service, "memory_records", dict(memory_type="agent_case"))
+
+
+def test_conditions_are_filtered_before_text_top_k(service, monkeypatch):
+    ingest(service, [sequence_candidate()], conditions={"fixed": [1]})
+    seen = []
+    original = service.extracted.search
+
+    def search(owner, **kwargs):
+        seen.append(kwargs)
+        return original(owner, **kwargs)
+
+    monkeypatch.setattr(service.extracted, "search", search)
+    hits = rpc(service, "memory_case_search", dict(text="variants", top_k=1, conditions={"fixed": [1]}))
+    assert len(hits) == 1
+    assert seen[0]["conditions"] == {"fixed": [1]}
+
+
+def test_dream_published_skill_requires_source_binding_and_query_conditions(service, monkeypatch):
+    from protein_memory.memory.mv2_dream import execute
+    from tests.test_mv2_dream import Agent, tree
+
+    ingest(service, [sequence_candidate(sequence="AAAC")], session="dev", conditions={"fixed": [1]})
+    dev = tree("dev@c4", "dev")
+    dev.update(scope="p", target="T")
+    queued = rpc(service, "dream_submit", dict(development=[dev], budget=3))
+    claim = rpc(service, "dream_claim")
+
+    class BoundAgent(Agent):
+        def ask(self, phase, payload, contract):
+            result = super().ask(phase, payload, contract)
+            if phase == "propose":
+                result["candidates"][0]["skills"][0]["evidence_ids"] = ["dev@c4:a"]
+            return result
+
+    rpc(service, "dream_finish", dict(job_id=queued["job_id"], outcome=execute(claim, BoundAgent())))
+    monkeypatch.setattr(
+        "protein_memory.retrieval.mmseqs.MMseqsSearch.search_details",
+        lambda self, query, seqs: [dict(id=i, bits=100, fident=1.0) for i, seq in seqs.items() if seq == query],
+    )
+    args = dict(sequence="AAAC", target="T", protocol="p", conditions={"fixed": [1]}, include_skills=True)
+    hits = rpc(service, "memory_case_search", args)
+    assert any(h["match_type"] == "dream_source_case_binding" for h in hits)
+    assert not rpc(service, "memory_case_search", dict(args, conditions={"fixed": [2]}))
+
+
+def test_public_client_consult_and_export_use_canonical_records(service, tmp_path, monkeypatch):
+    from protein_memory.client import ProteaClient
+
+    ingest(service, [sequence_candidate()], conditions={})
+    monkeypatch.setattr(
+        "protein_memory.retrieval.mmseqs.MMseqsSearch.search_details",
+        lambda self, query, seqs: [dict(id=i, bits=100, fident=1.0) for i, seq in seqs.items() if seq == query],
+    )
+    client = ProteaClient("http://localhost:18815", "unused", "p", "a")
+    client.call = lambda op, **args: rpc(service, op, args)
+    client.memory_call = lambda op, owner="agent", **args: rpc(service, op, args, owner)
+    args = dict(target="T", conditions={}, evaluation={"provenance": "p"}, intervention="other")
+    assert client.consult(**args)["items"] == []
+    advice = client.consult(**args, sequence="ACDEFGHIK")
+    assert advice["evidence_status"] == "advisory"
+    assert len(advice["items"]) == 1
+    skill = client.export_skill(advice["items"][0]["case_id"])
+    assert skill["applicability"]["conditions"] == {}
+    assert "## Steps" in skill["markdown"]
+    assert client.export_skill("missing") is None
+    case = rpc(service, "memory_records", dict(memory_type="agent_case"))[0]
+    with pytest.raises(ValueError, match="AgentSkill"):
+        client.export_skill(case["logical_id"])
+    assert not client.recall(
+        query="variants", mode="multi_modal", sequence="ACDEFGHIK", target="T", protocol="p", conditions={"other": True}
+    )
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [
+        "remember",
+        "get",
+        "cases",
+        "case_catalog",
+        "recall",
+        "search_multi_modal",
+        "cluster",
+        "create_design_family",
+        "refresh_interface_cases",
+        "cluster_design_cases",
+        "prepare_interface_summaries",
+        "case_summary_job",
+        "publish_interface_summaries",
+        "claim_job",
+        "publish_advisory",
+    ],
+)
+def test_legacy_case_routes_are_removed(service, operation):
+    with pytest.raises(ValueError, match="Unsupported operation"):
+        service.call(
+            dict(
+                project=service.project,
+                owner_type="agent",
+                owner_id=service.identities["agent"],
+                operation=operation,
+                arguments={},
+            )
+        )

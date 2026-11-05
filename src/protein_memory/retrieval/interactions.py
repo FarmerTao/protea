@@ -7,15 +7,34 @@ protonation, binding affinity or biological activity. Explicit chain roles requi
 from __future__ import annotations
 
 import math
-import shlex
 from pathlib import Path
 from typing import Any, Iterable
 
+import biotite.structure as struc
+
+from ..retrieval.structure_io import STRUCTURE_READER, read_protein_structure
+
 AA3_TO_1 = {
-    "ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C",
-    "GLN": "Q", "GLU": "E", "GLY": "G", "HIS": "H", "ILE": "I",
-    "LEU": "L", "LYS": "K", "MET": "M", "PHE": "F", "PRO": "P",
-    "SER": "S", "THR": "T", "TRP": "W", "TYR": "Y", "VAL": "V",
+    "ALA": "A",
+    "ARG": "R",
+    "ASN": "N",
+    "ASP": "D",
+    "CYS": "C",
+    "GLN": "Q",
+    "GLU": "E",
+    "GLY": "G",
+    "HIS": "H",
+    "ILE": "I",
+    "LEU": "L",
+    "LYS": "K",
+    "MET": "M",
+    "PHE": "F",
+    "PRO": "P",
+    "SER": "S",
+    "THR": "T",
+    "TRP": "W",
+    "TYR": "Y",
+    "VAL": "V",
 }
 
 POS_ATOMS = {
@@ -63,7 +82,22 @@ CATION_CENTERS = {
 
 HYDROPHOBIC_RESIDUES = {"ALA", "VAL", "LEU", "ILE", "MET", "PHE", "TRP", "PRO", "TYR"}
 HYDROPHOBIC_ATOMS = {
-    "CB", "CG", "CG1", "CG2", "CD", "CD1", "CD2", "CE", "CE1", "CE2", "CE3", "CZ", "CZ2", "CZ3", "CH2", "SD"
+    "CB",
+    "CG",
+    "CG1",
+    "CG2",
+    "CD",
+    "CD1",
+    "CD2",
+    "CE",
+    "CE1",
+    "CE2",
+    "CE3",
+    "CZ",
+    "CZ2",
+    "CZ3",
+    "CH2",
+    "SD",
 }
 
 
@@ -84,125 +118,6 @@ def _label(res: dict[str, Any]) -> str:
     aa1 = AA3_TO_1.get(res["resname"], "X")
     ins = res.get("icode", "")
     return f"{res['chain']}:{aa1}{res['seqid']}{ins}"
-
-
-def _load_residues(path: str | Path) -> list[dict[str, Any]]:
-    """Parse residues and heavy atoms using gemmi (if installed) or pure-Python fallback."""
-    path = Path(path).expanduser().resolve(strict=True)
-    try:
-        import gemmi
-
-        st = gemmi.read_structure(str(path))
-        if len(st) == 0:
-            return []
-        residues: list[dict[str, Any]] = []
-        for chain in st[0]:
-            for res in chain:
-                if res.name not in AA3_TO_1:
-                    continue
-                atoms: dict[str, tuple[float, float, float]] = {}
-                for atom in res:
-                    if atom.is_hydrogen():
-                        continue
-                    alt = atom.altloc.strip(" \x00")
-                    if alt and alt not in {"A", "1"} and atom.name in atoms:
-                        continue
-                    atoms[atom.name] = (float(atom.pos.x), float(atom.pos.y), float(atom.pos.z))
-                if atoms:
-                    residues.append(
-                        {
-                            "chain": chain.name,
-                            "seqid": int(res.seqid.num),
-                            "icode": res.seqid.icode.strip(),
-                            "resname": res.name,
-                            "atoms": atoms,
-                        }
-                    )
-        return residues
-    except ImportError:
-        return _load_residues_fallback(path)
-
-
-def _load_residues_fallback(path: Path) -> list[dict[str, Any]]:
-    """Read ordinary single-model PDB or atom_site mmCIF; fail on unsupported CIF."""
-    grouped: dict[tuple[str, int, str, str], dict[str, tuple[float, float, float]]] = {}
-    if path.suffix.lower() in {".cif", ".mmcif"}:
-        headers: list[str] = []
-        in_atom_loop = False
-        model: str | None = None
-        required = {"group_PDB", "type_symbol", "label_atom_id", "label_comp_id",
-                    "Cartn_x", "Cartn_y", "Cartn_z"}
-        for line in path.open(encoding="utf-8"):
-            line = line.strip()
-            if line == "loop_":
-                headers = []
-                in_atom_loop = False
-            elif line.startswith("_atom_site."):
-                headers.append(line.split()[0].removeprefix("_atom_site."))
-                in_atom_loop = True
-            elif line.startswith("_") or line == "#":
-                if in_atom_loop and line == "#":
-                    in_atom_loop = False
-            elif in_atom_loop and line:
-                if not required.issubset(headers):
-                    raise ValueError("mmCIF atom_site loop missing required fields")
-                # Predicted atom_site rows are ordinarily unquoted; shlex is
-                # ~10x slower than split. Keep the quoted-value path for CIFs
-                # with spaces in atom-site fields.
-                parts = shlex.split(line) if '"' in line or "'" in line else line.split()
-                if line.startswith(";") or len(parts) != len(headers):
-                    raise ValueError("unsupported multiline or malformed mmCIF atom_site row")
-                row = dict(zip(headers, parts))
-                if row["group_PDB"] != "ATOM":
-                    continue
-                if row["type_symbol"].upper() in {"H", "D"}:
-                    continue
-                if row.get("label_alt_id", ".") not in {".", "?", "A", "1"}:
-                    continue
-                current_model = row.get("pdbx_PDB_model_num", "1")
-                if model is None:
-                    model = current_model
-                if current_model != model:
-                    continue
-                resname = row["label_comp_id"]
-                if resname not in AA3_TO_1:
-                    continue
-                chain = row.get("auth_asym_id") or row.get("label_asym_id")
-                seq = row.get("auth_seq_id")
-                if not seq or seq in {"?", "."}:
-                    seq = row.get("label_seq_id")
-                if not chain or chain in {"?", "."} or not seq or seq in {"?", "."}:
-                    raise ValueError("mmCIF atom_site row lacks chain or residue number")
-                icode = row.get("pdbx_PDB_ins_code", "")
-                if icode in {"?", "."}:
-                    icode = ""
-                atom_name = row.get("auth_atom_id") or row["label_atom_id"]
-                xyz = tuple(float(row[f"Cartn_{axis}"]) for axis in "xyz")
-                grouped.setdefault((chain, int(seq), icode, resname), {}).setdefault(atom_name, xyz)
-    elif path.suffix.lower() in {".pdb", ".ent"}:
-        for line in path.open(encoding="utf-8"):
-            if line.startswith("ENDMDL"):
-                break
-            if not line.startswith("ATOM  "):
-                continue
-            atom_name = line[12:16].strip()
-            alt = line[16].strip()
-            resname = line[17:20].strip()
-            chain = line[21].strip() or "A"
-            if resname not in AA3_TO_1 or line[76:78].strip().upper() in {"H", "D"} or (alt and alt not in {"A", "1"}):
-                continue
-            seqid = int(line[22:26])
-            icode = line[26].strip()
-            xyz = (float(line[30:38]), float(line[38:46]), float(line[46:54]))
-            grouped.setdefault((chain, seqid, icode, resname), {}).setdefault(atom_name, xyz)
-    else:
-        raise ValueError(f"unsupported structure format: {path.suffix}")
-    if not grouped:
-        raise ValueError(f"no standard-protein atoms parsed from {path}")
-    return [
-        {"chain": chain, "seqid": seqid, "icode": icode, "resname": resname, "atoms": atoms}
-        for (chain, seqid, icode, resname), atoms in grouped.items()
-    ]
 
 
 def _is_donor(resname: str, atom: str) -> bool:
@@ -265,7 +180,18 @@ def extract_interface_interactions(
     Distance-only hydrogen-bond and salt-bridge hits are *candidates*, not verified
     bonding or affinity. Ring-centroid hits do not establish pi stacking geometry.
     """
-    residues = _load_residues(structure_path)
+    protein = read_protein_structure(structure_path)
+    heavy = protein[struc.filter_heavy(protein)]
+    residues = [
+        dict(
+            chain=str(res.chain_id[0]),
+            seqid=int(res.res_id[0]),
+            icode=str(res.ins_code[0]),
+            resname=str(res.res_name[0]),
+            atoms={str(name): tuple(float(x) for x in xyz) for name, xyz in zip(res.atom_name, res.coord)},
+        )
+        for res in struc.residue_iter(heavy)
+    ]
     b_set = {str(c) for c in binder_chains}
     t_set = {str(c) for c in target_chains}
     if not b_set or not t_set or b_set & t_set:
@@ -277,9 +203,12 @@ def extract_interface_interactions(
     targets = [r for r in residues if r["chain"] in t_set]
 
     cutoffs = {
-        "contact": contact_cutoff, "hbond": hbond_cutoff,
-        "salt_bridge": salt_bridge_cutoff, "pi_stacking": pi_stacking_cutoff,
-        "cation_pi": cation_pi_cutoff, "hydrophobic": hydrophobic_cutoff,
+        "contact": contact_cutoff,
+        "hbond": hbond_cutoff,
+        "salt_bridge": salt_bridge_cutoff,
+        "pi_stacking": pi_stacking_cutoff,
+        "cation_pi": cation_pi_cutoff,
+        "hydrophobic": hydrophobic_cutoff,
     }
     if any(not math.isfinite(v) or v <= 0 for v in cutoffs.values()):
         raise ValueError("interaction cutoffs must be positive finite distances")
@@ -311,7 +240,9 @@ def extract_interface_interactions(
         cell = tuple(math.floor(v / cell_width) for v in b["center"])
         nearby = (
             t
-            for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)
+            for dx in (-1, 0, 1)
+            for dy in (-1, 0, 1)
+            for dz in (-1, 0, 1)
             for t in grid.get((cell[0] + dx, cell[1] + dy, cell[2] + dz), ())
         )
         for t in nearby:
@@ -423,13 +354,7 @@ def extract_interface_interactions(
         "cation_pi": cation_pi,
         "hydrophobic": hydrophobic,
     }
-    tokens = sorted(
-        {
-            f"{kind}:{item['pair']}"
-            for kind, items in interactions.items()
-            for item in items
-        }
-    )
+    tokens = sorted({f"{kind}:{item['pair']}" for kind, items in interactions.items() for item in items})
     b_chains = ",".join(sorted(b_set))
     t_chains = ",".join(sorted(t_set))
     lines = [f"[INTERFACE_INTERACTIONS {b_chains}->{t_chains}]"]
@@ -453,6 +378,7 @@ def extract_interface_interactions(
     lines.append("summary: " + summary)
     return {
         "method": "static-distance-heuristics-v1",
+        "structure_reader": dict(STRUCTURE_READER),
         "limitations": "No hydrogen angles/protonation/ring orientation, solvent or confidence gating; geometry candidates only.",
         "binder_chains": sorted(b_set),
         "target_chains": sorted(t_set),
@@ -463,32 +389,5 @@ def extract_interface_interactions(
         "interactions": interactions,
         "tokens": tokens,
         "summary": summary,
-        "text": "\n".join(lines),
-    }
-
-
-def diff_interactions(parent_profile: dict[str, Any], child_profile: dict[str, Any]) -> dict[str, Any]:
-    """Compare geometric contact tokens; requires aligned chain and residue numbering."""
-    for key in ("binder_chains", "target_chains"):
-        if parent_profile.get(key) != child_profile.get(key):
-            raise ValueError(f"cannot compare profiles with different {key}")
-    if parent_profile.get("cutoffs") != child_profile.get("cutoffs"):
-        raise ValueError("cannot compare profiles with different cutoffs")
-    p_tokens = set(parent_profile.get("tokens") or [])
-    c_tokens = set(child_profile.get("tokens") or [])
-    gained = sorted(c_tokens - p_tokens)
-    lost = sorted(p_tokens - c_tokens)
-    retained = sorted(p_tokens & c_tokens)
-    lines = ["[INTERACTION_DELTA]"]
-    if gained:
-        lines.append("gained: " + ", ".join("+" + t for t in gained))
-    if lost:
-        lines.append("lost: " + ", ".join("-" + t for t in lost))
-    if not gained and not lost:
-        lines.append("unchanged: same residue-pair geometry candidates at these cutoffs")
-    return {
-        "gained": gained,
-        "lost": lost,
-        "retained_count": len(retained),
         "text": "\n".join(lines),
     }

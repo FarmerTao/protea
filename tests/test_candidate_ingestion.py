@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.test_synthesis_budget import make_backend
+from tests.backend_fixtures import make_backend
 
 try:
     from opendde_harness.plugin.protein_design.core.contracts import Candidate
@@ -41,14 +41,17 @@ def ingest(tmp_path, monkeypatch, parent, children):
 
         monkeypatch.setattr(h_mod, "protocol_id", lambda cfg: "fixture")
     b, _, _ = make_backend(tmp_path)
+    from unittest.mock import AsyncMock
+
+    b.extract_conversation = AsyncMock(return_value={"status": "completed"})
     saved = {}
 
     def rpc(op, args=None, **kw):
-        if op == "get":
+        if op == "observation_get":
             return saved.get(args["id"])
-        if op == "remember":
-            saved[args["case"]["id"]] = copy.deepcopy(args["case"])
-            return dict(id=args["case"]["id"])
+        if op == "observation_record":
+            saved[args["observation"]["id"]] = copy.deepcopy(args["observation"])
+            return dict(id=args["observation"]["id"])
         raise AssertionError(op)
 
     b._rpc = rpc

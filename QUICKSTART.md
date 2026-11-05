@@ -1,112 +1,84 @@
-# Protein Memory — 快速开始
+# Quick start
 
-核对日期：2026-11-03。本页与当前源码布局对齐；更完整的说明见 [README.md](README.md) 与 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。旧版 EverOS / Laya / 证据图导出说明见 [docs/archive/](docs/archive/)。
+Install the project using the [README](README.md#install-from-source). The examples
+below use the canonical AgentCase client. Start with a fresh memory bank.
 
-## 安装
-
-```bash
-# 在仓库根目录
-uv sync
-# 或：pip install -e ".[structures,mcp]"
-
-# 冒烟
-protein-memory --help
-python -c "from protein_memory import ProteinMemory; from protein_memory.integrations.harness import make_backend"
-```
-
-可选系统工具（仅序列 / 结构检索需要）：
+## Offline observation example
 
 ```bash
-# conda 或发行版包管理器安装 mmseqs2、foldseek
-# 也可通过环境变量指定二进制：
-#   export PROTEIN_MEMORY_MMSEQS=/path/to/mmseqs
-#   export PROTEIN_MEMORY_FOLDSEEK=/path/to/foldseek
+uv run python examples/basic_usage.py
 ```
 
-依赖来自 `pyproject.toml`：`protea-mv2`（`./vendor/protea-mv2`）与 `fastembed`。以锁定文件 / editable 安装为准，不要再按旧文档零散加包。
+This creates and reopens a temporary MV2 archive with synthetic observations and
+a fixture embedder. It demonstrates persistence and identity isolation, not
+semantic or biological quality.
 
-## 5 分钟用法
+## Connect to a running service
 
-```python
-from pathlib import Path
-from protein_memory import ProteinMemory
+Start the service as shown in the [README](README.md#run-the-service), then set:
 
-with ProteinMemory(Path("./my_first_memory"), owner_type="agent", owner_id="designer") as mem:
-    case_id = mem.add_case({
-        "description": "IL6 antibody with improved affinity",
-        "target": "IL6",
-        "protocol": "af2-v1",
-        "sequence": "EVQLVESGGGLVQPGGSLRLSCAASGFTFSSYAMSWVRQAPGKGLEWVS",
-        "parent_sequence": "EVQLVESGGGLVQPGGSLRLSCAASGFTFSSYAMSWVRQAPGKGLEWVS",
-        "child_sequence": "EVQLVESGGGLVQPGGSLRLSCAASGFTFSSYAMSWVRQAPGKGLEWVS",
-        "outcome": {"affinity_improvement": 2.5, "success": True},
-    })
-    print("case:", case_id)
-
-    for hit in mem.search_by_text("improve IL6 binding", top_k=5, target="IL6"):
-        print(hit["case_id"], hit["score"])
-
-    # 需要本机 mmseqs：
-    # for hit in mem.search_by_sequence("EVQLVESGGGLVQPGGSLRLSCAASG", top_k=5, min_identity=0.7):
-    #     print(hit["case_id"], hit["identity"])
+```bash
+export PROTEA_URL=http://127.0.0.1:18805
+export PROTEA_TOKEN_FILE=.runtime/token
+export PROTEA_PROJECT=demo
+export PROTEA_AGENT_ID=designer
+export PROTEA_USER_ID=researcher
+uv run python examples/client_usage.py --target target-name --query 'Recorded failures'
 ```
 
-完整可运行示例：`python examples/basic_usage.py`。
+`PROTEA_*` binds the standalone Python client. `PROTEIN_MEMORY_*` configures local
+embedding and native-tool execution; they are different boundaries.
 
-## 常见场景（现行 API）
+## Extract experiences with the host provider
 
-### 文本 / 多模态检索
+The provider must implement async `chat(**request)` and return the host response
+contract, including content/tool calls and a finish reason. Extraction reuses the
+host model and does not load credentials or silently choose another model.
 
 ```python
-hits = mem.search_by_text("improve binding affinity", top_k=10, mode="sem", target="IL6")
-hits = mem.search_multi_modal(
-    text="improve IL6 binding",
-    sequence="EVQLVESGGGLVQPGGSLRLSCAASG",
-    top_k=10,
-    target="IL6",
-    protocol="af2-v1",
+from protein_memory import ProteaClient
+
+client = ProteaClient.from_env()
+# In your async host code, using its actual recorded conversation/tool messages:
+result = await client.extract_conversation(
+    session_id="run-001", messages=recorded_messages,
+    provider=host_provider, model=host_model,
+    metadata={"is_final": True},
 )
 ```
 
-### 结构检索（需要 Foldseek；必须显式 chain_roles）
+Protein tool outputs carry an explicit `protein_artifacts` manifest. See the
+[complete contract](docs/UNIFIED_AGENT_CASE.md) before constructing one; model
+prose and guessed file paths are not accepted as artifact evidence. Finalize a
+session explicitly to extract its retained tail. Failed extraction jobs remain
+visible and are not automatically retried.
+
+## Retrieve canonical cases and skills
 
 ```python
-hits = mem.search_by_structure(
-    Path("query.pdb"),
-    top_k=10,
-    min_interface_score=0.5,
-    chain_roles={"A": "antigen", "B": "binder"},
-    target="IL6",
-    protocol="af2-v1",
+hits = client.recall(
+    query="Prior failures under these constraints", mode="multi_modal",
+    target="target-name", protocol="host-evaluator-version",
+    sequence="ACDEFGHIK", conditions={"design_type": "minibinder"},
+    include_skills=True, top_k=5,
 )
+for hit in hits:
+    print(hit["memory_type"], hit["content"])
+    full_record = client.get(hit["case_id"])
 ```
 
-### Chain-of-Evidence / 技能适用性
+Use the actual target, protocol, full conditions and sequence from the current
+task. Protein skills require a biological source-case match and exact supplied
+conditions. An empty result is valid. Structure queries also require an allowed
+`structure_path` and explicit `chain_roles`.
 
-```python
-skills = mem.get_validated_skills({
-    "parent_sequence": "EVQLVESGGGLVQPGGSLRLSCAASGFTFSSYAMSWVRQAP",
-    "target": "IL6",
-})
-for skill in skills:
-    print(skill["name"], skill["evidence_level"], skill["applicability_rate"])
-```
+## Harness and MCP
 
-技能证据链（已发布 skill）：
+The plugin manifest is `opendde-harness-plugin.toml`; its backend factory remains
+`protein_memory.integrations.harness:make_backend`. The host owns evaluator
+protocol identity and binds the active model to the backend.
 
-```python
-mem.get_evidence_chain("skill_id_here")  # → source_case_ids
-```
-
-### 本地 RPC
-
-见 README「Local RPC Service」：`python -m protein_memory.server ...`，客户端 `protein_memory.client.ProteaClient`。
-
-Harness 插件 factory：`protein_memory.integrations.harness:make_backend`（见仓库根目录 `opendde-harness-plugin.toml`）。
-
-## 下一步
-
-- [README.md](README.md) — 安装、冒烟、架构树
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 存储 / Cluster / Dream / 接入
-- [docs/README.md](docs/README.md) — 文档索引
-- [examples/basic_usage.py](examples/basic_usage.py) — 可运行示例
+For MCP, use `uv run python -m protein_memory.mcp.server --help`. The server binds
+identity from configuration and exposes read/consult tools, not extraction
+commit operations. See [architecture](docs/ARCHITECTURE.md#interfaces) for the
+public boundaries and [operations](docs/LEARNING_RECOVERY.md) for failed jobs.

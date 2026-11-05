@@ -1,12 +1,8 @@
-# scripts/
+# Maintenance commands
 
-Operational helpers for Protein Memory.
+- `check_repository.py`: source inventory, internal imports, documentation links,
+  package versions and source provenance; `--write-manifest` refreshes the inventory.
+- `check_distribution.py dist`: inspect the built wheel and source distribution
+  for source fidelity, required licenses and bundled native source.
 
-`continuous.sh` was removed during the Protea consolidation. Day-to-day entry
-points are:
-
-- `protein-memory` / `python -m protein_memory.server` — local RPC service
-- `.venv/bin/pytest` — regression tests
-
-Add new maintainer scripts here only when they are referenced from the project
-README and kept in sync with the current package layout.
+Run the shared commands through the root Makefile; see [Contributing](../CONTRIBUTING.md).

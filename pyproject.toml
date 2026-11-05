@@ -1,25 +1,32 @@
 [project]
 name = "protein-memory"
-version = "0.3.0"
+version = "0.5.0"
 description = "Local MV2 protein memory with scoped evidence and Harness integration"
 readme = "README.md"
-requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "licenses/everalgo/LICENSE"]
+keywords = ["agent-memory", "protein-design", "evidence", "retrieval"]
+requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastembed==0.9.1",
-    "protea-mv2==2.0.160+protea.1",
+    "biotite==2.0.0",
+    "pydantic>=2.12,<3",
+    "httpx>=0.27,<1",
+    "asgiref>=3.8,<4",
+    "tiktoken>=0.9,<1",
+    "protea-mv2==2.0.160+protea.2",
 ]
 
 [project.scripts]
 protein-memory = "protein_memory.server:main"
 
 [project.optional-dependencies]
-structures = ["gemmi>=0.6,<1"]
 mcp = [
     "mcp>=1.27,<2",
 ]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [dependency-groups]
@@ -27,12 +34,15 @@ dev = [
     "fastapi>=0.115,<1",
     "httpx>=0.27,<1",
     "pytest>=9.1.1",
+    "pytest-asyncio>=0.24,<2",
     "ruff>=0.16.7",
+    "maturin==1.9.6",
 ]
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py312"
 line-length = 120
+extend-exclude = ["src/native", "tests/archive"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
@@ -42,14 +52,23 @@ ignore = ["E501"]
 testpaths = ["tests"]
 pythonpath = ["."]
 norecursedirs = ["tests/archive"]
+# Async extraction tests are marked explicitly; strict mode keeps typos visible.
+asyncio_mode = "strict"
 
 [tool.hatch.metadata]
 allow-direct-references = true
 
-[tool.hatch.build]
-# vendor/ holds the protea-mv2 fork plus ~1 GB of offline build inputs; it is its own package.
-exclude = ["vendor"]
+[tool.hatch.build.targets.wheel]
+packages = ["src/protein_memory"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/.github", "/src", "/tests", "/examples", "/scripts", "/docs", "/licenses", "/README.md", "/QUICKSTART.md", "/CONTRIBUTING.md", "/LICENSE", "/NOTICE", "/THIRD_PARTY_NOTICES.md", "/Makefile", "/.python-version", "/opendde-harness-plugin.toml", "/pyproject.toml", "/uv.lock"]
+exclude = ["**/__pycache__", "**/*.pyc", "**/.venv*", "**/.pytest_cache", "**/.ruff_cache", "**/target", "**/cargo-vendor", "**/dist", "**/build", "/docs/archive", "/tests/archive", "/src/native/mv2/bindings/python/examples/dataset", "/src/native/mv2/bindings/python/amazon.pdf"]
 
 [tool.uv.sources]
-# Offline fork without capacity tiers, tickets or telemetry; see vendor/protea-mv2/NOTICE.
-protea-mv2 = { path = "vendor/protea-mv2" }
+# Offline fork without capacity tiers, tickets or telemetry; see src/native/mv2/NOTICE.
+protea-mv2 = { path = "src/native/mv2" }
+
+[tool.uv]
+# Keep the numerical runtime used for the Python 3.12 compatibility validation.
+constraint-dependencies = ["numpy==2.2.6", "onnxruntime==1.23.2", "tokenizers==0.23.3"]

@@ -1,0 +1,1130 @@
+{
+  "schema": "retrieval-golden-v1",
+  "provenance": "Agent-authored synthetic regression fixtures with explicit relevance rationales; not experimental protein evidence or human-validated production judgments. Case IDs are opaque digests; relevance labels are never embedded.",
+  "cases": [
+    {
+      "id": "case-81e43e9fe9c3c1b9a28548e8",
+      "case_kind": "protein_design",
+      "target": "IL6",
+      "protocol": "computational binder screening",
+      "title": "Buried polar residue repair",
+      "description": "IL6 (interleukin six) binder design. Replace an unsatisfied buried asparagine with alanine to remove a polar group from the hydrophobic core.",
+      "outcome": {
+        "objective": 0.8,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": true,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "N53A"
+      ],
+      "task_id": "run-20261104-0-0",
+      "candidate_id": "candidate-0000",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-0-0",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-0-0"
+      }
+    },
+    {
+      "id": "case-99ee009ec62f3103192827bb",
+      "case_kind": "protein_design",
+      "target": "IL6",
+      "protocol": "computational binder screening",
+      "title": "Interface charge reversal",
+      "description": "IL6 (interleukin six) binder design. Replace an interface lysine with glutamate to reverse charge near a positively charged target patch.",
+      "outcome": {
+        "objective": 0.9,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": false,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "K42E"
+      ],
+      "task_id": "run-20261104-0-1",
+      "candidate_id": "candidate-0001",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-0-1",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-1-0"
+      }
+    },
+    {
+      "id": "case-87841115259c858a35d8f34c",
+      "case_kind": "protein_design",
+      "target": "IL6",
+      "protocol": "computational binder screening",
+      "title": "Aromatic hotspot packing",
+      "description": "IL6 (interleukin six) binder design. Replace a small interface alanine with tyrosine to fill a pocket and improve aromatic packing at the hotspot.",
+      "outcome": {
+        "objective": 1.0,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": true,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "A58Y"
+      ],
+      "task_id": "run-20261104-0-2",
+      "candidate_id": "candidate-0002",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-0-2",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-2-0"
+      }
+    },
+    {
+      "id": "case-5fe770e565ae496415b21cc3",
+      "case_kind": "protein_design",
+      "target": "IL6",
+      "protocol": "computational binder screening",
+      "title": "Loop shortening",
+      "description": "IL6 (interleukin six) binder design. Delete two residues from the flexible CDR3 loop to reduce steric clashes with the target surface.",
+      "outcome": {
+        "objective": 1.1,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": false,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "CDR3 deletion"
+      ],
+      "task_id": "run-20261104-0-3",
+      "candidate_id": "candidate-0003",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-0-3",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-3-0"
+      }
+    },
+    {
+      "id": "case-4979cc980120df339cb137c4",
+      "case_kind": "protein_design",
+      "target": "IL6",
+      "protocol": "computational binder screening",
+      "title": "Scaffold disulfide stabilization",
+      "description": "IL6 (interleukin six) binder design. Introduce a paired cysteine substitution to form a scaffold disulfide and constrain framework flexibility.",
+      "outcome": {
+        "objective": 1.2,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": true,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "S22C; T92C"
+      ],
+      "task_id": "run-20261104-0-4",
+      "candidate_id": "candidate-0004",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-0-4",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-4-0"
+      }
+    },
+    {
+      "id": "case-0bf93f2e944246ef16885e8d",
+      "case_kind": "protein_design",
+      "target": "IL6",
+      "protocol": "computational binder screening",
+      "title": "Glycosylation motif removal",
+      "description": "IL6 (interleukin six) binder design. Replace asparagine in an N-linked glycosylation sequon to remove a potential glycan attachment site.",
+      "outcome": {
+        "objective": 1.3,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": false,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "N75Q"
+      ],
+      "task_id": "run-20261104-0-5",
+      "candidate_id": "candidate-0005",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-0-5",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-5-0"
+      }
+    },
+    {
+      "id": "case-5cc7628d77fac4784e6c8faf",
+      "case_kind": "protein_design",
+      "target": "TNF",
+      "protocol": "computational binder screening",
+      "title": "Buried polar residue repair",
+      "description": "TNF (tumor necrosis factor) binder design. Replace an unsatisfied buried asparagine with alanine to remove a polar group from the hydrophobic core.",
+      "outcome": {
+        "objective": 0.83,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": true,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "N53A"
+      ],
+      "task_id": "run-20261104-1-0",
+      "candidate_id": "candidate-0006",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-1-0",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-0-1"
+      }
+    },
+    {
+      "id": "case-99574370d18cbd60212838bd",
+      "case_kind": "protein_design",
+      "target": "TNF",
+      "protocol": "computational binder screening",
+      "title": "Interface charge reversal",
+      "description": "TNF (tumor necrosis factor) binder design. Replace an interface lysine with glutamate to reverse charge near a positively charged target patch.",
+      "outcome": {
+        "objective": 0.93,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": false,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "K42E"
+      ],
+      "task_id": "run-20261104-1-1",
+      "candidate_id": "candidate-0007",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-1-1",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-1-1"
+      }
+    },
+    {
+      "id": "case-e2d11de84d8923dd19a87838",
+      "case_kind": "protein_design",
+      "target": "TNF",
+      "protocol": "computational binder screening",
+      "title": "Aromatic hotspot packing",
+      "description": "TNF (tumor necrosis factor) binder design. Replace a small interface alanine with tyrosine to fill a pocket and improve aromatic packing at the hotspot.",
+      "outcome": {
+        "objective": 1.03,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": true,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "A58Y"
+      ],
+      "task_id": "run-20261104-1-2",
+      "candidate_id": "candidate-0008",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-1-2",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-2-1"
+      }
+    },
+    {
+      "id": "case-5c479c190186dcf4869ac5b6",
+      "case_kind": "protein_design",
+      "target": "TNF",
+      "protocol": "computational binder screening",
+      "title": "Loop shortening",
+      "description": "TNF (tumor necrosis factor) binder design. Delete two residues from the flexible CDR3 loop to reduce steric clashes with the target surface.",
+      "outcome": {
+        "objective": 1.13,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": false,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "CDR3 deletion"
+      ],
+      "task_id": "run-20261104-1-3",
+      "candidate_id": "candidate-0009",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-1-3",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-3-1"
+      }
+    },
+    {
+      "id": "case-5ed9bc142a2d0444d32750e9",
+      "case_kind": "protein_design",
+      "target": "TNF",
+      "protocol": "computational binder screening",
+      "title": "Scaffold disulfide stabilization",
+      "description": "TNF (tumor necrosis factor) binder design. Introduce a paired cysteine substitution to form a scaffold disulfide and constrain framework flexibility.",
+      "outcome": {
+        "objective": 1.23,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": true,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "S22C; T92C"
+      ],
+      "task_id": "run-20261104-1-4",
+      "candidate_id": "candidate-0010",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-1-4",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-4-1"
+      }
+    },
+    {
+      "id": "case-d22fe7c485348853692837ee",
+      "case_kind": "protein_design",
+      "target": "TNF",
+      "protocol": "computational binder screening",
+      "title": "Glycosylation motif removal",
+      "description": "TNF (tumor necrosis factor) binder design. Replace asparagine in an N-linked glycosylation sequon to remove a potential glycan attachment site.",
+      "outcome": {
+        "objective": 1.33,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": false,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "N75Q"
+      ],
+      "task_id": "run-20261104-1-5",
+      "candidate_id": "candidate-0011",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-1-5",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-5-1"
+      }
+    },
+    {
+      "id": "case-6acf239a135918cc8d26e927",
+      "case_kind": "protein_design",
+      "target": "EGFR",
+      "protocol": "computational binder screening",
+      "title": "Buried polar residue repair",
+      "description": "EGFR (epidermal growth factor receptor) binder design. Replace an unsatisfied buried asparagine with alanine to remove a polar group from the hydrophobic core.",
+      "outcome": {
+        "objective": 0.86,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": true,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "N53A"
+      ],
+      "task_id": "run-20261104-2-0",
+      "candidate_id": "candidate-0012",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-2-0",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-0-2"
+      }
+    },
+    {
+      "id": "case-73c27ea406d0c1eb4cc4c942",
+      "case_kind": "protein_design",
+      "target": "EGFR",
+      "protocol": "computational binder screening",
+      "title": "Interface charge reversal",
+      "description": "EGFR (epidermal growth factor receptor) binder design. Replace an interface lysine with glutamate to reverse charge near a positively charged target patch.",
+      "outcome": {
+        "objective": 0.96,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": false,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "K42E"
+      ],
+      "task_id": "run-20261104-2-1",
+      "candidate_id": "candidate-0013",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-2-1",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-1-2"
+      }
+    },
+    {
+      "id": "case-26c32f065449a1bc92e1efb2",
+      "case_kind": "protein_design",
+      "target": "EGFR",
+      "protocol": "computational binder screening",
+      "title": "Aromatic hotspot packing",
+      "description": "EGFR (epidermal growth factor receptor) binder design. Replace a small interface alanine with tyrosine to fill a pocket and improve aromatic packing at the hotspot.",
+      "outcome": {
+        "objective": 1.06,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": true,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "A58Y"
+      ],
+      "task_id": "run-20261104-2-2",
+      "candidate_id": "candidate-0014",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-2-2",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-2-2"
+      }
+    },
+    {
+      "id": "case-1efa65c794fbe58c4b759483",
+      "case_kind": "protein_design",
+      "target": "EGFR",
+      "protocol": "computational binder screening",
+      "title": "Loop shortening",
+      "description": "EGFR (epidermal growth factor receptor) binder design. Delete two residues from the flexible CDR3 loop to reduce steric clashes with the target surface.",
+      "outcome": {
+        "objective": 1.16,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": false,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "CDR3 deletion"
+      ],
+      "task_id": "run-20261104-2-3",
+      "candidate_id": "candidate-0015",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-2-3",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-3-2"
+      }
+    },
+    {
+      "id": "case-c9e0f912d464960bbea6aea4",
+      "case_kind": "protein_design",
+      "target": "EGFR",
+      "protocol": "computational binder screening",
+      "title": "Scaffold disulfide stabilization",
+      "description": "EGFR (epidermal growth factor receptor) binder design. Introduce a paired cysteine substitution to form a scaffold disulfide and constrain framework flexibility.",
+      "outcome": {
+        "objective": 1.26,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": true,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "S22C; T92C"
+      ],
+      "task_id": "run-20261104-2-4",
+      "candidate_id": "candidate-0016",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-2-4",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-4-2"
+      }
+    },
+    {
+      "id": "case-dcd829a3a5ba3991ebda2126",
+      "case_kind": "protein_design",
+      "target": "EGFR",
+      "protocol": "computational binder screening",
+      "title": "Glycosylation motif removal",
+      "description": "EGFR (epidermal growth factor receptor) binder design. Replace asparagine in an N-linked glycosylation sequon to remove a potential glycan attachment site.",
+      "outcome": {
+        "objective": 1.36,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": false,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "N75Q"
+      ],
+      "task_id": "run-20261104-2-5",
+      "candidate_id": "candidate-0017",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-2-5",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-5-2"
+      }
+    },
+    {
+      "id": "case-6c5119608de2b6c31b002762",
+      "case_kind": "protein_design",
+      "target": "PD1",
+      "protocol": "computational binder screening",
+      "title": "Buried polar residue repair",
+      "description": "PD1 (programmed cell death protein one) binder design. Replace an unsatisfied buried asparagine with alanine to remove a polar group from the hydrophobic core.",
+      "outcome": {
+        "objective": 0.89,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": true,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "N53A"
+      ],
+      "task_id": "run-20261104-3-0",
+      "candidate_id": "candidate-0018",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-3-0",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-0-3"
+      }
+    },
+    {
+      "id": "case-3be2914744b902d400831225",
+      "case_kind": "protein_design",
+      "target": "PD1",
+      "protocol": "computational binder screening",
+      "title": "Interface charge reversal",
+      "description": "PD1 (programmed cell death protein one) binder design. Replace an interface lysine with glutamate to reverse charge near a positively charged target patch.",
+      "outcome": {
+        "objective": 0.99,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": false,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "K42E"
+      ],
+      "task_id": "run-20261104-3-1",
+      "candidate_id": "candidate-0019",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-3-1",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-1-3"
+      }
+    },
+    {
+      "id": "case-72110ec17668bfc7c86109a2",
+      "case_kind": "protein_design",
+      "target": "PD1",
+      "protocol": "computational binder screening",
+      "title": "Aromatic hotspot packing",
+      "description": "PD1 (programmed cell death protein one) binder design. Replace a small interface alanine with tyrosine to fill a pocket and improve aromatic packing at the hotspot.",
+      "outcome": {
+        "objective": 1.09,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": true,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "A58Y"
+      ],
+      "task_id": "run-20261104-3-2",
+      "candidate_id": "candidate-0020",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-3-2",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-2-3"
+      }
+    },
+    {
+      "id": "case-d0b7f85422d9dca696079f59",
+      "case_kind": "protein_design",
+      "target": "PD1",
+      "protocol": "computational binder screening",
+      "title": "Loop shortening",
+      "description": "PD1 (programmed cell death protein one) binder design. Delete two residues from the flexible CDR3 loop to reduce steric clashes with the target surface.",
+      "outcome": {
+        "objective": 1.19,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": false,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "CDR3 deletion"
+      ],
+      "task_id": "run-20261104-3-3",
+      "candidate_id": "candidate-0021",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-3-3",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-3-3"
+      }
+    },
+    {
+      "id": "case-35891098a3aa8a412d5a26b6",
+      "case_kind": "protein_design",
+      "target": "PD1",
+      "protocol": "computational binder screening",
+      "title": "Scaffold disulfide stabilization",
+      "description": "PD1 (programmed cell death protein one) binder design. Introduce a paired cysteine substitution to form a scaffold disulfide and constrain framework flexibility.",
+      "outcome": {
+        "objective": 1.29,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": true,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "S22C; T92C"
+      ],
+      "task_id": "run-20261104-3-4",
+      "candidate_id": "candidate-0022",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-3-4",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-4-3"
+      }
+    },
+    {
+      "id": "case-c313a3b9035e30140ca36447",
+      "case_kind": "protein_design",
+      "target": "PD1",
+      "protocol": "computational binder screening",
+      "title": "Glycosylation motif removal",
+      "description": "PD1 (programmed cell death protein one) binder design. Replace asparagine in an N-linked glycosylation sequon to remove a potential glycan attachment site.",
+      "outcome": {
+        "objective": 1.39,
+        "objective_key": "interface_loss",
+        "direction": "lower",
+        "gate_passed": false,
+        "scoring_status": "recorded"
+      },
+      "edits_1based": [
+        "N75Q"
+      ],
+      "task_id": "run-20261104-3-5",
+      "candidate_id": "candidate-0023",
+      "namespace": {
+        "owner_type": "agent",
+        "owner_id": "golden"
+      },
+      "metadata": {
+        "trace_id": "trace-3-5",
+        "scheduler_state": "completed",
+        "provider": "local",
+        "request_id": "call-5-3"
+      }
+    }
+  ],
+  "queries": [
+    {
+      "id": "q-il6-polar",
+      "query": "IL6 binder: fix unsatisfied core polarity",
+      "relevant_ids": [
+        "case-81e43e9fe9c3c1b9a28548e8"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the IL6 buried polar residue repair case matches both target and intervention."
+    },
+    {
+      "id": "q-il6-charge",
+      "query": "IL6 binder: reverse the positive charge at the binding interface",
+      "relevant_ids": [
+        "case-99ee009ec62f3103192827bb"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the IL6 interface charge reversal case matches both target and intervention."
+    },
+    {
+      "id": "q-il6-aromatic",
+      "query": "IL6 binder: fill the hotspot cavity using a bulky aromatic side chain",
+      "relevant_ids": [
+        "case-87841115259c858a35d8f34c"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the IL6 aromatic hotspot packing case matches both target and intervention."
+    },
+    {
+      "id": "q-il6-loop",
+      "query": "IL6 binder: shorten the flexible loop that collides with the antigen",
+      "relevant_ids": [
+        "case-5fe770e565ae496415b21cc3"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the IL6 loop shortening case matches both target and intervention."
+    },
+    {
+      "id": "q-il6-disulfide",
+      "query": "IL6 binder: stabilize the framework with a pair of cysteines",
+      "relevant_ids": [
+        "case-4979cc980120df339cb137c4"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the IL6 scaffold disulfide stabilization case matches both target and intervention."
+    },
+    {
+      "id": "q-il6-glycan",
+      "query": "IL6 binder: remove the asparagine glycan attachment sequon",
+      "relevant_ids": [
+        "case-0bf93f2e944246ef16885e8d"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the IL6 glycosylation motif removal case matches both target and intervention."
+    },
+    {
+      "id": "q-tnf-polar",
+      "query": "TNF binder: fix unsatisfied core polarity",
+      "relevant_ids": [
+        "case-5cc7628d77fac4784e6c8faf"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the TNF buried polar residue repair case matches both target and intervention."
+    },
+    {
+      "id": "q-tnf-charge",
+      "query": "TNF binder: reverse the positive charge at the binding interface",
+      "relevant_ids": [
+        "case-99574370d18cbd60212838bd"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the TNF interface charge reversal case matches both target and intervention."
+    },
+    {
+      "id": "q-tnf-aromatic",
+      "query": "TNF binder: fill the hotspot cavity using a bulky aromatic side chain",
+      "relevant_ids": [
+        "case-e2d11de84d8923dd19a87838"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the TNF aromatic hotspot packing case matches both target and intervention."
+    },
+    {
+      "id": "q-tnf-loop",
+      "query": "TNF binder: shorten the flexible loop that collides with the antigen",
+      "relevant_ids": [
+        "case-5c479c190186dcf4869ac5b6"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the TNF loop shortening case matches both target and intervention."
+    },
+    {
+      "id": "q-tnf-disulfide",
+      "query": "TNF binder: stabilize the framework with a pair of cysteines",
+      "relevant_ids": [
+        "case-5ed9bc142a2d0444d32750e9"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the TNF scaffold disulfide stabilization case matches both target and intervention."
+    },
+    {
+      "id": "q-tnf-glycan",
+      "query": "TNF binder: remove the asparagine glycan attachment sequon",
+      "relevant_ids": [
+        "case-d22fe7c485348853692837ee"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the TNF glycosylation motif removal case matches both target and intervention."
+    },
+    {
+      "id": "q-egfr-polar",
+      "query": "EGFR binder: fix unsatisfied core polarity",
+      "relevant_ids": [
+        "case-6acf239a135918cc8d26e927"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the EGFR buried polar residue repair case matches both target and intervention."
+    },
+    {
+      "id": "q-egfr-charge",
+      "query": "EGFR binder: reverse the positive charge at the binding interface",
+      "relevant_ids": [
+        "case-73c27ea406d0c1eb4cc4c942"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the EGFR interface charge reversal case matches both target and intervention."
+    },
+    {
+      "id": "q-egfr-aromatic",
+      "query": "EGFR binder: fill the hotspot cavity using a bulky aromatic side chain",
+      "relevant_ids": [
+        "case-26c32f065449a1bc92e1efb2"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the EGFR aromatic hotspot packing case matches both target and intervention."
+    },
+    {
+      "id": "q-egfr-loop",
+      "query": "EGFR binder: shorten the flexible loop that collides with the antigen",
+      "relevant_ids": [
+        "case-1efa65c794fbe58c4b759483"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the EGFR loop shortening case matches both target and intervention."
+    },
+    {
+      "id": "q-egfr-disulfide",
+      "query": "EGFR binder: stabilize the framework with a pair of cysteines",
+      "relevant_ids": [
+        "case-c9e0f912d464960bbea6aea4"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the EGFR scaffold disulfide stabilization case matches both target and intervention."
+    },
+    {
+      "id": "q-egfr-glycan",
+      "query": "EGFR binder: remove the asparagine glycan attachment sequon",
+      "relevant_ids": [
+        "case-dcd829a3a5ba3991ebda2126"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the EGFR glycosylation motif removal case matches both target and intervention."
+    },
+    {
+      "id": "q-pd1-polar",
+      "query": "PD1 binder: fix unsatisfied core polarity",
+      "relevant_ids": [
+        "case-6c5119608de2b6c31b002762"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the PD1 buried polar residue repair case matches both target and intervention."
+    },
+    {
+      "id": "q-pd1-charge",
+      "query": "PD1 binder: reverse the positive charge at the binding interface",
+      "relevant_ids": [
+        "case-3be2914744b902d400831225"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the PD1 interface charge reversal case matches both target and intervention."
+    },
+    {
+      "id": "q-pd1-aromatic",
+      "query": "PD1 binder: fill the hotspot cavity using a bulky aromatic side chain",
+      "relevant_ids": [
+        "case-72110ec17668bfc7c86109a2"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the PD1 aromatic hotspot packing case matches both target and intervention."
+    },
+    {
+      "id": "q-pd1-loop",
+      "query": "PD1 binder: shorten the flexible loop that collides with the antigen",
+      "relevant_ids": [
+        "case-d0b7f85422d9dca696079f59"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the PD1 loop shortening case matches both target and intervention."
+    },
+    {
+      "id": "q-pd1-disulfide",
+      "query": "PD1 binder: stabilize the framework with a pair of cysteines",
+      "relevant_ids": [
+        "case-35891098a3aa8a412d5a26b6"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the PD1 scaffold disulfide stabilization case matches both target and intervention."
+    },
+    {
+      "id": "q-pd1-glycan",
+      "query": "PD1 binder: remove the asparagine glycan attachment sequon",
+      "relevant_ids": [
+        "case-c313a3b9035e30140ca36447"
+      ],
+      "category": "target_and_action",
+      "rationale": "Only the PD1 glycosylation motif removal case matches both target and intervention."
+    },
+    {
+      "id": "q-cross-polar",
+      "query": "buried polar group removal",
+      "relevant_ids": [
+        "case-81e43e9fe9c3c1b9a28548e8",
+        "case-5cc7628d77fac4784e6c8faf",
+        "case-6acf239a135918cc8d26e927",
+        "case-6c5119608de2b6c31b002762"
+      ],
+      "category": "multiple_relevant",
+      "rationale": "Target is unspecified; all four target-specific examples of this intervention are relevant."
+    },
+    {
+      "id": "q-filter-polar",
+      "query": "fix unsatisfied core polarity",
+      "target": "IL6",
+      "protocol": "computational binder screening",
+      "relevant_ids": [
+        "case-81e43e9fe9c3c1b9a28548e8"
+      ],
+      "category": "filtered",
+      "rationale": "Exact target and protocol filters constrain the same intervention."
+    },
+    {
+      "id": "q-cross-charge",
+      "query": "interface electrostatic charge reversal",
+      "relevant_ids": [
+        "case-99ee009ec62f3103192827bb",
+        "case-99574370d18cbd60212838bd",
+        "case-73c27ea406d0c1eb4cc4c942",
+        "case-3be2914744b902d400831225"
+      ],
+      "category": "multiple_relevant",
+      "rationale": "Target is unspecified; all four target-specific examples of this intervention are relevant."
+    },
+    {
+      "id": "q-filter-charge",
+      "query": "reverse the positive charge at the binding interface",
+      "target": "TNF",
+      "protocol": "computational binder screening",
+      "relevant_ids": [
+        "case-99574370d18cbd60212838bd"
+      ],
+      "category": "filtered",
+      "rationale": "Exact target and protocol filters constrain the same intervention."
+    },
+    {
+      "id": "q-cross-aromatic",
+      "query": "aromatic hotspot pocket packing",
+      "relevant_ids": [
+        "case-87841115259c858a35d8f34c",
+        "case-e2d11de84d8923dd19a87838",
+        "case-26c32f065449a1bc92e1efb2",
+        "case-72110ec17668bfc7c86109a2"
+      ],
+      "category": "multiple_relevant",
+      "rationale": "Target is unspecified; all four target-specific examples of this intervention are relevant."
+    },
+    {
+      "id": "q-filter-aromatic",
+      "query": "fill the hotspot cavity using a bulky aromatic side chain",
+      "target": "EGFR",
+      "protocol": "computational binder screening",
+      "relevant_ids": [
+        "case-26c32f065449a1bc92e1efb2"
+      ],
+      "category": "filtered",
+      "rationale": "Exact target and protocol filters constrain the same intervention."
+    },
+    {
+      "id": "q-cross-loop",
+      "query": "CDR3 loop shortening steric clash",
+      "relevant_ids": [
+        "case-5fe770e565ae496415b21cc3",
+        "case-5c479c190186dcf4869ac5b6",
+        "case-1efa65c794fbe58c4b759483",
+        "case-d0b7f85422d9dca696079f59"
+      ],
+      "category": "multiple_relevant",
+      "rationale": "Target is unspecified; all four target-specific examples of this intervention are relevant."
+    },
+    {
+      "id": "q-filter-loop",
+      "query": "shorten the flexible loop that collides with the antigen",
+      "target": "PD1",
+      "protocol": "computational binder screening",
+      "relevant_ids": [
+        "case-d0b7f85422d9dca696079f59"
+      ],
+      "category": "filtered",
+      "rationale": "Exact target and protocol filters constrain the same intervention."
+    },
+    {
+      "id": "q-cross-disulfide",
+      "query": "scaffold disulfide stabilization",
+      "relevant_ids": [
+        "case-4979cc980120df339cb137c4",
+        "case-5ed9bc142a2d0444d32750e9",
+        "case-c9e0f912d464960bbea6aea4",
+        "case-35891098a3aa8a412d5a26b6"
+      ],
+      "category": "multiple_relevant",
+      "rationale": "Target is unspecified; all four target-specific examples of this intervention are relevant."
+    },
+    {
+      "id": "q-filter-disulfide",
+      "query": "stabilize the framework with a pair of cysteines",
+      "target": "IL6",
+      "protocol": "computational binder screening",
+      "relevant_ids": [
+        "case-4979cc980120df339cb137c4"
+      ],
+      "category": "filtered",
+      "rationale": "Exact target and protocol filters constrain the same intervention."
+    },
+    {
+      "id": "q-cross-glycan",
+      "query": "N-linked glycosylation motif removal",
+      "relevant_ids": [
+        "case-0bf93f2e944246ef16885e8d",
+        "case-d22fe7c485348853692837ee",
+        "case-dcd829a3a5ba3991ebda2126",
+        "case-c313a3b9035e30140ca36447"
+      ],
+      "category": "multiple_relevant",
+      "rationale": "Target is unspecified; all four target-specific examples of this intervention are relevant."
+    },
+    {
+      "id": "q-filter-glycan",
+      "query": "remove the asparagine glycan attachment sequon",
+      "target": "TNF",
+      "protocol": "computational binder screening",
+      "relevant_ids": [
+        "case-d22fe7c485348853692837ee"
+      ],
+      "category": "filtered",
+      "rationale": "Exact target and protocol filters constrain the same intervention."
+    },
+    {
+      "id": "q-gate-il6",
+      "query": "IL6 binder designs that failed the screening gate",
+      "target": "IL6",
+      "relevant_ids": [
+        "case-99ee009ec62f3103192827bb",
+        "case-5fe770e565ae496415b21cc3",
+        "case-0bf93f2e944246ef16885e8d"
+      ],
+      "category": "gate",
+      "rationale": "Gate false is an observed negative result, not a missing outcome."
+    },
+    {
+      "id": "q-gate-tnf",
+      "query": "TNF binder designs that failed the screening gate",
+      "target": "TNF",
+      "relevant_ids": [
+        "case-99574370d18cbd60212838bd",
+        "case-5c479c190186dcf4869ac5b6",
+        "case-d22fe7c485348853692837ee"
+      ],
+      "category": "gate",
+      "rationale": "Gate false is an observed negative result, not a missing outcome."
+    },
+    {
+      "id": "q-gate-egfr",
+      "query": "EGFR binder designs that failed the screening gate",
+      "target": "EGFR",
+      "relevant_ids": [
+        "case-73c27ea406d0c1eb4cc4c942",
+        "case-1efa65c794fbe58c4b759483",
+        "case-dcd829a3a5ba3991ebda2126"
+      ],
+      "category": "gate",
+      "rationale": "Gate false is an observed negative result, not a missing outcome."
+    },
+    {
+      "id": "q-gate-pd1",
+      "query": "PD1 binder designs that failed the screening gate",
+      "target": "PD1",
+      "relevant_ids": [
+        "case-3be2914744b902d400831225",
+        "case-d0b7f85422d9dca696079f59",
+        "case-c313a3b9035e30140ca36447"
+      ],
+      "category": "gate",
+      "rationale": "Gate false is an observed negative result, not a missing outcome."
+    }
+  ]
+}

@@ -28,6 +28,11 @@ def observation(ref, facts):
     return "Recorded observation (not causal proof): " + encoded(dict(evidence_id=ref, **facts[ref]))
 
 
+def evidence_byte_costs(facts):
+    """JSON-encoded cost per citation, including its verbatim observation."""
+    return {ref: len(encoded(observation(ref, facts)).encode()) + len(encoded(ref).encode()) + 4 for ref in facts}
+
+
 def build_evidence_summary(refs, facts):
     rows = [facts[r] for r in refs]
     directions = {r["direction"] for r in rows}
@@ -227,3 +232,15 @@ def verify_rendered_facts(skills, facts):
             raise ValueError("Structured observation references unavailable evidence")
         if skill["counterexamples"] != [observation(ref, facts) for ref in refs]:
             raise ValueError("Factual observations differ from deterministic evidence rendering")
+
+
+def render_skill(skill):
+    lines = ["# " + str(skill.get("title", "Advisory")), "Advisory; prospective benefit unvalidated."]
+    if skill.get("when_to_use"):
+        lines.append(skill["when_to_use"])
+    lines.append("\n".join("- " + step for step in skill["steps"]))
+    sources = skill.get("evidence_ids") or skill.get("source_case_ids") or []
+    lines.append("Evidence: " + ", ".join(sources))
+    if skill.get("limitations"):
+        lines.append("Limitations: " + skill["limitations"])
+    return "\n\n".join(lines) + "\n"

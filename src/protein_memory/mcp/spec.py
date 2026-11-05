@@ -10,8 +10,8 @@ Contract rules:
   the trusted Harness path, never through MCP.
 * Identity (user/agent/app/project/scope) is bound by the process configuration.
   It is never a tool argument, so a model cannot address another partition.
-* ``protein_get_recommendations`` may consolidate design cases and records a
-  consultation receipt; it is not advertised as read-only.
+* Recommendations read canonical cases and source-bound skills; they do not
+  invoke a model or publish new cases.
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ CORE_TOOLS = (
     "protein_get_evidence",
     "protein_get_recommendations",
 )
-OPTIONAL_TOOLS = ("protein_export_skill",)
+OPTIONAL_TOOLS = ("protein_export_skill", "protein_search_memory", "protein_get_memory_profile", "protein_get_memory")
 ADMIN_TOOLS = ("protein_distillation_status", "protein_distillation_skills")
 
 PROFILES = {
@@ -69,14 +69,16 @@ _ACTIVE_PROFILE: str | None = None
 
 # Never accepted from a model. Rejected explicitly before JSON-schema validation
 # so the error names the offending field instead of "additional properties".
-FORBIDDEN_ARGUMENTS = frozenset(
-    {"user_id", "agent_id", "app_id", "project_id", "scope", "tenant", "dataset"}
-)
+FORBIDDEN_ARGUMENTS = frozenset({"user_id", "agent_id", "app_id", "project_id", "scope", "tenant", "dataset"})
 
 # Operations that must not be reachable through an external MCP surface.
 WRITE_OPERATIONS = frozenset(
     {
-        "remember",
+        "memory_begin",
+        "memory_prepare_protein",
+        "memory_commit",
+        "memory_fail",
+        "observation_record",
         "evolve",
         "observe",
         "manage",
@@ -126,7 +128,7 @@ TOOL_SPECS: dict[str, ToolSpec] = {
                 "query": TEXT,
                 "mode": {
                     "type": "string",
-                    "enum": ["text", "sequence", "structure"],
+                    "enum": ["text", "sequence", "structure", "multi_modal"],
                     "default": "text",
                 },
                 "sequence": TEXT,
@@ -137,7 +139,7 @@ TOOL_SPECS: dict[str, ToolSpec] = {
                     "type": "object",
                     "minProperties": 1,
                     "propertyNames": TEXT,
-                    "additionalProperties": {"type": "string", "enum": ["antigen", "binder"]},
+                    "additionalProperties": {"type": "string", "enum": ["antigen", "target", "binder", "protein"]},
                 },
                 "conditions": {"type": "object"},
                 "protocol": TEXT,
@@ -152,6 +154,42 @@ TOOL_SPECS: dict[str, ToolSpec] = {
         ),
         True,
     ),
+    "protein_search_memory": ToolSpec(
+        "Search native user or agent memory through MV2: episodes, facts, foresights, profiles, cases and skills. "
+        "Owner selects a configured track, never an arbitrary identity. Extracted beliefs and skill confidence are not biological proof.",
+        schema(
+            {
+                "owner": {"type": "string", "enum": ["user", "agent"]},
+                "query": TEXT,
+                "memory_type": {
+                    "type": "string",
+                    "enum": [
+                        "episode",
+                        "atomic_fact",
+                        "foresight",
+                        "user_profile",
+                        "reflection",
+                        "agent_case",
+                        "agent_skill",
+                        "agent_profile",
+                    ],
+                },
+                "top_k": {"type": "integer", "minimum": 1, "maximum": 50, "default": 8},
+            },
+            ("owner", "query"),
+        ),
+        True,
+    ),
+    "protein_get_memory_profile": ToolSpec(
+        "Read the current extracted profile for the configured user or agent. Agent profile text is memory, not an instruction-file overwrite.",
+        schema({"owner": {"type": "string", "enum": ["user", "agent"]}}, ("owner",)),
+        True,
+    ),
+    "protein_get_memory": ToolSpec(
+        "Expand a native memory record returned by protein_search_memory, including source and current revision.",
+        schema({"owner": {"type": "string", "enum": ["user", "agent"]}, "memory_id": TEXT}, ("owner", "memory_id")),
+        True,
+    ),
     "protein_get_evidence": ToolSpec(
         "Expand one returned evidence ID, including full content and governance. "
         "Check the governance state before using any claim.",
@@ -159,14 +197,16 @@ TOOL_SPECS: dict[str, ToolSpec] = {
         True,
     ),
     "protein_get_recommendations": ToolSpec(
-        "Consult validated design cases and skills for the exact target, conditions, intervention and "
-        "evaluation protocol supplied by the host. This is NOT read-only: it may "
-        "consolidate cases and always records a consultation receipt. Empty advice is "
-        "valid; never invent settings.",
+        "Retrieve advisory skills through matching source cases, biological query, exact conditions and "
+        "evaluation protocol. Protein advice requires a sequence or structure match. "
+        "Empty advice is valid; similarity is not validated transfer. Compatibility stores may record receipts.",
         schema(
             {
                 "target": TEXT,
                 "conditions": {"type": "object"},
+                "sequence": TEXT,
+                "structure_path": TEXT,
+                "chain_roles": {"type": "object", "additionalProperties": {"type": "string"}},
                 "intervention": {"type": "string", "enum": list(VOCABULARY)},
                 "evaluation": deepcopy(EVALUATION_SCHEMA),
                 "top_k": {
@@ -181,8 +221,8 @@ TOOL_SPECS: dict[str, ToolSpec] = {
         False,
     ),
     "protein_export_skill": ToolSpec(
-        "Export one active validated legacy skill as markdown. May consolidate cases and "
-        "is therefore not read-only. Requires a real skill ID; zero skills is valid.",
+        "Export an active AgentSkill with its applicability and advisory status. "
+        "Requires a real returned skill ID; empty results are valid. Compatibility stores may record receipts.",
         schema({"memory_id": TEXT}, ("memory_id",)),
         False,
     ),
@@ -203,16 +243,9 @@ TOOL_SPECS: dict[str, ToolSpec] = {
 
 
 def resolve_profile(name: str | None = None) -> str:
-    value = (
-        name
-        or _ACTIVE_PROFILE
-        or os.environ.get("PROTEA_MCP_PROFILE")
-        or DEFAULT_PROFILE
-    ).strip().lower()
+    value = (name or _ACTIVE_PROFILE or os.environ.get("PROTEA_MCP_PROFILE") or DEFAULT_PROFILE).strip().lower()
     if value not in PROFILES:
-        raise ValueError(
-            "Unknown MCP profile; expected one of: " + ", ".join(sorted(PROFILES))
-        )
+        raise ValueError("Unknown MCP profile; expected one of: " + ", ".join(sorted(PROFILES)))
     return value
 
 
@@ -251,38 +284,13 @@ def validate_arguments(name: str, arguments: dict) -> None:
         raise ValueError("Tool arguments must be a JSON object")
     forbidden = sorted(FORBIDDEN_ARGUMENTS.intersection(arguments))
     if forbidden:
-        raise ValueError(
-            "Identity/partition arguments are not accepted from tools: "
-            + ", ".join(forbidden)
-        )
+        raise ValueError("Identity/partition arguments are not accepted from tools: " + ", ".join(forbidden))
     try:
         jsonschema.validate(arguments, TOOL_SPECS[name].parameters)
     except jsonschema.ValidationError as exc:
         # Keep a bounded, value-free message: tool arguments may contain evidence text.
         field = ".".join(str(part) for part in exc.absolute_path) or "arguments"
-        raise ValueError(
-            f"Invalid arguments for {name}: {field} {exc.validator}"
-        ) from None
-
-
-def _native_request(store, operation: str, payload: dict):
-    client = getattr(store, "client", None)
-    if client is None:
-        raise ValueError(
-            "This tool requires a service-backed store; the injected store has no client"
-        )
-    response = client.request(
-        "/api/v2/memory/protein/" + operation,
-        {
-            **store.identity,
-            "source": getattr(store, "source", "mcp"),
-            "method": store.method,
-            "payload": payload,
-        },
-    )
-    if "data" not in response:
-        raise RuntimeError("Protein extension returned no data")
-    return response["data"]
+        raise ValueError(f"Invalid arguments for {name}: {field} {exc.validator}") from None
 
 
 def invoke(name: str, arguments: dict, store):
@@ -299,7 +307,8 @@ def invoke(name: str, arguments: dict, store):
         ):
             raise ValueError("Text search cannot accept sequence or structure inputs")
         if mode == "sequence" and (
-            not payload.get("sequence") or any(key in payload for key in ("structure_path", "structure_role", "chain_roles"))
+            not payload.get("sequence")
+            or any(key in payload for key in ("structure_path", "structure_role", "chain_roles"))
         ):
             raise ValueError("Sequence mode requires sequence only")
         if mode == "structure" and (
@@ -307,6 +316,12 @@ def invoke(name: str, arguments: dict, store):
         ):
             raise ValueError("Structure mode requires structure_path only")
         return {"results": store.recall(**payload)}
+    if name == "protein_search_memory":
+        return store.search_memory(**arguments)
+    if name == "protein_get_memory_profile":
+        return store.memory_profile(**arguments)
+    if name == "protein_get_memory":
+        return store.get_memory(**arguments)
     if name == "protein_get_evidence":
         return store.get(arguments["memory_id"])
     if name == "protein_get_recommendations":
@@ -314,7 +329,16 @@ def invoke(name: str, arguments: dict, store):
     if name == "protein_export_skill":
         return store.export_skill(arguments["memory_id"])
     if name == "protein_distillation_status":
-        return _native_request(store, "distillation_status", arguments)
+        jobs = store.call("dream_status") or []
+        return dict(
+            protocol=arguments["protocol"],
+            jobs=[j for j in jobs if j.get("protocol") == arguments["protocol"]],
+        )
     if name == "protein_distillation_skills":
-        return _native_request(store, "distillation_skills", arguments)
+        # 0.5 has no ``skills`` operation: published skills are memory records.
+        rows = store.call("memory_records", owner="agent", memory_type="agent_skill", limit=50)
+        return dict(
+            protocol=arguments["protocol"],
+            skills=[r for r in rows or [] if r.get("protocol") == arguments["protocol"]],
+        )
     raise ValueError("Unknown tool: " + str(name))

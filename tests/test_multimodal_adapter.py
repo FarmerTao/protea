@@ -38,7 +38,9 @@ async def _scoped_recall_and_tool_route():
     )
     records = await backend.recall_scoped("query", agent_id="a", app_id="protea", project_id="p", top_k=10, **args)
     assert records[0].text == hits[0]["content"] and records[0].metadata["matches"] == hits[0]["matches"]
-    assert backend.search_multi_modal.call_args.kwargs == dict(text="query", top_k=10, **args)
+    assert backend.search_multi_modal.call_args.kwargs == dict(
+        text="query", top_k=10, conditions=None, include_skills=True, **args
+    )
     with pytest.raises(ValueError, match="scope mismatch"):
         await backend.recall_scoped("q", agent_id="a", app_id="protea", project_id="wrong", top_k=10)
     tool = make_tool(

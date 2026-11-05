@@ -4,17 +4,21 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import hashlib
 import json
 import os
 import time
 import uuid
-from http.client import HTTPException
 from pathlib import Path
 from types import SimpleNamespace
-from urllib.error import HTTPError, URLError
 
+from protein_memory.client import RetryPolicy, retry_call
+from protein_memory.memory.structured_skills import render_skill
+from protein_memory.memory.watchdog import StallWatchdog
 from protein_memory.storage.mv2 import digest, safe_id
+from protein_memory.storage.serialization import write_json
 
+from .job_state import job_state
 from .replay_verifier import verify_report
 from .trajectory_dream import (
     NativeAgent,
@@ -161,6 +165,25 @@ class DreamStore:
         self.put("job", ident, job)
         return dict(status="queued", job_id=ident)
 
+    def policy_index(self):
+        """One read of the Dream queue, reusable across every scheduling policy.
+
+        The scheduler used to fetch each job, result, interruption and tree again for
+        every session; this returns the same data in maps keyed by lookup field.
+        """
+        jobs = {}
+        for job in self.rows("job"):
+            jobs.setdefault(job["key"], []).append(job)
+        for entries in jobs.values():
+            entries.sort(key=lambda j: j["created"])
+        return dict(
+            jobs=jobs,
+            results={r["id"]: r for r in self.rows("result")},
+            interruptions={r["id"]: r for r in self.rows("interruption")},
+            abandons={r["id"]: r for r in self.rows("abandon")},
+            trees={r["id"]: r for r in self.rows("tree")},
+        )
+
     def status(self):
         return [
             dict(
@@ -169,8 +192,12 @@ class DreamStore:
                 target=j["target"],
                 created=j["created"],
                 acknowledgement=self.get("abandon", j["id"]),
-                status=(self.get("result", j["id"]) or {}).get("status")
-                or ("running_or_interrupted" if self.get("claim", j["id"]) else "queued"),
+                status=job_state(
+                    result=(self.get("result", j["id"]) or {}).get("status"),
+                    claimed=bool(self.get("claim", j["id"])),
+                    interrupted=bool(self.get("interruption", j["id"])),
+                    abandoned=bool(self.get("abandon", j["id"])),
+                ),
             )
             for j in self.rows("job")
         ]
@@ -180,7 +207,7 @@ class DreamStore:
         if not isinstance(reason, str) or not reason.strip():
             raise ValueError("Diagnosis reason required")
         job = self.get("job", job_id)
-        outcome = self.get("result", job_id)
+        outcome = self.get("result", job_id) or self.get("interruption", job_id)
         if not job or not outcome or outcome["status"] not in {"failed", "interrupted"}:
             raise ValueError("Only failed/interrupted jobs can be abandoned")
         old = self.get("abandon", job_id)
@@ -188,8 +215,14 @@ class DreamStore:
             if old["reason"] != reason:
                 raise ValueError("Abandon acknowledgement is immutable")
             return old
-        row = dict(id=job_id, key=job["key"], reason=reason, acknowledged_at=time.time(),
-                   action="abandon_without_retry", original_status=outcome["status"])
+        row = dict(
+            id=job_id,
+            key=job["key"],
+            reason=reason,
+            acknowledged_at=time.time(),
+            action="abandon_without_retry",
+            original_status=outcome["status"],
+        )
         self.put("abandon", job_id, row)
         return row
 
@@ -197,12 +230,12 @@ class DreamStore:
         """Mark only claims whose worker process is gone; a live worker keeps its paid job."""
         for job in self.rows("job"):
             claim = self.get("claim", job["id"])
-            if not claim or self.get("result", job["id"]):
+            if not claim or self.get("result", job["id"]) or self.get("interruption", job["id"]):
                 continue
             if claim.get("boot_id") == _boot_id() and _pid_alive(claim.get("pid")):
                 continue
             self.put(
-                "result",
+                "interruption",
                 job["id"],
                 dict(
                     id=job["id"],
@@ -212,17 +245,29 @@ class DreamStore:
                 ),
             )
 
-    def claim(self, request_id=None):
+    def claim(self, request_id=None, *, worker_pid=None, worker_boot_id=None):
+        if worker_pid is not None or worker_boot_id is not None:
+            if (
+                type(worker_pid) is not int
+                or worker_pid <= 0
+                or not isinstance(worker_boot_id, str)
+                or not worker_boot_id
+            ):
+                raise ValueError("Worker PID and boot identity must be provided together")
         if request_id is not None:
             safe_id(request_id)
             for recorded in self.rows("claim"):
                 if recorded.get("request_id") == request_id:
-                    if self.get("result", recorded["id"]):
+                    if self.get("result", recorded["id"]) or self.get("interruption", recorded["id"]):
                         return None
                     return recorded["response"]
         # One unfinished claim per protocol/target: two jobs on the same key at the same
         # base revision would duplicate paid replay and make one result stale.
-        busy = {c["key"] for c in self.rows("claim") if not self.get("result", c["id"])}
+        busy = {
+            c["key"]
+            for c in self.rows("claim")
+            if not self.get("result", c["id"]) and not self.get("interruption", c["id"])
+        }
         for j in sorted(self.rows("job"), key=lambda j: j["created"]):
             if self.get("claim", j["id"]) or self.get("result", j["id"]) or j["key"] in busy:
                 continue
@@ -232,8 +277,8 @@ class DreamStore:
                 key=j["key"],
                 base_revision=current["revision"],
                 created=time.time(),
-                pid=os.getpid(),
-                boot_id=_boot_id(),
+                pid=worker_pid if worker_pid is not None else os.getpid(),
+                boot_id=worker_boot_id if worker_boot_id is not None else _boot_id(),
             )
             rows = [self.get("tree", i) for i in j["tree_ids"]]
             previous = [
@@ -253,6 +298,12 @@ class DreamStore:
                 development=[r["tree"] for r in rows if r["split"] == "development"],
                 validation=[r["tree"] for r in rows if r["split"] == "validation"],
             )
+            from .protein_case import dream_bindings
+
+            products = getattr(self, "case_products", None)
+            response["protein_bindings"] = dream_bindings(
+                response["development"], products.records() if products else []
+            )
             # One atomic frame binds the request ID and the exact replay input.
             # A lost HTTP response can safely be retrieved without claiming another job.
             claim.update(request_id=request_id, response=response)
@@ -260,7 +311,20 @@ class DreamStore:
             return response
         return None
 
-    def finish(self, job_id, outcome):
+    def delivery_status(self, job_id):
+        """Read-only delivery receipt for the current worker protocol."""
+        safe_id(job_id)
+        result = self.get("result", job_id)
+        if not result:
+            return dict(job_id=job_id, committed=False)
+        return dict(
+            job_id=job_id,
+            committed=True,
+            status=result["status"],
+            outcome_sha256=digest(result["outcome"]) if "outcome" in result else None,
+        )
+
+    def finish(self, job_id, outcome, *, recovery_claim_digest=None):
         job, claim = self.get("job", job_id), self.get("claim", job_id)
         if not job or not claim:
             raise ValueError("Unclaimed Dream job")
@@ -269,6 +333,11 @@ class DreamStore:
             if old.get("outcome") == outcome:
                 return dict(status=old["status"], job_id=job_id, revision=old.get("revision"))
             raise ValueError("Dream result already committed with a different outcome")
+        if self.get("abandon", job_id):
+            raise ValueError("Abandoned Dream job cannot be delivered")
+        if self.get("interruption", job_id) or recovery_claim_digest is not None:
+            if recovery_claim_digest != digest(claim["response"]):
+                raise ValueError("Interrupted Dream job requires the saved claim-bound outcome")
         status = outcome.get("status")
         if status not in {"completed", "wait", "failed"}:
             raise ValueError("Invalid Dream result")
@@ -331,7 +400,18 @@ class DreamStore:
                 )
                 self.put("result", job_id, result)
                 return dict(status="failed", job_id=job_id, revision=None)
+            from .protein_case import dream_applicability
+
+            bindings = claim["response"].get("protein_bindings", {})
+            previous_bindings = current.get("skill_applicability", {})
+            scope_by_skill = {
+                s["id"]: dream_applicability(
+                    s, bindings, previous_bindings.get(s["id"]) if s in current["skills"] else None
+                )
+                for s in skills
+            }
             result.update(
+                skill_applicability=scope_by_skill,
                 revision=current["revision"] + 1,
                 skills=skills,
                 protocol=job["protocol"],
@@ -425,7 +505,13 @@ class DreamStore:
                         status="advisory",
                         source="dream",
                         revision=state["revision"],
-                        source_case_ids=skill["evidence_ids"],
+                        source_case_ids=state.get("skill_applicability", {})
+                        .get(skill["id"], {})
+                        .get("source_case_ids", []),
+                        source_trajectory_refs=skill["evidence_ids"],
+                        applicability=state.get("skill_applicability", {}).get(
+                            skill["id"], {"transfer_status": "unbound_no_automatic_injection"}
+                        ),
                         online_benefit_established=False,
                         # Echo this back in trajectory_record(applied_skills=...) for version-bound feedback.
                         skill_sha256=digest(skill),
@@ -435,19 +521,7 @@ class DreamStore:
             skill["lane"] = "dream"
             skill["evidence_type"] = "conditional_recorded_tree_replay"
             ident = "dream-" + digest([skill["protocol"], skill["target"], skill["revision"], skill["id"]])[:32]
-            markdown = (
-                "# "
-                + skill["title"]
-                + "\n\nAdvisory; prospective benefit unvalidated.\n\n"
-                + skill["when_to_use"]
-                + "\n\n"
-                + "\n".join("- " + step for step in skill["steps"])
-                + "\n\nEvidence: "
-                + ", ".join(skill["evidence_ids"])
-                + "\n\nLimitations: "
-                + skill["limitations"]
-                + "\n"
-            )
+            markdown = render_skill(skill)
             self.archive.project_markdown("agent", self.owner, "skill", ident, markdown)
         return result[:limit]
 
@@ -470,6 +544,7 @@ def execute(claim, agent):
             candidates=job["candidates"],
             replay_enabled=True,
             audit_feedback=feedback,
+            protein_bindings=claim.get("protein_bindings", {}),
         )
         if not report["selected"]["skills"] or report["selected"]["skills"] == claim["current"]["skills"]:
             break
@@ -507,36 +582,117 @@ def execute(claim, agent):
 
 def retry_rpc(backend, operation, arguments=None, *, sleep=time.sleep):
     """Retry only idempotent queue operations; never repeat agent/model execution."""
-    delay = 1
-    while True:
-        try:
-            return backend._rpc(operation, arguments)
-        except HTTPError as exc:
-            if exc.code < 500:
-                raise
-            error = type(exc).__name__
-        except (OSError, URLError, HTTPException) as exc:
-            error = type(exc).__name__
+
+    def log_retry(error, delay):
         print(
-            json.dumps(dict(status="retrying_rpc", operation=operation, error_type=error, retry_seconds=delay)),
+            json.dumps(
+                dict(status="retrying_rpc", operation=operation, error_type=type(error).__name__, retry_seconds=delay)
+            ),
             flush=True,
         )
-        sleep(delay)
-        delay = min(delay * 2, 30)
+
+    return retry_call(
+        lambda: backend._rpc(operation, arguments), policy=RetryPolicy(attempts=None), sleep=sleep, on_retry=log_retry
+    )
+
+
+def deliver_saved(backend, root):
+    """Deliver known completed work before recovery; never execute a model here."""
+    for path in sorted(Path(root).glob("*/outcome.json")):
+        job_id = path.parent.name
+        if (path.parent / "outcome-abandoned.json").exists():
+            continue  # diagnosed by an operator; original bytes are kept for evidence
+        try:
+            saved = json.loads(path.read_text())
+        except json.JSONDecodeError:
+            # Pre-durable workers could leave a torn file; never guess what it held.
+            raise ValueError(
+                f"Corrupt saved Dream outcome: {path}; diagnose, then run --abandon-outcome {job_id} --reason ..."
+            ) from None
+        ack_path = path.parent / "delivered.json"
+        if ack_path.exists():
+            ack = json.loads(ack_path.read_text())
+            if ack.get("saved_sha256") != digest(saved):
+                raise ValueError("Saved Dream delivery acknowledgement mismatch")
+            continue
+        if not isinstance(saved, dict) or saved.get("schema") != "dream-outcome-v1":
+            raise ValueError(
+                f"Unsupported/corrupt saved Dream outcome: {path}; diagnose, then run "
+                f"--abandon-outcome {job_id} --reason ..."
+            )
+        if saved.get("job_id") != job_id or saved.get("outcome_sha256") != digest(saved.get("outcome")):
+            raise ValueError(f"Unverified/corrupt saved outcome: {path}; explicit diagnosis required")
+        receipt = retry_rpc(
+            backend,
+            "dream_finish",
+            dict(job_id=job_id, outcome=saved["outcome"], recovery_claim_digest=saved["claim_sha256"]),
+        )
+        write_json(ack_path, dict(saved_sha256=digest(saved), receipt=receipt))
+
+
+def abandon_outcome(root, job_id, *, reason):
+    """Acknowledge an undeliverable saved outcome without delivering or deleting it."""
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValueError("Diagnosis reason required")
+    folder = Path(root) / safe_id(job_id)
+    with (Path(root) / "worker.lock").open("a") as lock:
+        # A live worker may be delivering this outcome; refuse rather than race it.
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        raw = (folder / "outcome.json").read_bytes()
+        if (folder / "delivered.json").exists():
+            raise ValueError("Outcome was already delivered; nothing to abandon")
+        path = folder / "outcome-abandoned.json"
+        row = dict(
+            job_id=job_id,
+            reason=reason,
+            outcome_sha256=hashlib.sha256(raw).hexdigest(),
+            acknowledged_at=time.time(),
+            action="abandon_without_delivery",
+        )
+        if path.exists():
+            old = json.loads(path.read_text())
+            if (old["reason"], old["outcome_sha256"]) != (reason, row["outcome_sha256"]):
+                raise ValueError("Abandon acknowledgement is immutable")
+            return old
+        write_json(path, row)
+        return row
+
+
+def save_outcome(folder, claim, outcome):
+    saved = dict(
+        schema="dream-outcome-v1",
+        job_id=claim["job"]["id"],
+        claim_sha256=digest(claim),
+        outcome=outcome,
+        outcome_sha256=digest(outcome),
+    )
+    path = folder / "outcome.json"
+    if path.exists() and json.loads(path.read_text()) != saved:
+        raise ValueError("Saved Dream outcome is immutable")
+    write_json(path, saved)
+    return saved
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", required=True)
+    parser.add_argument("--config")
     parser.add_argument("--state", required=True)
     parser.add_argument("--once", action="store_true")
+    parser.add_argument("--abandon-outcome", metavar="JOB_ID")
+    parser.add_argument("--reason")
     args = parser.parse_args()
-    from opendde_harness.config.loader import load_config, set_config_path
+    if args.abandon_outcome:
+        print(json.dumps(abandon_outcome(args.state, args.abandon_outcome, reason=args.reason)))
+        return
+    if not args.config:
+        parser.error("--config is required for worker execution")
+    from opendde_harness.config.loader import set_config_path
+    from opendde_harness.config.opendde_harness import load_opendde_harness_config
 
     from protein_memory.integrations.harness import HarnessBackend
 
     set_config_path(Path(args.config))
-    cfg = load_config()
+    cfg = load_opendde_harness_config()
     backend = HarnessBackend(
         SimpleNamespace(
             config=cfg.plugins.config["protea"],
@@ -547,25 +703,43 @@ def main():
     root.mkdir(parents=True, exist_ok=True)
     with (root / "worker.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        deliver_saved(backend, root)
         retry_rpc(backend, "dream_recover")
         while True:
             retry_rpc(backend, "trajectory_tick")
-            claim = retry_rpc(backend, "dream_claim", {"request_id": uuid.uuid4().hex})
+            owner = dict(worker_pid=os.getpid(), worker_boot_id=_boot_id())
+            if owner["worker_boot_id"] is None:
+                owner = {}  # Non-Linux deployments retain the conservative process lease.
+            claim = retry_rpc(backend, "dream_claim", dict(request_id=uuid.uuid4().hex, **owner))
             if claim:
                 job = claim["job"]
                 folder = root / job["id"]
                 folder.mkdir(exist_ok=True)
-                agent = NativeAgent(folder / "provider.jsonl", max_calls=job["max_calls"])
+                agent = NativeAgent(
+                    folder / "provider.jsonl",
+                    max_calls=job["max_calls"],
+                    max_tokens=int(cfg.plugins.config["protea"].get("dream_max_tokens", 4000)),
+                )
                 agent.runtime_config = args.config
+                # A stalled provider or queue call used to hang the worker with only a
+                # request receipt on disk; capture stacks before the process gives up.
                 try:
-                    outcome = execute(claim, agent)
-                except Exception as exc:
-                    outcome = dict(status="failed", error_type=type(exc).__name__, error=str(exc))
+                    try:
+                        with StallWatchdog(
+                            folder,
+                            stage="dream_execute",
+                            timeout=float(os.getenv("PROTEIN_MEMORY_DREAM_STALL_TIMEOUT", "1800")),
+                            flight_info=dict(job_id=job["id"], protocol=job.get("protocol")),
+                        ):
+                            outcome = execute(claim, agent)
+                    except Exception as exc:
+                        outcome = dict(status="failed", error_type=type(exc).__name__, error=str(exc))
+                    # Persist before closing the agent: cleanup failure must not lose paid results.
+                    saved = save_outcome(folder, claim, outcome)
                 finally:
                     agent.loop.close()
-                # Persist the outcome before delivery. Retries reuse it; paid work runs once.
-                (folder / "outcome.json").write_text(json.dumps(outcome))
                 receipt = retry_rpc(backend, "dream_finish", dict(job_id=job["id"], outcome=outcome))
+                write_json(folder / "delivered.json", dict(saved_sha256=digest(saved), receipt=receipt))
                 print(json.dumps(receipt), flush=True)
             if args.once:
                 break

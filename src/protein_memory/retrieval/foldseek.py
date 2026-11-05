@@ -6,6 +6,7 @@ import fcntl
 import hashlib
 import json
 import math
+import os
 import shutil
 import subprocess
 import tempfile
@@ -16,13 +17,13 @@ from protein_memory.retrieval.chain_roles import verify_interface_assignments
 
 
 def _which(executable: str) -> str | None:
-    from protein_memory.retrieval import protein
+    from protein_memory import retrieval as protein
 
     return protein.shutil.which(executable)
 
 
 def _run(args, **kwargs):
-    from protein_memory.retrieval import protein
+    from protein_memory import retrieval as protein
 
     return protein.subprocess.run(args, **kwargs)
 
@@ -42,19 +43,22 @@ class FoldseekSearch:
         threads: int = 2,
         evidence_store=None,
         index_dir: Path | None = None,
+        cache_max_entries: int = 2,
+        cache_max_bytes: int = 2 * 1024**3,
     ):
+        if cache_max_entries < 1 or cache_max_bytes < 1:
+            raise ValueError("Foldseek cache limits must be positive")
+        self.cache_max_entries = cache_max_entries
+        self.cache_max_bytes = cache_max_bytes
         self.executable = executable
         self.timeout = timeout
         self.threads = threads
         self.evidence_store = evidence_store
         self._checked_executable = None
-        # Persistent index directory (optional, for performance)
+        # shortcut: the persistent index measured neutral below ~500 structures (1.13s vs
+        # 1.17s); kept for large structure sets where createdb dominates. DBs are content-keyed
+        # and immutable, and the lock covers only the build, so searches run concurrently.
         self.index_dir = Path(index_dir) if index_dir else None
-        if self.index_dir:
-            self.index_dir.mkdir(parents=True, exist_ok=True)
-            self._index_manifest = self.index_dir / "manifest.json"
-        else:
-            self._index_manifest = None
 
     def search(
         self,
@@ -66,9 +70,7 @@ class FoldseekSearch:
     ) -> list[tuple[str, float]]:
         return [
             (hit["id"], hit["score"])
-            for hit in self.search_details(
-                query, structures, query_roles=query_roles, chain_namespace=chain_namespace
-            )
+            for hit in self.search_details(query, structures, query_roles=query_roles, chain_namespace=chain_namespace)
         ]
 
     def search_details(
@@ -192,9 +194,8 @@ class FoldseekSearch:
                     key=lambda r: (-r["interfacelddt"], r["query"], r["target"], r["assignment_id"]),
                 )
                 target_ref = structures[memory_id]
-                has_target_roles = (
-                    isinstance(target_ref, dict)
-                    and any(k in target_ref for k in ("role_manifest", "chain_roles", "chains"))
+                has_target_roles = isinstance(target_ref, dict) and any(
+                    k in target_ref for k in ("role_manifest", "chain_roles", "chains")
                 )
                 if query_roles is not None or has_target_roles:
                     query_item = (
@@ -271,29 +272,35 @@ class FoldseekSearch:
                 yield directory
             return
         index_dir.mkdir(parents=True, exist_ok=True)
-        # The lock spans search as well as publication: no reader sees a replaced DB.
-        with (index_dir / ".index.lock").open("a") as lock:
+        version = _run([executable, "version"], capture_output=True, text=True, timeout=15, check=True).stdout.strip()
+        signature = {
+            "schema": 2,
+            "executable": executable,
+            "version": version,
+            "structures": {
+                k: {"sha256": v["sha256"], "media_type": v.get("media_type")} for k, v in sorted(structures.items())
+            },
+        }
+        signature["binary_sha256"] = hashlib.sha256(Path(executable).read_bytes()).hexdigest()
+        cache_key = hashlib.sha256(json.dumps(signature, sort_keys=True).encode()).hexdigest()
+        current = index_dir / cache_key
+        with (index_dir / ".cache.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            version = _run(
-                [executable, "version"], capture_output=True, text=True, timeout=15, check=True
-            ).stdout.strip()
-            signature = {
-                "schema": 2,
-                "executable": executable,
-                "version": version,
-                "structures": {
-                    k: {"sha256": v["sha256"], "media_type": v.get("media_type")} for k, v in sorted(structures.items())
-                },
-            }
-            current = index_dir / "current"
+            # All builders use the same metadata lock. Any remaining build dir
+            # therefore belongs to an interrupted builder and can be reclaimed.
+            for orphan in index_dir.glob(".build-*"):
+                if orphan.is_dir() and not orphan.is_symlink():
+                    shutil.rmtree(orphan)
             valid = False
             try:
                 manifest = json.loads((current / "manifest.json").read_text())
                 valid = (
                     manifest["signature"] == signature
-                    and bool(manifest["files"])
+                    and {"targets_db.dbtype", "targets_db.index"} <= set(manifest["files"])
                     and all(
-                        (current / name).is_file()
+                        Path(name).name == name
+                        and name.startswith("targets_db")
+                        and (current / name).is_file()
                         and hashlib.sha256((current / name).read_bytes()).hexdigest() == digest
                         for name, digest in manifest["files"].items()
                     )
@@ -301,6 +308,8 @@ class FoldseekSearch:
             except (OSError, ValueError, KeyError):
                 pass
             if not valid:
+                if current.exists():
+                    raise ValueError("Corrupt immutable Foldseek index; quarantine it while workers are stopped")
                 with tempfile.TemporaryDirectory(prefix=".build-", dir=index_dir) as tmp:
                     build = Path(tmp)
                     self._write_targets(structures, build / "structures", resolve)
@@ -330,6 +339,50 @@ class FoldseekSearch:
                     (build / "manifest.json").write_text(
                         json.dumps({"signature": signature, "files": files}, sort_keys=True)
                     )
-                    shutil.rmtree(current, ignore_errors=True)
                     build.rename(current)
+            reader = (current / ".readers").open("a")
+            try:
+                fcntl.flock(reader, fcntl.LOCK_SH)
+                os.utime(current, None)
+                self._prune_cache(index_dir)
+            except BaseException:
+                reader.close()
+                raise
+        try:
             yield current / "targets_db"
+        finally:
+            reader.close()
+            # Prune again so the last reader also releases an oversized entry.
+            with (index_dir / ".cache.lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                self._prune_cache(index_dir)
+
+    def _prune_cache(self, index_dir):
+        """Called under the metadata lock; never unlink an active reader's DB.
+
+        Limits apply to retained, idle snapshots. Concurrent active readers may
+        temporarily exceed them; releasing their leases triggers another pass.
+        """
+        snapshots = []
+        for path in index_dir.iterdir():
+            if (
+                len(path.name) == 64
+                and all(c in "0123456789abcdef" for c in path.name)
+                and path.is_dir()
+                and not path.is_symlink()
+            ):
+                size = sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+                snapshots.append((path.stat().st_mtime_ns, path, size))
+        total = sum(item[2] for item in snapshots)
+        count = len(snapshots)
+        for _, path, size in sorted(snapshots):
+            if count <= self.cache_max_entries and total <= self.cache_max_bytes:
+                break
+            with (path / ".readers").open("a") as reader:
+                try:
+                    fcntl.flock(reader, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    continue
+                shutil.rmtree(path)
+                total -= size
+                count -= 1

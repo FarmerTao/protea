@@ -20,7 +20,6 @@ import mcp.server.stdio
 import mcp.types as types
 from mcp.server import Server
 
-from protein_memory import roles
 from protein_memory.mcp import spec
 
 app = Server("protein-memory")
@@ -49,23 +48,18 @@ def init_store():
 
         _require(URL_ENV)
         validate_env_scope()
-        project = next(
-            (os.environ[name] for name in PROJECT_ENV if os.environ.get(name)), None
-        )
+        project = next((os.environ[name] for name in PROJECT_ENV if os.environ.get(name)), None)
         if not project:
-            raise RuntimeError(
-                "Required identity configuration: PROTEIN_SCOPE (or PROTEIN_PROJECT_ID)"
-            )
+            raise RuntimeError("Required identity configuration: PROTEIN_SCOPE (or PROTEIN_PROJECT_ID)")
         token = os.environ.get("PROTEIN_API_KEY") or (
-            open(os.environ["PROTEA_TOKEN_FILE"]).read().strip()
-            if os.environ.get("PROTEA_TOKEN_FILE")
-            else ""
+            open(os.environ["PROTEA_TOKEN_FILE"]).read().strip() if os.environ.get("PROTEA_TOKEN_FILE") else ""
         )
         store = ProteaClient(
             url=os.environ["PROTEIN_BASE_URL"],
             token=token,
             project=project,
-            agent_id=os.environ.get("PROTEIN_AGENT_ID", roles.DEFAULT),
+            agent_id=os.environ.get("PROTEIN_AGENT_ID", "default"),
+            user_id=os.environ.get("PROTEIN_USER_ID"),
             timeout=float(os.environ.get("PROTEIN_TIMEOUT", "360")),
         )
     return store
@@ -84,9 +78,7 @@ async def list_tools() -> list[types.Tool]:
             name=item["name"],
             description=item["description"],
             inputSchema=deepcopy(item["parameters"]),
-            annotations=types.ToolAnnotations(
-                readOnlyHint=item["read_only"], destructiveHint=False
-            ),
+            annotations=types.ToolAnnotations(readOnlyHint=item["read_only"], destructiveHint=False),
         )
         for item in spec.definitions()
     ]
@@ -102,11 +94,7 @@ async def call_tool(name: str, arguments: dict) -> types.CallToolResult:
         result = await invoke(name, arguments)
         payload = result if isinstance(result, dict) else {"result": result}
         return types.CallToolResult(
-            content=[
-                types.TextContent(
-                    type="text", text=json.dumps(payload, ensure_ascii=False)
-                )
-            ],
+            content=[types.TextContent(type="text", text=json.dumps(payload, ensure_ascii=False))],
             structuredContent=payload,
             isError=False,
         )
@@ -132,9 +120,7 @@ async def list_resources() -> list[types.Resource]:
             mimeType="application/json",
         )
     ]
-    for target in filter(
-        None, (s.strip() for s in os.environ.get("PROTEIN_TARGETS", "").split(","))
-    ):
+    for target in filter(None, (s.strip() for s in os.environ.get("PROTEIN_TARGETS", "").split(","))):
         resources.append(
             types.Resource(
                 uri=f"protein://{target}/history",
@@ -192,19 +178,13 @@ async def get_prompt(name: str, arguments: dict) -> types.GetPromptResult:
         "This server cannot record evidence; ask the host to store completed runs."
     )
     return types.GetPromptResult(
-        messages=[
-            types.PromptMessage(
-                role="user", content=types.TextContent(type="text", text=text)
-            )
-        ]
+        messages=[types.PromptMessage(role="user", content=types.TextContent(type="text", text=text))]
     )
 
 
 async def _run_stdio():
     async with mcp.server.stdio.stdio_server() as (read_stream, write_stream):
-        await app.run(
-            read_stream, write_stream, app.create_initialization_options()
-        )
+        await app.run(read_stream, write_stream, app.create_initialization_options())
 
 
 async def _run_streamable_http(host: str, port: int):
@@ -235,9 +215,7 @@ async def _run_streamable_http(host: str, port: int):
         lifespan=lifespan,
     )
     # Use the async server API: uvicorn.run() would try to start a second loop.
-    server = uvicorn.Server(
-        uvicorn.Config(application, host=host, port=port, log_level="warning")
-    )
+    server = uvicorn.Server(uvicorn.Config(application, host=host, port=port, log_level="warning"))
     await server.serve()
 
 

@@ -40,17 +40,25 @@ class FakeStore:
 
 
 class ClientStore(FakeStore):
-    class _Client:
-        def __init__(self):
-            self.requests = []
-
-        def request(self, endpoint, body):
-            self.requests.append((endpoint, body))
-            return {"data": {"endpoint": endpoint, "protocol": body["payload"]["protocol"]}}
+    """Minimum surface the MCP tools are allowed to use: one RPC entry point."""
 
     def __init__(self):
         super().__init__()
-        self.client = self._Client()
+        self.requests = []
+
+    def call(self, operation, **arguments):
+        self.requests.append((operation, arguments))
+        if operation == "dream_status":
+            return [
+                {"id": "job-1", "protocol": "p"},
+                {"id": "job-2", "protocol": "other"},
+            ]
+        if operation == "memory_records":
+            return [
+                {"id": "skill-1", "logical_id": "skill-1", "memory_type": "agent_skill", "protocol": "p"},
+                {"id": "skill-2", "logical_id": "skill-2", "memory_type": "agent_skill", "protocol": "other"},
+            ]
+        raise AssertionError(operation)
 
 
 EVAL = {
@@ -143,12 +151,10 @@ def test_core_dispatch_matches_store_calls():
         "backend": "fake",
         "domain": "design",
     }
-    assert spec.invoke(
-        "protein_search_history", {"target": "T", "query": "q"}, store
-    ) == {"results": [{"id": "ev-1", "target": "T"}]}
-    assert spec.invoke("protein_get_evidence", {"memory_id": "ev-1"}, store)[
-        "id"
-    ] == "ev-1"
+    assert spec.invoke("protein_search_history", {"target": "T", "query": "q"}, store) == {
+        "results": [{"id": "ev-1", "target": "T"}]
+    }
+    assert spec.invoke("protein_get_evidence", {"memory_id": "ev-1"}, store)["id"] == "ev-1"
     advice = spec.invoke(
         "protein_get_recommendations",
         {
@@ -184,11 +190,18 @@ def test_search_modes_reject_ambiguous_inputs():
         )
 
 
-@pytest.mark.parametrize("query", [
-    dict(mode="sequence", sequence="ACDE", sequence_role="designed_binder"),
-    dict(mode="structure", structure_path="complex.pdb", structure_role="designed_complex",
-         chain_roles={"A": "antigen", "B": "binder"}),
-])
+@pytest.mark.parametrize(
+    "query",
+    [
+        dict(mode="sequence", sequence="ACDE", sequence_role="designed_binder"),
+        dict(
+            mode="structure",
+            structure_path="complex.pdb",
+            structure_role="designed_complex",
+            chain_roles={"A": "antigen", "B": "binder"},
+        ),
+    ],
+)
 def test_search_passes_explicit_biological_roles(query):
     store = FakeStore()
     args = dict(target="T", query="q", **query)
@@ -196,14 +209,17 @@ def test_search_passes_explicit_biological_roles(query):
     assert store.calls == [("recall", args)]
 
 
-@pytest.mark.parametrize("query", [
-    dict(mode="sequence", sequence="ACDE", chain_roles={"A": "antigen"}),
-    dict(mode="structure", structure_path="complex.pdb", sequence_role="designed_binder"),
-    dict(chain_roles={"A": "antigen"}),
-    dict(mode="structure", structure_path="complex.pdb", chain_roles={"A": "unknown"}),
-    dict(mode="structure", structure_path="complex.pdb", chain_roles={"": "binder"}),
-    dict(mode="structure", structure_path="complex.pdb", chain_roles={}),
-])
+@pytest.mark.parametrize(
+    "query",
+    [
+        dict(mode="sequence", sequence="ACDE", chain_roles={"A": "antigen"}),
+        dict(mode="structure", structure_path="complex.pdb", sequence_role="designed_binder"),
+        dict(chain_roles={"A": "antigen"}),
+        dict(mode="structure", structure_path="complex.pdb", chain_roles={"A": "unknown"}),
+        dict(mode="structure", structure_path="complex.pdb", chain_roles={"": "binder"}),
+        dict(mode="structure", structure_path="complex.pdb", chain_roles={}),
+    ],
+)
 def test_search_rejects_invalid_or_mismatched_biological_roles(query):
     store = FakeStore()
     with pytest.raises(ValueError):
@@ -211,20 +227,16 @@ def test_search_rejects_invalid_or_mismatched_biological_roles(query):
     assert store.calls == []
 
 
-def test_admin_tools_require_service_client():
-    with pytest.raises(ValueError, match="service-backed"):
-        spec.invoke(
-            "protein_distillation_status", {"protocol": "p"}, FakeStore()
-        )
+def test_admin_tools_use_the_client_rpc_surface():
     store = ClientStore()
-    result = spec.invoke(
-        "protein_distillation_skills", {"protocol": "p"}, store
-    )
-    assert result["protocol"] == "p"
-    endpoint, body = store.client.requests[-1]
-    assert endpoint == "/api/v2/memory/protein/distillation_skills"
-    assert body["agent_id"] == "protein-design" and "domain" not in body
-    assert body["payload"] == {"protocol": "p"}
+    status = spec.invoke("protein_distillation_status", {"protocol": "p"}, store)
+    assert status == {"protocol": "p", "jobs": [{"id": "job-1", "protocol": "p"}]}
+    skills = spec.invoke("protein_distillation_skills", {"protocol": "p"}, store)
+    assert skills["protocol"] == "p" and skills["skills"][0]["id"] == "skill-1"
+    assert store.requests == [
+        ("dream_status", {}),
+        ("memory_records", {"owner": "agent", "memory_type": "agent_skill", "limit": 50}),
+    ]
 
 
 def test_canonical_mcp_host_exposes_spec_tools():
@@ -233,4 +245,3 @@ def test_canonical_mcp_host_exposes_spec_tools():
     assert canonical_host.app is not None
     assert canonical_host.set_store is not None
     assert not hasattr(canonical_host, "TOOL_SPECS")
-

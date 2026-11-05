@@ -1,7 +1,6 @@
 # Deterministic Dream admission
 
-Implemented in zkln-02:/data/tyy/dev/protein_memory, development checkout only.
-No frozen run changes, paid calls, experiment restart or retrospective data edits.
+Dream admission is deterministic and uses recorded trajectory evidence.
 
 The model `dream_trigger` call has been removed from `execute`. All subsequent
 proposal, replay, selection, evidence audit/correction, and publication verifier
@@ -54,3 +53,12 @@ Invalid or unresolved lineage still prevents building a replayable tree.
 Tests cover no model trigger calls, count/time/final admission, no-evidence and
 in-flight deduplication, persisted policy reload, failed-job blocking, adapter
 routing and the unchanged replay/publication verifier. No online benefit claimed.
+
+The worker accepts `dream_max_tokens` in the Protea plugin configuration (default
+4,000). This limits each model response, including provider reasoning where
+applicable. The per-job `max_calls` budget remains separate. Truncated responses
+are recorded as failures; they are not silently retried or treated as valid skills.
+
+Proposal, replay, selection and evidence audit all use the shared extraction
+transport. The provider-compatible JSON/tool choice policy is applied consistently
+to every phase; replay results and final skills still undergo domain validation.

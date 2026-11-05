@@ -1,4 +1,5 @@
 import copy
+import json
 
 import pytest
 
@@ -32,17 +33,18 @@ def test_observations_render_actual_direction_edits_and_gate():
     t["nodes"][0].update(utility=2.0212)
     t["nodes"][0]["observation"].update(gate_passed=False, gate_reason="contact_gate_failed")
     skills = render_candidates(proposal(), 1, [t])["candidates"][0]["skills"]
-    facts = skills[0]["counterexamples"][0]
-    assert '"observed_change": "worsened"' in facts
-    assert '"comparison_vs_parent": "worse"' in facts
-    assert '"edits_1based": ["A4C"]' in facts
-    assert '"gate_passed": false' in facts
-    assert '"gate_reason": "contact_gate_failed"' in facts
-    assert '"parent_value": 1.7563' in facts
-    assert '"child_value": 2.0212' in facts
+    rendered = skills[0]["counterexamples"][0]
+    facts = json.loads(rendered.split(": ", 1)[1])
+    assert facts["observed_change"] == "worsened"
+    assert facts["comparison_vs_parent"] == "worse"
+    assert facts["edits_1based"] == ["A4C"]
+    assert facts["gate_passed"] is False
+    assert facts["gate_reason"] == "contact_gate_failed"
+    assert facts["parent_value"] == 1.7563
+    assert facts["child_value"] == 2.0212
     verify_rendered(skills, [t])
     modified = copy.deepcopy(skills)
-    modified[0]["counterexamples"][0] = facts.replace('"worsened"', '"improved"')
+    modified[0]["counterexamples"][0] = rendered.replace('"worsened"', '"improved"')
     with pytest.raises(ValueError, match="deterministic"):
         verify_rendered(modified, [t])
 
@@ -66,10 +68,10 @@ def test_failure_and_unknown_gate_are_not_success():
     p = proposal()
     p["candidates"][0]["skills"][0]["evidence_ids"] = ["run@c4:c"]
     skill = render_candidates(p, 1, [tree()])["candidates"][0]["skills"][0]
-    observation = skill["counterexamples"][0]
-    assert '"observed_change": "unavailable"' in observation
-    assert '"status": "failed"' in observation
-    assert '"gate_passed": null' in observation
+    observation = json.loads(skill["counterexamples"][0].split(": ", 1)[1])
+    assert observation["observed_change"] == "unavailable"
+    assert observation["status"] == "failed"
+    assert observation["gate_passed"] is None
 
 
 def test_only_exact_target_names_are_exempt_from_numeric_prose_guard():
@@ -97,7 +99,7 @@ def test_publisher_reconstructs_facts_even_with_rebound_semantic_audit(service):
     report["selected"]["skills"][0]["counterexamples"] = ["Invented observation"]
     report["evidence_audit"] = audit(report["selected"]["skills"], "trial", [tree()], Agent())
     assert rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=outcome))["status"] == "failed"
-    assert rpc(service, "skills", dict(protocol="p")) == []
+    assert service.dream.skills("p") == []
 
 
 def test_render_budget_feedback_includes_code_generated_evidence_cost():

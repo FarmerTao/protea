@@ -15,18 +15,14 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import time
 import uuid
 
-from protein_memory.storage.mv2 import digest, safe_id
+from protein_memory.observations import finite
+from protein_memory.observations import objective_protocol_id as protocol_id
+from protein_memory.storage.mv2 import safe_id
 
-OBJECTIVE_FIELDS = {"metric", "direction", "evaluator", "evaluator_version", "cost_unit"}
 MAX_SMALL_BYTES = 8000  # params / observation / per-input payloads stay small; files go by hash
-
-
-def finite(value):
-    return type(value) in (int, float) and math.isfinite(value)
 
 
 def small(value, name):
@@ -50,7 +46,7 @@ def molecule(value, name):
         if not isinstance(h, str) or len(h) != 64 or any(c not in "0123456789abcdef" for c in h):
             raise ValueError(f"{name}.structure_sha256 must be lowercase hex sha256")
         out["structure_sha256"] = h
-    return out
+    return small(out, name)
 
 
 def identity_keys(value):
@@ -60,18 +56,6 @@ def identity_keys(value):
     if value.get("structure_sha256"):
         keys.add("struct:" + value["structure_sha256"])
     return keys
-
-
-def protocol_id(objective):
-    """Attempts are comparable only under one metric, direction, evaluator and cost unit."""
-    if not isinstance(objective, dict) or set(objective) != OBJECTIVE_FIELDS:
-        raise ValueError("objective needs exactly: " + ", ".join(sorted(OBJECTIVE_FIELDS)))
-    if objective["direction"] not in ("higher", "lower"):
-        raise ValueError("objective.direction must be higher or lower")
-    for name in OBJECTIVE_FIELDS - {"direction"}:
-        if not isinstance(objective[name], str) or not objective[name].strip():
-            raise ValueError(f"objective.{name} must be a non-empty string")
-    return "trajectory-v1:" + digest(objective)[:24]
 
 
 class TrajectoryStore:
@@ -84,14 +68,7 @@ class TrajectoryStore:
         return self.archive.put("agent", self.owner, kind, ident, value, text=text)
 
     def _get(self, kind, ident):
-        row = self.archive.get("agent", self.owner, kind, ident)
-        if row is None:
-            legacy = {"trajectory_session": "attempt_session", "trajectory_close": "attempt_close"}.get(kind)
-            if legacy:
-                row = self.archive.get("agent", self.owner, legacy, ident)
-                if row and "attempts" in row:
-                    row = dict(row, steps=row["attempts"])
-        return row
+        return self.archive.get("agent", self.owner, kind, ident)
 
     def open(self, target, objective, root, root_utility, *, root_observation=None, session_id=None, protocol=None):
         if not isinstance(target, str) or not target.strip():
@@ -109,7 +86,7 @@ class TrajectoryStore:
         record = dict(
             id=ident,
             target=target,
-            objective=dict(objective),
+            evaluation=dict(objective),
             protocol=protocol,
             root=root,
             root_utility=root_utility,
@@ -128,17 +105,12 @@ class TrajectoryStore:
     def _session(self, session_id):
         session = self._get("trajectory_session", safe_id(session_id))
         if session is None:
-            raise ValueError("Unknown attempt session")
+            raise ValueError("Unknown trajectory session")
         return session
 
     def steps(self, session_id):
-        rows = self.archive.records(
-            "agent", self.owner, "trajectory_step", session_id=session_id
-        )
-        legacy = self.archive.records("agent", self.owner, "attempt", session_id=session_id)
-        for row in legacy:
-            row["step_key"] = row.pop("attempt_key", None)
-        return sorted([*legacy, *rows], key=lambda r: r["index"])
+        rows = self.archive.records("agent", self.owner, "trajectory_step", session_id=session_id)
+        return sorted(rows, key=lambda r: r["index"])
 
     def record(
         self,
@@ -173,7 +145,7 @@ class TrajectoryStore:
         output = molecule(output or {}, "output")
         if status == "completed" and not output:
             raise ValueError("Completed attempt must identify its output sequence or structure")
-        inputs = [molecule(x, f"inputs[{i}]") for i, x in enumerate(inputs or [])]
+        inputs = small([molecule(x, f"inputs[{i}]") for i, x in enumerate(inputs or [])], "inputs")
         skills = []
         for s in applied_skills or []:
             if not isinstance(s, dict) or set(s) != {"skill_id", "skill_sha256"}:
@@ -311,7 +283,6 @@ class TrajectoryStore:
                         tool=r["tool"],
                         params=r["params"],
                         applied_skills=r["applied_skills"],
-                        skill_feedback=r["params"].get("skill_feedback", []),
                     ),
                 )
             )
@@ -322,8 +293,8 @@ class TrajectoryStore:
             target=session["target"],
             run_id=session["id"],
             source="trajectory_recorder",
-            objective=session["objective"],
-            direction=session["objective"]["direction"],
+            evaluation=session["evaluation"],
+            direction=session["evaluation"]["direction"],
             window=dict(phase="final" if final else "in_progress", steps=len(rows)),
             complete=True,  # every node is a recorded outcome; window.phase says if the run ended
             initial_utility=session["root_utility"],
@@ -371,24 +342,29 @@ class TrajectoryStore:
     def tick(self):
         """Worker polls this even when no new tools run; persisted policies survive restart."""
         policies = self.archive.records("agent", self.owner, "trajectory_schedule")
-        return [dict(session_id=p["session_id"], **self._schedule_one(p)) for p in policies]
+        # One pass over the Dream queue for every session: the per-session loop used
+        # to re-read every job, result and abandon record on each poll.
+        shared = self.dream.policy_index()
+        return [dict(session_id=p["session_id"], **self._schedule_one(p, shared=shared)) for p in policies]
 
-    def _schedule_one(self, policy):
+    def _schedule_one(self, policy, *, shared=None):
         sid = policy["session_id"]
         session = self._session(sid)
         steps = len(self.steps(sid))
         key = self.dream.key(session["protocol"], session["target"])
-        jobs = self.dream.rows("job", where=lambda j: j["key"] == key)
+        if shared is None:
+            shared = self.dream.policy_index()
+        jobs = shared["jobs"].get(key, [])
         watermark, last_time = 0, session["created"]
         final_submitted = False
         for job in jobs:
-            outcome = self.dream.get("result", job["id"])
+            outcome = shared["results"].get(job["id"]) or shared["interruptions"].get(job["id"])
             if outcome is None:
                 return dict(status="deferred", reason="scope_job_in_flight", job_id=job["id"])
-            if outcome["status"] in {"failed", "interrupted"} and not self.dream.get("abandon", job["id"]):
+            if outcome["status"] in {"failed", "interrupted"} and job["id"] not in shared["abandons"]:
                 return dict(status="blocked", reason="failed_job_requires_diagnosis", job_id=job["id"])
             for ident in job["tree_ids"]:
-                row = self.dream.get("tree", ident)
+                row = shared["trees"].get(ident)
                 if row and row["run_id"] == sid:
                     final_submitted |= row["tree"].get("window", {}).get("phase") == "final"
                     count = len(row["tree"]["nodes"])

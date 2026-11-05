@@ -33,7 +33,7 @@ def test_scoped_and_session_indexes_rebuild_after_reopen(tmp_path):
                         text="",
                     )
                 a.put("user", "a", "trajectory_step", "s0", dict(id="s0", session_id="x"), text="")
-                a.put("agent", "a", "case", "c", dict(id="c"), text="content")
+                a.put("agent", "a", "memory", "c", dict(id="c"), text="content")
             a._rows = NoScan(a._rows)
             assert len(a.records("agent", "a", "trajectory_step", session_id="x")) == 3
             assert len(a.records("agent", "a", "trajectory_step")) == 8
@@ -67,17 +67,17 @@ def test_embedding_does_not_hold_archive_lock(tmp_path, operation):
     e = Blocking()
     a = MV2Archive(tmp_path, embedder=e)
     try:
-        a.put("agent", "a", "case", "old", {"id": "old"}, text="old")
+        a.put("agent", "a", "memory", "old", {"id": "old"}, text="old")
         e.block = True
         with ThreadPoolExecutor(max_workers=2) as pool:
             pending = (
-                pool.submit(a.put, "agent", "a", "case", "new", {"id": "new"}, text="new")
+                pool.submit(a.put, "agent", "a", "memory", "new", {"id": "new"}, text="new")
                 if operation == "put"
                 else pool.submit(a.search, "agent", "a", "query")
             )
             assert started.wait(1)
             try:
-                assert pool.submit(a.get, "agent", "a", "case", "old").result(timeout=1)["id"] == "old"
+                assert pool.submit(a.get, "agent", "a", "memory", "old").result(timeout=1)["id"] == "old"
                 pool.submit(a.put, "agent", "a", "trajectory_step", "step", {"id": "step"}, text="").result(timeout=1)
             finally:
                 release.set()
@@ -98,7 +98,7 @@ def test_concurrent_same_id_rechecked_after_embedding(tmp_path):
     try:
         with ThreadPoolExecutor(max_workers=2) as pool:
             jobs = [
-                pool.submit(a.put, "agent", "a", "case", "same", {"id": "same", "value": v}, text="x") for v in (1, 2)
+                pool.submit(a.put, "agent", "a", "memory", "same", {"id": "same", "value": v}, text="x") for v in (1, 2)
             ]
             results = []
             for job in jobs:

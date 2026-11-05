@@ -154,7 +154,7 @@ def test_session_feeds_dream_and_skill_version_round_trip(service):  # noqa: F81
     done = rpc(service, "dream_finish", dict(job_id=queued["job_id"], outcome=outcome))
     assert done["status"] == "completed"
     protocol = protocol_id(OBJECTIVE)
-    skill = rpc(service, "skills", dict(protocol=protocol))[0]
+    skill = service.dream.skills(protocol)[0]
     assert len(skill["skill_sha256"]) == 64
     # The agent echoes the version it applied; the next tree carries it per node.
     rpc(
