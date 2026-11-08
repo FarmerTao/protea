@@ -3,8 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from protein_memory.integrations.harness import HarnessBackend
-from protein_memory.memory.mv2_dream import execute
+from protea.integrations.harness import HarnessBackend
+from protea.memory.mv2_dream import execute
 from tests.test_mv2_dream import Agent, rpc, service  # noqa: F401
 
 
@@ -12,8 +12,8 @@ def test_harness_records_and_dream_reads_only_mv2(service, tmp_path):  # noqa: F
     pytest.importorskip("opendde_harness.plugin.protein_design.core.runtime")  # host-owned protocol identity
     from unittest.mock import patch
 
-    from protein_memory.integrations.harness import protocol_id
-    from protein_memory.server import LocalService
+    from protea.integrations.harness import protocol_id
+    from protea.server import LocalService
     from tests import test_mv2_dream
 
     cfg = _config(cycles=30, metadata={})

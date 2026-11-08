@@ -1,4 +1,4 @@
-# Protein Memory 修复完成总结（已更新）
+# Protea 修复完成总结（已更新）
 
 ## ✅ 修复完成
 
@@ -16,8 +16,8 @@
 - 🔧 修改 `harness.py` - 集成自动提取
 
 **文件**: 
-- `src/protein_memory/adapters/artifact_extraction.py` (新增 240 行)
-- `src/protein_memory/adapters/harness.py` (+15 行)
+- `src/protea/adapters/artifact_extraction.py` (新增 240 行)
+- `src/protea/adapters/harness.py` (+15 行)
 
 ---
 
@@ -28,7 +28,7 @@
 - 🚫 `LANES = ("dream",)` - 移除 "cluster"
 
 **文件**: 
-- `src/protein_memory/memory/distillation.py` (1 行修改)
+- `src/protea/memory/distillation.py` (1 行修改)
 
 **原因**: 
 - Cluster lane 只产出单元素簇，实际无效
@@ -44,7 +44,7 @@
 - 📏 请求限制：180KB
 
 **文件**: 
-- `src/protein_memory/memory/case_learning.py` (+60 行)
+- `src/protea/memory/case_learning.py` (+60 行)
 
 **预期**: 失败率从 23% → <5%
 
@@ -57,7 +57,7 @@
 - 🔗 主题化合并逻辑
 
 **文件**: 
-- `src/protein_memory/memory/case_learning.py` (+80 行)
+- `src/protea/memory/case_learning.py` (+80 行)
 
 **预期**: 8-12 个 active 技能，分布在 3-4 个主题
 
@@ -79,16 +79,16 @@
 ## 📁 修改文件清单
 
 ### 新增
-- `src/protein_memory/adapters/artifact_extraction.py` (240 行)
+- `src/protea/adapters/artifact_extraction.py` (240 行)
 
 ### 修改
-1. `src/protein_memory/adapters/harness.py` (+15 行)
-2. `src/protein_memory/memory/distillation.py` (LANES 定义)
-3. `src/protein_memory/memory/case_learning.py` (+140 行)
+1. `src/protea/adapters/harness.py` (+15 行)
+2. `src/protea/memory/distillation.py` (LANES 定义)
+3. `src/protea/memory/case_learning.py` (+140 行)
 
 ### 文档
 - `FIXES_SUMMARY.md`
-- `PROTEIN_MEMORY_FIX_REPORT.md`
+- `PROTEA_FIX_REPORT.md`
 - `COMMIT_MESSAGE.txt`
 - `verify_fixes.py`
 
@@ -133,10 +133,10 @@ dream|completed|40+
 
 ```bash
 # 1. 检查修改
-git diff src/protein_memory/
+git diff src/protea/
 
 # 2. 提交
-git add src/protein_memory/ *.md verify_fixes.py COMMIT_MESSAGE.txt
+git add src/protea/ *.md verify_fixes.py COMMIT_MESSAGE.txt
 git commit -F COMMIT_MESSAGE.txt
 
 # 3. 运行测试

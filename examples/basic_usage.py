@@ -1,8 +1,8 @@
-"""Minimal runnable example for Protein Memory (current API).
+"""Minimal runnable example for Protea (current API).
 
 Uses a deterministic stub embedder so the script runs without
-PROTEIN_MEMORY_EMBEDDING_DIR / a local BGE checkout. For real semantic
-search, construct ProteinMemory with TextEmbeddings(model_dir=...) or set
+PROTEA_EMBEDDING_DIR / a local BGE checkout. For real semantic
+search, construct ProteaMemory with TextEmbeddings(model_dir=...) or set
 that environment variable (see README).
 """
 
@@ -13,7 +13,7 @@ import math
 import tempfile
 from pathlib import Path
 
-from protein_memory import ProteinMemory
+from protea import ProteaMemory
 
 
 class StubEmbedder:
@@ -37,8 +37,8 @@ class StubEmbedder:
 
 def main() -> None:
     # Synthetic raw observations exercise storage, not model extraction or biology.
-    with tempfile.TemporaryDirectory(prefix="protein-memory-example-") as directory:
-        memory = ProteinMemory(Path(directory), owner_type="agent", owner_id="example", embedder=StubEmbedder())
+    with tempfile.TemporaryDirectory(prefix="protea-example-") as directory:
+        memory = ProteaMemory(Path(directory), owner_type="agent", owner_id="example", embedder=StubEmbedder())
         try:
             observation_id = memory.record_observation(
                 {

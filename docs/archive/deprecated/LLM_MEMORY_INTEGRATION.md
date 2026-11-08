@@ -56,7 +56,7 @@ Query → EverOS Recall
 - ✅ 适合科学：保留原始 evidence
 - ⚠️ 复杂：需要同步机制
 
-### 模式 3：规则驱动 + LLM 辅助（Protein Memory）
+### 模式 3：规则驱动 + LLM 辅助（Protea）
 ```
 Design Experiment
     ↓
@@ -272,9 +272,9 @@ def consult(self, target, conditions, intervention, evaluation):
 | **MemGPT** | LLM 100% | LLM 100% | LLM 100% | LLM 100% |
 | **Mem0** | LLM 90% | LLM 80% | LLM 100% | LLM 50% |
 | **EverOS** | 规则 100% | LLM 80% | LLM 90% | LLM 30% |
-| **Protein Memory** | 规则 100% | 规则 70%<br>LLM 30% | LLM 20% | LLM 10% |
+| **Protea** | 规则 100% | 规则 70%<br>LLM 30% | LLM 20% | LLM 10% |
 
-### Protein Memory 的设计选择
+### Protea 的设计选择
 
 ```
 LLM 参与最少的环节：
@@ -397,7 +397,7 @@ class Mem0:
 
 ---
 
-## 总结：Protein Memory 的设计哲学
+## 总结：Protea 的设计哲学
 
 ### 核心原则
 1. **本地优先**：所有原始数据本地存储
@@ -407,7 +407,7 @@ class Mem0:
 
 ### 与 EverOS 的集成方式
 ```
-Protein Memory (本地)          EverOS (远程)
+Protea (本地)          EverOS (远程)
       ↓                            ↓
 Evidence Store (权威)     →   向量化 + 索引
       ↓                            ↓

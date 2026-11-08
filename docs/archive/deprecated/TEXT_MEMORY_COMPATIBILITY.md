@@ -1,4 +1,4 @@
-# Protein Memory 文本记忆与身份
+# Protea 文本记忆与身份
 
 本文描述当前实现；旧 design/workflow 分区和“用户消息回退到 agent”方案已停用。
 

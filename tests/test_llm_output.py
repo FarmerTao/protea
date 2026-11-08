@@ -3,8 +3,8 @@
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from protein_memory.llm import LLMOutputError, StrictOutputModel, describe_errors, parse_reply
-from protein_memory.llm.schema import _to_strict_json_schema
+from protea.llm import LLMOutputError, StrictOutputModel, describe_errors, parse_reply
+from protea.llm.schema import _to_strict_json_schema
 
 
 class _Counter(StrictOutputModel):

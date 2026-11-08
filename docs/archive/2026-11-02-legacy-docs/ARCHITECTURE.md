@@ -1,11 +1,11 @@
-# Protein Memory 架构文档
+# Protea 架构文档
 
 > 本文只描述**当前 checkout 中实际存在**的模块。`workflows/`、`diagnostics/` 和
 > `memory/experimental/` 已被移除，相关测试也已一并删除。
 
 ## 概述
 
-Protein Memory 是一个基于证据的蛋白质记忆系统。记忆操作通过 Agent 工具接口
+Protea 是一个基于证据的蛋白质记忆系统。记忆操作通过 Agent 工具接口
 （Tool-Native）暴露；Harness 走自动记忆，外部 MCP 只读/咨询。生命周期见
 [../MEMORY_LIFECYCLE.md](../MEMORY_LIFECYCLE.md)，当前 case/引用存储边界见
 [agent_case_discriminative.md](agent_case_discriminative.md)，MCP 见 [mcp.md](mcp.md)。
@@ -50,7 +50,7 @@ Protein Memory 是一个基于证据的蛋白质记忆系统。记忆操作通�
 | `mmseqs.py` | `MMseqsSearch`：基于 MMseqs2 的蛋白质序列相似性检索 |
 | `foldseek.py` | `FoldseekSearch`：基于 Foldseek 的复合物界面检索与持久化索引缓存 |
 | `chain_roles.py` | 生物链角色提取与 `antigen <-> antigen` / `binder <-> binder` 界面配对校验 |
-| `protein.py` | 检索层统一导出门面（保持 `protein_memory.retrieval.protein` / `protein_memory.protein` 兼容） |
+| `protein.py` | 检索层统一导出门面（保持 `protea.retrieval.protein` / `protea.protein` 兼容） |
 
 ### `adapters/` — 适配层
 
@@ -72,7 +72,7 @@ Protein Memory 是一个基于证据的蛋白质记忆系统。记忆操作通�
 ### `judging/` — 裁决层
 
 - `judgment.py`：本地 Laya 结构化判断，建议性；不可用时降级为 rules
-- `laya_server.py`：本地服务入口（`protein-memory-laya`）
+- `laya_server.py`：本地服务入口（`protea-laya`）
 
 ## 身份与技能路径
 
@@ -107,8 +107,8 @@ adapters/ ──► memory/ ──► storage/
 ## 部署
 
 - 开发：`pip install -e .`
-- MCP：`python -m protein_memory.mcp.server`（stdio）或
-  `python -m protein_memory … mcp --transport streamable-http`
+- MCP：`python -m protea.mcp.server`（stdio）或
+  `python -m protea … mcp --transport streamable-http`
 - 外部二进制：MMseqs2、Foldseek（缺失即显式报错）
 - 原生 EverOS 扩展需要 EverOS 运行时（Python ≥3.12）；客户端不需要
 

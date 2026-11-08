@@ -1,4 +1,4 @@
-from protein_memory.memory.mv2_dream import execute
+from protea.memory.mv2_dream import execute
 from tests.test_mv2_dream import Agent, rpc, service, tree  # noqa: F401
 
 
@@ -26,4 +26,4 @@ def test_one_feedback_revision_gets_fresh_replay_and_audit(service):  # noqa: F8
     assert len(report["audit_revision_history"]) == 1
     assert not report["audit_revision_history"][0]["evidence_audit"]["passed"]
     assert rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=outcome))["status"] == "completed"
-    assert len(service.dream.skills("p")) == 1
+    assert len(service.extracted.records("agent", memory_type="agent_skill", protocol="p")) == 1

@@ -1,6 +1,6 @@
 from copy import deepcopy
 
-from protein_memory.memory.mv2_dream import execute
+from protea.memory.mv2_dream import execute
 from tests.test_mv2_dream import Agent, rpc, service, tree  # noqa: F401
 
 

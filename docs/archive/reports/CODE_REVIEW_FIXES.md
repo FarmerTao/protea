@@ -1,4 +1,4 @@
-# Protein Memory - 代码审查修复报告
+# Protea - 代码审查修复报告
 
 ## 修复完成时间
 2024-10-29
@@ -10,12 +10,12 @@
 #### 1. 缩进错误修复
 - **问题**: `PROTEIN_ARTIFACT_SIZE_LIMIT` 缩进错误导致模块无法导入
 - **修复**: 将常量移到模块级别，在类定义之前
-- **文件**: `src/protein_memory/protein_memory.py:L16-18`
+- **文件**: `src/protea/core.py:L16-18`
 
 #### 2. 符号链接攻击防护
 - **问题**: 符号链接检查在文件读取之后，攻击者可以读取任意文件
 - **修复**: 将 `is_symlink()` 检查移到所有文件操作之前
-- **文件**: `src/protein_memory/protein_memory.py:L147-149`
+- **文件**: `src/protea/core.py:L147-149`
 
 #### 3. 缓存竞争条件修复
 - **问题**: 并发 `_materialize` 调用可能导致缓存损坏
@@ -23,7 +23,7 @@
   - 先检查现有文件，如果存在且正确则直接返回
   - 使用 `os.replace()` 原子替换
   - 添加异常处理，确保临时文件清理
-- **文件**: `src/protein_memory/protein_memory.py:L151-176`
+- **文件**: `src/protea/core.py:L151-176`
 
 #### 4. 依赖混淆修复
 - **问题**: README 说要安装 `memvid` 但代码不使用它
@@ -51,7 +51,7 @@
 - **修复**: 
   - 在生成 ID 后检查是否已存在
   - 如果存在，添加熵重新生成 ID
-- **文件**: `src/protein_memory/protein_memory.py:L110-114`
+- **文件**: `src/protea/core.py:L110-114`
 
 #### 8. 安全测试添加
 - **问题**: 安全漏洞（符号链接、竞争条件）没有测试
@@ -65,7 +65,7 @@
 #### 9. 记录大小限制强制执行
 - **问题**: `PROTEIN_ARTIFACT_SIZE_LIMIT` 仅检查文件，不检查 JSON 元数据
 - **修复**: 在 `add_case` 中添加总记录大小检查
-- **文件**: `src/protein_memory/protein_memory.py:L117-120`
+- **文件**: `src/protea/core.py:L117-120`
 
 ---
 
@@ -74,14 +74,14 @@
 #### 10. 统一 import 语句
 - **问题**: `import tempfile` 出现在方法内部
 - **修复**: 移到文件顶部统一导入
-- **文件**: `src/protein_memory/protein_memory.py:L7`
+- **文件**: `src/protea/core.py:L7`
 
 ---
 
 ## 修复统计
 
 ### 代码变更
-- **修改文件**: 1 个 (`protein_memory.py`)
+- **修改文件**: 1 个 (`protea.py`)
 - **删除文件**: 3 个 (未使用的 wrappers 和 graph)
 - **新增文件**: 1 个 (安全测试)
 - **净减少**: -1,307 行代码
@@ -104,7 +104,7 @@ pytest tests/test_materialization_security.py -v
 pytest tests/ -v
 
 # 检查导入
-python -c "from protein_memory import ProteinMemory; print('✓ Import successful')"
+python -c "from protea import ProteaMemory; print('✓ Import successful')"
 ```
 
 ---

@@ -4,8 +4,8 @@ from types import SimpleNamespace
 import pytest
 from pydantic import BaseModel
 
-from protein_memory.memory.model_io import ExtractionProvider
-from protein_memory.memory.protein_case import snapshot
+from protea.memory.model_io import ExtractionProvider
+from protea.memory.protein_case import snapshot
 
 
 def sources(second):
@@ -58,8 +58,8 @@ async def test_extraction_tool_choice_respects_deepseek_contract(model, choice):
 
 @pytest.mark.asyncio
 async def test_one_completed_schema_correction_is_budgeted_and_auditable():
-    from protein_memory.llm import LLMMessage
-    from protein_memory.memory.model_io import FlowLLM
+    from protea.llm import LLMMessage
+    from protea.memory.model_io import FlowLLM
 
     class Reply(BaseModel):
         value: str
@@ -90,8 +90,8 @@ async def test_one_completed_schema_correction_is_budgeted_and_auditable():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("finish_reason", ["error", "length"])
 async def test_optional_format_correction_never_reissues_transport_or_truncation(finish_reason):
-    from protein_memory.llm import LLMMessage
-    from protein_memory.memory.model_io import FlowLLM
+    from protea.llm import LLMMessage
+    from protea.memory.model_io import FlowLLM
 
     class Reply(BaseModel):
         value: str
@@ -113,7 +113,7 @@ async def test_optional_format_correction_never_reissues_transport_or_truncation
 
 
 def test_verified_mutations_ignore_declared_action_positions():
-    from protein_memory.memory.protein_case import manifests
+    from protea.memory.protein_case import manifests
 
     event = {
         "protein_artifacts": {
@@ -147,7 +147,7 @@ def test_verified_mutations_ignore_declared_action_positions():
 
 @pytest.mark.asyncio
 async def test_narrative_audit_receives_scope_and_recorded_events():
-    from protein_memory.memory.protein_case import audit_narrative
+    from protea.memory.protein_case import audit_narrative
 
     class LLM:
         async def achat(self, messages, **kwargs):

@@ -52,12 +52,12 @@ Run: `python verify_fixes.py ~/.opendde_harness/memory-il6-YYYYMMDD`
 
 ## Files Changed
 
-- New: src/protein_memory/adapters/artifact_extraction.py
-- Modified: src/protein_memory/adapters/harness.py
-- Modified: src/protein_memory/memory/case_clustering.py
-- Modified: src/protein_memory/retrieval/discriminative.py
-- Modified: src/protein_memory/memory/case_learning.py
-- Docs: PROTEIN_MEMORY_FIXES.md, PROTEIN_MEMORY_FIX_REPORT.md
+- New: src/protea/adapters/artifact_extraction.py
+- Modified: src/protea/adapters/harness.py
+- Modified: src/protea/memory/case_clustering.py
+- Modified: src/protea/retrieval/discriminative.py
+- Modified: src/protea/memory/case_learning.py
+- Docs: PROTEA_FIXES.md, PROTEA_FIX_REPORT.md
 - Docs: FIXES_SUMMARY.md, verify_fixes.py
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>

@@ -2,8 +2,8 @@ import copy
 
 import pytest
 
-from protein_memory.memory.evidence_audit import arithmetic_issues, audit, verify_audit
-from protein_memory.memory.mv2_dream import execute
+from protea.memory.evidence_audit import arithmetic_issues, audit, verify_audit
+from protea.memory.mv2_dream import execute
 from tests.test_mv2_dream import Agent, rpc, service, tree  # noqa: F401
 
 
@@ -47,7 +47,7 @@ def test_missing_or_altered_audit_cannot_publish(service):  # noqa: F811
     outcome = execute(rpc(service, "dream_claim"), Agent())
     del outcome["report"]["evidence_audit"]
     assert rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=outcome))["status"] == "failed"
-    assert service.dream.skills("p") == []
+    assert service.extracted.records("agent", memory_type="agent_skill", protocol="p") == []
 
 
 def test_binding_rejects_text_or_evidence_tampering():
@@ -91,4 +91,20 @@ def test_rejected_prose_retains_incumbent_and_records_reason(service):  # noqa: 
     assert report["rejected_candidate"]["selected"]["id"] == "trial"
     assert not report["evidence_audit"]["passed"]
     assert rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=outcome))["status"] == "completed"
-    assert service.dream.skills("p") == []
+    assert service.extracted.records("agent", memory_type="agent_skill", protocol="p") == []
+
+
+@pytest.mark.parametrize(
+    "text,count",
+    [
+        ("stall rounds from 1 to 2, population from 7 to 9, variant improved", 0),
+        ("Loss improved from 7 to 6 and population from 7 to 9.", 0),
+        ("Loss improved from 6 to 7 and population from 7 to 9.", 1),
+        ("Population improved from 7 to 9.", 0),
+        ("Population improved numerically from 7 to 9.", 0),
+        ("Loss from 6 to 7, but the variant improved.", 1),
+        ("Loss improved from 7 to 6 and score worsened from 8 to 9.", 0),
+    ],
+)
+def test_counter_transitions_are_not_objective_changes(text, count):
+    assert len(arithmetic_issues([dict(id="s", text=text)], "lower")) == count

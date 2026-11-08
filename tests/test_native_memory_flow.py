@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from protein_memory.memory.extraction import MemoryWriter, conversation_items
-from protein_memory.server import LocalService
-from tests.test_local_mv2 import Fixture
+from protea.memory.extraction import MemoryWriter, conversation_items
+from protea.server import LocalService
+from tests.backend_fixtures import Fixture
 
 STAMP = 1_800_000_000_000
 SKILL = "## Steps\n1. Inspect the recorded inputs.\n2. Compare against the expected output.\n3. Reproduce the failing condition.\n4. Check the revised behavior.\n5. Preserve uncertainty in the report."
@@ -149,6 +149,8 @@ def test_user_products_are_native_and_recalled_from_the_user_partition(service):
     hits = rpc(service, "memory_search", dict(query="concise"), owner="user")
     assert hits and all(h["record"]["namespace"]["owner_type"] == "user" for h in hits)
     assert not rpc(service, "memory_search", dict(query="concise", memory_type="episode"), owner="agent")
+    with pytest.raises(ValueError, match="Case products are agent-scoped"):
+        rpc(service, "memory_search", dict(query="concise", memory_type="agent_case"), owner="user")
     count = len(p.calls)
     again = asyncio.run(writer(service, p).ingest("chat", chat(), metadata=dict(is_final=True)))
     assert again == result and len(p.calls) == count
@@ -157,7 +159,7 @@ def test_user_products_are_native_and_recalled_from_the_user_partition(service):
 
 def test_oversized_memory_content_is_replaced_not_clipped():
     """A clipped record ends mid-sentence, so the caveat disappears with the text."""
-    from protein_memory.storage.extracted_memory import PROMPT_CONTENT_LIMIT, prompt_content
+    from protea.storage.extracted_memory import PROMPT_CONTENT_LIMIT, prompt_content
 
     short = dict(memory_type="agent_case", logical_id="case-1", content="x" * 10)
     assert prompt_content(short) == short["content"]
@@ -356,7 +358,7 @@ def test_profile_recurrence_counts_distinct_sessions_and_requires_user_quote(ser
 
 def test_backend_shutdown_finishes_durable_tail_and_recall(service, tmp_path):
     pytest.importorskip("opendde_harness")
-    from protein_memory.integrations.harness import HarnessBackend
+    from protea.integrations.harness import HarnessBackend
 
     token = tmp_path / "token"
     token.write_text("test")
@@ -401,3 +403,38 @@ def test_retired_native_skill_leaves_search_but_keeps_history(service):
     retired = rpc(service, "memory_get", dict(memory_id=skill["logical_id"]))
     assert retired["retired"] is True
     assert retired["data"]["confidence"] == 0.01
+
+
+@pytest.mark.parametrize("after_publication", [False, True])
+def test_uncertain_commit_recovers_without_reextracting(service, monkeypatch, after_publication):
+    provider = Provider()
+    native = service.archive._memory
+    original_put = native.put_many
+    original_read = service.archive._read
+    calls_at_failure = []
+
+    def put(frames, **kwargs):
+        if not after_publication and frames[0]["label"] == "memory_commit":
+            calls_at_failure.append(len(provider.calls))
+            raise OSError("injected before publication")
+        return original_put(frames, **kwargs)
+
+    def read(uri):
+        row = original_read(uri)
+        if after_publication and row["kind"] == "memory_commit":
+            calls_at_failure.append(len(provider.calls))
+            raise OSError("injected lost acknowledgement")
+        return row
+
+    monkeypatch.setattr(native, "put_many", put)
+    monkeypatch.setattr(service.archive, "_read", read)
+    result = asyncio.run(writer(service, provider).ingest("recover", chat(), metadata=dict(is_final=True)))
+    assert result["status"] == "completed"
+    assert calls_at_failure == [len(provider.calls)]
+    assert rpc(service, "memory_jobs") == [
+        dict(id=result["id"], session_id="recover", status="completed", needs_attention=False, budget_pending=[])
+    ]
+    assert len(service.archive.records("agent", "a", "memory_commit")) == 1
+    assert len(result["records"]) == sum(
+        len(service.archive.records(owner, ident, "memory")) for owner, ident in service.identities.items()
+    )

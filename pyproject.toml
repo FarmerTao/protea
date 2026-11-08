@@ -1,5 +1,5 @@
 [project]
-name = "protein-memory"
+name = "protea"
 version = "0.5.0"
 description = "Local MV2 protein memory with scoped evidence and Harness integration"
 readme = "README.md"
@@ -14,11 +14,12 @@ dependencies = [
     "httpx>=0.27,<1",
     "asgiref>=3.8,<4",
     "tiktoken>=0.9,<1",
+    "jsonschema>=4,<5",
     "protea-mv2==2.0.160+protea.2",
 ]
 
 [project.scripts]
-protein-memory = "protein_memory.server:main"
+protea = "protea.server:main"
 
 [project.optional-dependencies]
 mcp = [
@@ -42,7 +43,7 @@ dev = [
 [tool.ruff]
 target-version = "py312"
 line-length = 120
-extend-exclude = ["src/native", "tests/archive"]
+extend-exclude = ["src/protea/storage/mv2", "tests/archive"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
@@ -59,16 +60,42 @@ asyncio_mode = "strict"
 allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/protein_memory"]
+packages = ["src/protea"]
+exclude = ["src/protea/storage/mv2/**", "protea/storage/mv2/**"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/.github", "/src", "/tests", "/examples", "/scripts", "/docs", "/licenses", "/README.md", "/QUICKSTART.md", "/CONTRIBUTING.md", "/LICENSE", "/NOTICE", "/THIRD_PARTY_NOTICES.md", "/Makefile", "/.python-version", "/opendde-harness-plugin.toml", "/pyproject.toml", "/uv.lock"]
-exclude = ["**/__pycache__", "**/*.pyc", "**/.venv*", "**/.pytest_cache", "**/.ruff_cache", "**/target", "**/cargo-vendor", "**/dist", "**/build", "/docs/archive", "/tests/archive", "/src/native/mv2/bindings/python/examples/dataset", "/src/native/mv2/bindings/python/amazon.pdf"]
+include = ["/.github", "/src", "/tests", "/examples", "/scripts", "/docs", "/licenses", "/README.md", "/QUICKSTART.md", "/CONTRIBUTING.md", "/SECURITY.md", "/CHANGELOG.md", "/LICENSE", "/NOTICE", "/THIRD_PARTY_NOTICES.md", "/Makefile", "/.python-version", "/opendde-harness-plugin.toml", "/pyproject.toml", "/uv.lock"]
+exclude = ["**/*.a", "**/*.so", "**/*.dylib", "**/*.dll", "/src/protea/storage/mv2/third_party/onnxruntime-*/**", "**/.cargo/config.toml", "**/.cargo/config.toml.offline", "**/__pycache__", "**/*.pyc", "**/.venv*", "**/.pytest_cache", "**/.ruff_cache", "**/target", "**/cargo-vendor", "**/dist", "**/build", "/docs/archive", "/tests/archive", "/src/protea/storage/mv2/bindings/python/examples/dataset", "/src/protea/storage/mv2/bindings/python/amazon.pdf"]
 
 [tool.uv.sources]
-# Offline fork without capacity tiers, tickets or telemetry; see src/native/mv2/NOTICE.
-protea-mv2 = { path = "src/native/mv2" }
+# Offline fork without capacity tiers, tickets or telemetry; see src/protea/storage/mv2/NOTICE.
+protea-mv2 = { path = "src/protea/storage/mv2" }
 
 [tool.uv]
 # Keep the numerical runtime used for the Python 3.12 compatibility validation.
 constraint-dependencies = ["numpy==2.2.6", "onnxruntime==1.23.2", "tokenizers==0.23.3"]
+
+[tool.mypy]
+python_version = "3.12"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false  # Start lenient, tighten gradually
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_no_return = true
+strict_equality = true
+exclude = [
+    "^src/protea/storage/",
+    "^build/",
+    "^dist/",
+]
+
+[[tool.mypy.overrides]]
+module = "protea.storage.mv2.*"
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false

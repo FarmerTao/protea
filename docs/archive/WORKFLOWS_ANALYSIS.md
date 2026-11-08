@@ -1,6 +1,6 @@
 # Workflows 目录作用分析
 
-基于代码检查，`src/protein_memory/workflows/` 包含 3 个子模块。
+基于代码检查，`src/protea/workflows/` 包含 3 个子模块。
 
 ---
 
@@ -120,7 +120,7 @@ memory 是：
 从代码看：
 - ⚠️ workflows 可能是为**特定实验项目**设计的
 - ⚠️ 如果你不做 H34 实验或训练蒸馏，可能**不需要**
-- ⚠️ 与核心 protein_memory 功能（observe, consolidate, consult, dream）**独立**
+- ⚠️ 与核心 protea 功能（observe, consolidate, consult, dream）**独立**
 
 ---
 

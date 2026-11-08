@@ -1,4 +1,4 @@
-# Protein Memory 沉淀机制修复总结
+# Protea 沉淀机制修复总结
 
 ## 📋 修复概览
 
@@ -97,13 +97,13 @@ sqlite3 ~/.opendde_harness/memory-il6-YYYYMMDD/.system/case-learning.sqlite3 \
 ## 📁 修改的文件
 
 ### 新增
-- `src/protein_memory/adapters/artifact_extraction.py` (240 行)
+- `src/protea/adapters/artifact_extraction.py` (240 行)
 
 ### 修改
-- `src/protein_memory/adapters/harness.py` (+15 行)
-- `src/protein_memory/memory/case_clustering.py` (1 处)
-- `src/protein_memory/retrieval/discriminative.py` (1 处)
-- `src/protein_memory/memory/case_learning.py` (+120 行)
+- `src/protea/adapters/harness.py` (+15 行)
+- `src/protea/memory/case_clustering.py` (1 处)
+- `src/protea/retrieval/discriminative.py` (1 处)
+- `src/protea/memory/case_learning.py` (+120 行)
 
 ---
 
@@ -118,8 +118,8 @@ sqlite3 ~/.opendde_harness/memory-il6-YYYYMMDD/.system/case-learning.sqlite3 \
 
 ## 📚 参考文档
 
-- 详细报告: `PROTEIN_MEMORY_FIX_REPORT.md`
-- 修复方案: `PROTEIN_MEMORY_FIXES.md`
+- 详细报告: `PROTEA_FIX_REPORT.md`
+- 修复方案: `PROTEA_FIXES.md`
 - 验证脚本: `verify_fixes.py`
 - 原始分析: 会话历史中的详细诊断
 

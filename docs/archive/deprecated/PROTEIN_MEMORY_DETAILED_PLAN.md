@@ -868,11 +868,11 @@ let related_cases = graph.traverse(
 ```rust
 // src/lib.rs
 
-pub struct ProteinMemory {
+pub struct ProteaMemory {
     file: ProteinMemFile,
 }
 
-impl ProteinMemory {
+impl ProteaMemory {
     /// 打开或创建
     pub fn open(path: &Path) -> Result<Self> {
         let file = ProteinMemFile::open(path)?;
@@ -976,7 +976,7 @@ pub enum FusionMode {
 **性能优化**：
 ```rust
 // 批量添加（减少 I/O）
-impl ProteinMemory {
+impl ProteaMemory {
     pub fn add_cases_batch(&mut self, cases: Vec<Case>) -> Result<Vec<String>> {
         let mut case_ids = Vec::new();
         
@@ -996,7 +996,7 @@ impl ProteinMemory {
 }
 
 // 并行搜索
-impl ProteinMemory {
+impl ProteaMemory {
     pub fn search_parallel(&self, queries: Vec<SearchQuery>) -> Vec<Vec<SearchResult>> {
         use rayon::prelude::*;
         
@@ -1023,12 +1023,12 @@ impl ProteinMemory {
 // src/integration/case_learning.rs
 
 pub struct CaseLearningIntegration {
-    protein_mem: ProteinMemory,
+    protein_mem: ProteaMemory,
     case_learning_db: PathBuf,
 }
 
 impl CaseLearningIntegration {
-    /// 同步 CaseLearning 的案例到 ProteinMemory
+    /// 同步 CaseLearning 的案例到 ProteaMemory
     pub fn sync_from_case_learning(&mut self) -> Result<usize> {
         // 1. 连接 SQLite
         let conn = sqlite::open(&self.case_learning_db)?;
@@ -1041,7 +1041,7 @@ impl CaseLearningIntegration {
             Ok((id, payload))
         })?;
         
-        // 3. 转换并添加到 ProteinMemory
+        // 3. 转换并添加到 ProteaMemory
         let mut count = 0;
         for case_result in cases {
             let (id, payload) = case_result?;
@@ -1073,7 +1073,7 @@ impl CaseLearningIntegration {
         // 1. 原有的序列验证（从 CaseLearning）
         let mut validated_skills = self.get_validated_skills_from_db(context);
         
-        // 2. 如果有结构，使用 ProteinMemory 增强
+        // 2. 如果有结构，使用 ProteaMemory 增强
         if let Some(structure_path) = &context.structure_path {
             let structure_similar = self.protein_mem.search(&SearchQuery {
                 structure_path: Some(structure_path.clone()),
@@ -1120,15 +1120,15 @@ impl CaseLearningIntegration {
 use pyo3::prelude::*;
 
 #[pyclass]
-struct PyProteinMemory {
-    inner: ProteinMemory,
+struct PyProteaMemory {
+    inner: ProteaMemory,
 }
 
 #[pymethods]
-impl PyProteinMemory {
+impl PyProteaMemory {
     #[new]
     fn new(path: String) -> PyResult<Self> {
-        let mem = ProteinMemory::open(Path::new(&path))
+        let mem = ProteaMemory::open(Path::new(&path))
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyIOError, _>(e.to_string()))?;
         Ok(Self { inner: mem })
     }
@@ -1154,18 +1154,18 @@ impl PyProteinMemory {
 }
 
 #[pymodule]
-fn protein_memory(_py: Python, m: &PyModule) -> PyResult<()> {
-    m.add_class::<PyProteinMemory>()?;
+fn protea(_py: Python, m: &PyModule) -> PyResult<()> {
+    m.add_class::<PyProteaMemory>()?;
     Ok(())
 }
 ```
 
 **Python 使用**：
 ```python
-from protein_memory import PyProteinMemory
+from protea import PyProteaMemory
 
 # 打开
-mem = PyProteinMemory("il6_project.proteinmem")
+mem = PyProteaMemory("il6_project.proteinmem")
 
 # 添加案例
 case_id = mem.add_case({
@@ -1197,7 +1197,7 @@ results = mem.search({
 use criterion::{black_box, criterion_group, criterion_main, Criterion};
 
 fn bench_sequence_search(c: &mut Criterion) {
-    let mut mem = ProteinMemory::open("test.proteinmem").unwrap();
+    let mut mem = ProteaMemory::open("test.proteinmem").unwrap();
     
     // 添加 1000 个案例
     for i in 0..1000 {
@@ -1216,7 +1216,7 @@ fn bench_sequence_search(c: &mut Criterion) {
 }
 
 fn bench_structure_search(c: &mut Criterion) {
-    let mut mem = ProteinMemory::open("test.proteinmem").unwrap();
+    let mut mem = ProteaMemory::open("test.proteinmem").unwrap();
     
     for i in 0..1000 {
         mem.add_case(generate_test_case_with_structure(i)).unwrap();
@@ -1245,14 +1245,14 @@ criterion_main!(benches);
 
 **文档**：
 ```markdown
-# ProteinMemory API Documentation
+# ProteaMemory API Documentation
 
 ## Quick Start
 
 ```rust
-use protein_memory::ProteinMemory;
+use protea::ProteaMemory;
 
-let mut mem = ProteinMemory::open("project.proteinmem")?;
+let mut mem = ProteaMemory::open("project.proteinmem")?;
 
 // Add case
 mem.add_case(Case {

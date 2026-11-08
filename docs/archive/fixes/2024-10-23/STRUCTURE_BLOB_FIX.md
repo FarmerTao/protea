@@ -159,9 +159,9 @@ if record["structure"] == {"path": "...", "sha256": "..."}:
 
 ## Files Changed
 
-1. `src/protein_memory/memory/evolution.py:180` - Use sha256-only format for structure comparison
-2. `src/protein_memory/retrieval/protein.py:207-262` - Add evidence_store parameter + backward compatibility
-3. `src/protein_memory/storage/evidence.py:228-263` - `get_structure_path()` already existed, now properly used
+1. `src/protea/memory/evolution.py:180` - Use sha256-only format for structure comparison
+2. `src/protea/retrieval/protein.py:207-262` - Add evidence_store parameter + backward compatibility
+3. `src/protea/storage/evidence.py:228-263` - `get_structure_path()` already existed, now properly used
 
 ---
 

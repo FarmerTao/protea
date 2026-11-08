@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from protein_memory.memory.trajectory_dream import NativeAgent
+from protea.memory.trajectory_dream import NativeAgent
 
 class Provider:
     def __init__(self):

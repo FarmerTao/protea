@@ -1,4 +1,4 @@
-# Protein Memory 沉淀机制修复实施报告
+# Protea 沉淀机制修复实施报告
 
 ## 修复完成时间
 2026-10-28
@@ -10,12 +10,12 @@
 **问题**: 47 个案例全部被分配为单元素簇，`artifact_refs: []` 为空导致 biological_match 直接返回 "biological_reference_unavailable"
 
 **修复方案**:
-1. **新增文件**: `src/protein_memory/adapters/artifact_extraction.py`
+1. **新增文件**: `src/protea/adapters/artifact_extraction.py`
    - 实现自动从消息中提取序列和结构引用
    - 支持 FASTA 格式、JSON 块、PDB 路径提取
    - 从 design_case 的 outcome 和 state_before 中提取序列
    
-2. **修改文件**: `src/protein_memory/adapters/harness.py`
+2. **修改文件**: `src/protea/adapters/harness.py`
    - 集成 `extract_design_artifacts_from_messages()` 函数
    - 当无显式 artifact_refs 时自动提取
    - 添加 `auto_extracted_artifacts` 计数用于调试
@@ -32,11 +32,11 @@
 **问题**: `text_min=0.8`, `coverage_min=0.8` 导致即使有 artifact_refs 也无法聚类
 
 **修复方案**:
-1. **修改文件**: `src/protein_memory/memory/case_clustering.py`
+1. **修改文件**: `src/protea/memory/case_clustering.py`
    - `coverage_min`: 0.8 → 0.6 (降低 25%)
    - 保持 `identity_min=0.3`, `interface_min=0.5` 不变
 
-2. **修改文件**: `src/protein_memory/retrieval/discriminative.py`
+2. **修改文件**: `src/protea/retrieval/discriminative.py`
    - `min_answer_probability`: 0.65 → 0.55 (语义聚类阈值)
    - 使 Laya 判别器更容易判定案例相似
 
@@ -51,7 +51,7 @@
 **问题**: 11/47 (23%) 失败率，错误为 "Incomplete model response"
 
 **修复方案**:
-**修改文件**: `src/protein_memory/memory/case_learning.py`
+**修改文件**: `src/protea/memory/case_learning.py`
 
 1. **分批处理**:
    - `MAX_CASES_PER_BATCH = 15`: 限制每批最多 15 个案例
@@ -91,7 +91,7 @@ for attempt in range(max_retries):
 **问题**: 17 个技能中 16 个已 retired，全量替换导致有价值的设计知识丢失
 
 **修复方案**:
-**修改文件**: `src/protein_memory/memory/case_learning.py`
+**修改文件**: `src/protea/memory/case_learning.py`
 
 1. **技能主题分类** (新增函数 `_classify_skill_theme()`):
    - `design_strategy`: VHH/抗体设计方法（CDR、突变、亲和力）
@@ -127,20 +127,20 @@ for attempt in range(max_retries):
 ## 修复文件清单
 
 ### 新增文件
-1. `src/protein_memory/adapters/artifact_extraction.py` (240 行)
+1. `src/protea/adapters/artifact_extraction.py` (240 行)
    - 自动提取生物工件引用
 
 ### 修改文件
-1. `src/protein_memory/adapters/harness.py`
+1. `src/protea/adapters/harness.py`
    - 集成自动 artifact 提取
    
-2. `src/protein_memory/memory/case_clustering.py`
+2. `src/protea/memory/case_clustering.py`
    - 降低 coverage_min 阈值
    
-3. `src/protein_memory/retrieval/discriminative.py`
+3. `src/protea/retrieval/discriminative.py`
    - 降低 min_answer_probability 阈值
    
-4. `src/protein_memory/memory/case_learning.py` (重大修改)
+4. `src/protea/memory/case_learning.py` (重大修改)
    - 添加 `_classify_skill_theme()` 函数
    - 添加 `retire_by_theme()` 方法
    - 修改 work() 方法：分批处理 + 重试机制
@@ -179,7 +179,7 @@ for attempt in range(max_retries):
 
 ```bash
 # 1. 回滚代码
-git checkout HEAD~1 src/protein_memory/
+git checkout HEAD~1 src/protea/
 
 # 2. 清理自动生成的数据
 rm -rf ~/.opendde_harness/memory-il6-*/
@@ -223,6 +223,6 @@ rm -rf ~/.opendde_harness/memory-il6-*/
 ## 联系人
 
 如有问题，请参考：
-- 技术文档：`PROTEIN_MEMORY_FIXES.md`
+- 技术文档：`PROTEA_FIXES.md`
 - 代码审查：查看本次提交的所有 diff
 - 测试数据：`~/.opendde_harness/memory-il6-20261027-fresh`

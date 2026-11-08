@@ -1,5 +1,5 @@
 ╔═══════════════════════════════════════════════════════════════════════╗
-║              Protein Memory - 代码审查修复完成                        ║
+║              Protea - 代码审查修复完成                        ║
 ╚═══════════════════════════════════════════════════════════════════════╝
 
 ## ✅ 修复完成总结
@@ -37,7 +37,7 @@
 ### 1. 缩进错误修复 ✅
 ```python
 # 修复前 (错误)
-class ProteinMemory:
+class ProteaMemory:
     def __init__(...):
         ...
 
@@ -47,7 +47,7 @@ PROTEIN_ARTIFACT_SIZE_LIMIT = 8_000_000  # 错误缩进
 # 修复后 (正确)
 PROTEIN_ARTIFACT_SIZE_LIMIT = 8_000_000  # 模块级
 
-class ProteinMemory:
+class ProteaMemory:
     def __init__(...):
         ...
     def _path(self, path):  # 正常工作
@@ -167,7 +167,7 @@ from pathlib import Path
 ## 📋 文件变更清单
 
 ### 修改
-  - src/protein_memory/protein_memory.py
+  - src/protea/core.py
     • 修复缩进错误
     • 添加符号链接检查
     • 修复竞争条件
@@ -176,9 +176,9 @@ from pathlib import Path
     • 统一 import
 
 ### 删除
-  - src/protein_memory/mmseqs2_wrapper.py (393 行)
-  - src/protein_memory/foldseek_wrapper.py (424 行)
-  - src/protein_memory/evidence_graph.py (507 行)
+  - src/protea/mmseqs2_wrapper.py (393 行)
+  - src/protea/foldseek_wrapper.py (424 行)
+  - src/protea/evidence_graph.py (507 行)
 
 ### 新增
   - tests/test_materialization_security.py (新安全测试)
@@ -216,7 +216,7 @@ from pathlib import Path
 
 2. 验证导入:
    ```bash
-   python -c "from protein_memory import ProteinMemory; print('OK')"
+   python -c "from protea import ProteaMemory; print('OK')"
    ```
 
 ### 后续改进

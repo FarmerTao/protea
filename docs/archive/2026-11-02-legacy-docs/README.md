@@ -1,6 +1,6 @@
 # 文档索引
 
-本目录包含 Protein Memory 项目的技术文档和历史记录。
+本目录包含 Protea 项目的技术文档和历史记录。
 
 ## 核心文档
 
@@ -70,7 +70,7 @@
 ## 部署脚本
 
 原 `scripts/deploy/` 下的安装脚本写死了本机路径，已移出仓库。
-安装请使用 `pip install -e .`，并在 Harness 插件配置中引用 `protein_memory.adapters.harness:create_harness_backend`。
+安装请使用 `pip install -e .`，并在 Harness 插件配置中引用 `protea.adapters.harness:create_harness_backend`。
 
 ## 阅读顺序建议
 

@@ -2,11 +2,11 @@ import threading
 
 import pytest
 
-from protein_memory.client import ProteaClient
-from protein_memory.memory.mv2_dream import execute
-from protein_memory.memory.trajectory import protocol_id
-from protein_memory.memory.trajectory_dream import validate_tree
-from protein_memory.server import LocalService, http_server
+from protea.client import ProteaClient
+from protea.memory.mv2_dream import execute
+from protea.memory.trajectory import protocol_id
+from protea.memory.trajectory_dream import validate_tree
+from protea.server import LocalService, http_server
 from tests.test_mv2_dream import (
     Agent,
     Fixture,
@@ -154,7 +154,7 @@ def test_session_feeds_dream_and_skill_version_round_trip(service):  # noqa: F81
     done = rpc(service, "dream_finish", dict(job_id=queued["job_id"], outcome=outcome))
     assert done["status"] == "completed"
     protocol = protocol_id(OBJECTIVE)
-    skill = service.dream.skills(protocol)[0]
+    skill = service.extracted.records("agent", memory_type="agent_skill", protocol=protocol)[0]["data"]
     assert len(skill["skill_sha256"]) == 64
     # The agent echoes the version it applied; the next tree carries it per node.
     rpc(

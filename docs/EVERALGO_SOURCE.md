@@ -1,11 +1,15 @@
 # Source-level EverAlgo integration
 
 The EverAlgo-derived algorithms are integrated directly into the native
-`protein_memory` modules: `memory.agent`, `memory.user`, `memory.boundary`,
-`retrieval.clustering`, `llm`, `schemas`, `utils` and `testing`. There is no
+`protea` modules: `memory.agent`, `memory.user`, `memory.boundary`,
+`retrieval.clustering`, `llm`, `schemas` and `utils`. There is no
 separate vendor package or compatibility import layer. Original source paths,
 commit and hashes are retained in [provenance/everalgo.json](provenance/everalgo.json);
 modifications are recorded in [provenance/everalgo.md](provenance/everalgo.md).
+
+The `retrieval/clustering` operators are copied as source only: no pipeline calls
+them today. Their intended consumer is the semantic level of a two-level grouping
+(structural interface family first, then topic clusters inside one family).
 
 ## Current canonical write path
 
@@ -34,7 +38,7 @@ live-provider results are recorded separately in the integration report.
 The following extends the evidence-specific paths above. Native conversation
 processing now uses BoundaryDetector, EpisodeExtractor, AtomicFactExtractor,
 ForesightExtractor, ProfileExtractor, AgentProfileExtractor, AgentCaseExtractor
-and AgentSkillExtractor directly. User-memory algorithms live in `protein_memory.memory.user`. Reflection and episode summarization use EpisodeReflector and
+and AgentSkillExtractor directly. User-memory algorithms live in `protea.memory.user`. Reflection and episode summarization use EpisodeReflector and
 EpisodeSummarizer through explicit host API calls.
 
 `HarnessBackend.store` preserves complete turn slices (including real tool
@@ -60,7 +64,7 @@ the actual session boundary may call `finalize_session` earlier.
 | Surface | Entry points |
 | --- | --- |
 | Harness | `bind_provider`, `store`, `extract_conversation`, `finalize_session`, `recall`, `memory_profile`, `reflect_user_memory` |
-| Python client | `extract_conversation`, `search_memory`, `get_memory`, `memory_profile`, `memory_call` |
+| Python client | `extract_conversation`, `search_memory`, `get_memory`, `memory_profile`, `memory_call`, `recall`, `consult`, `get`, `export_skill`, `status`, `reopen` |
 | Optional MCP read tools | `protein_search_memory`, `protein_get_memory_profile`, `protein_get_memory` |
 | Authenticated orchestration RPC | `memory_begin`, `memory_commit`, `memory_fail`, `memory_jobs`, `memory_session`, `memory_sessions` |
 | Authenticated read RPC | `memory_search`, `memory_records`, `memory_get`, `memory_profile` |

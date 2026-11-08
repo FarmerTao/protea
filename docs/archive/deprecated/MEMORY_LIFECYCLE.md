@@ -3,7 +3,7 @@
 一个服务、两个客户端适配器。客户端共享同一份存储与身份体系；skill 只经 cluster / Dream 两条学习路径发布：
 
 ```
-                     protein_memory 服务
+                     protea 服务
                 （唯一存储、唯一索引、唯一治理）
                     ▲                     ▲
                     │ HTTP                │ HTTP / stdio
@@ -22,7 +22,7 @@
 
 ## 1. Harness 自动路径（零工具）
 
-`protein_memory.adapters.harness.HarnessBackend` 只暴露 `MemoryBackend`
+`protea.adapters.harness.HarnessBackend` 只暴露 `MemoryBackend`
 五方法，不注册任何 `memory_*` 工具：
 
 ```python
@@ -51,7 +51,7 @@ class HarnessBackend:
 
 ## 2. MCP 外部路径（只读/咨询）
 
-工具契约唯一来源：`src/protein_memory/mcp/spec.py`。两个 MCP 宿主都从它生成
+工具契约唯一来源：`src/protea/mcp/spec.py`。两个 MCP 宿主都从它生成
 工具，不允许各写一份。
 
 | Profile | 工具 |
@@ -77,7 +77,7 @@ MCP 不暴露 `remember` / `evolve` / `observe` / `manage` / `checkpoint` /
 | `observe` / `record_cycle` | Harness | `memories` + `pm_designs` + `design_provenance` |
 | `consolidate` | observe 内部自动，或 `retry_pending` 显式重试 | `pm_evolution` / `pm_policy` / `pm_links` / `pm_audit` |
 | `consult` | Harness `DesignMemory` 或 MCP（只读咨询） | `pm_consults`（回执） |
-| `feedback` | Harness（`protein_memory_feedback_v1`） | `pm_adherence` |
+| `feedback` | Harness（`protea_feedback_v1`） | `pm_adherence` |
 | `cluster` / `dream` | 服务离线 worker | 两条学习队列、发布历史、`agents/<agent>/skills/` |
 | `checkpoint` / `context` | Harness 在 compaction 前/后 | `pm_checkpoints` |
 

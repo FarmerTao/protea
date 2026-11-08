@@ -1,4 +1,4 @@
-# Protein Memory 实施方案：核心 + 插件架构
+# Protea 实施方案：核心 + 插件架构
 
 ## 🎯 设计理念
 
@@ -95,10 +95,10 @@ plugins/claude-code/
 # plugins/claude-code/mcp_server.py
 
 from mcp.server import Server
-from protein_memory import ProteinMemory
+from protea import ProteaMemory
 
-server = Server("protein-memory")
-mem = ProteinMemory.open("project.proteinmem")
+server = Server("protea")
+mem = ProteaMemory.open("project.proteinmem")
 
 @server.list_tools()
 async def list_tools():
@@ -260,7 +260,7 @@ if __name__ == "__main__":
 // ~/.config/claude/config.json
 {
   "mcpServers": {
-    "protein-memory": {
+    "protea": {
       "command": "python",
       "args": ["/path/to/plugins/claude-code/mcp_server.py"],
       "env": {
@@ -296,14 +296,14 @@ plugins/cursor/
 # plugins/cursor/api_server.py
 
 from fastapi import FastAPI, UploadFile, File
-from protein_memory import ProteinMemory
+from protea import ProteaMemory
 import tempfile
 import os
 
-app = FastAPI(title="Protein Memory API for Cursor")
+app = FastAPI(title="Protea API for Cursor")
 
 # 从环境变量读取
-mem = ProteinMemory.open(os.getenv("PROTEIN_MEM_PATH", "project.proteinmem"))
+mem = ProteaMemory.open(os.getenv("PROTEIN_MEM_PATH", "project.proteinmem"))
 
 @app.post("/search/structure")
 async def search_structure(
@@ -423,14 +423,14 @@ plugins/gpt4/
 ```python
 # plugins/gpt4/adapter.py
 
-from protein_memory import ProteinMemory
+from protea import ProteaMemory
 import json
 
-class GPT4ProteinMemoryAdapter:
+class GPT4ProteaMemoryAdapter:
     """Adapter for GPT-4 Function Calling"""
     
     def __init__(self, mem_path):
-        self.mem = ProteinMemory.open(mem_path)
+        self.mem = ProteaMemory.open(mem_path)
     
     @staticmethod
     def get_function_definitions():
@@ -462,7 +462,7 @@ class GPT4ProteinMemoryAdapter:
         # ... 其他处理
 
 # 使用示例
-adapter = GPT4ProteinMemoryAdapter("project.proteinmem")
+adapter = GPT4ProteaMemoryAdapter("project.proteinmem")
 
 response = openai.ChatCompletion.create(
     model="gpt-4",
@@ -506,10 +506,10 @@ if response.choices[0].message.function_call:
 ### Python 库 API（核心）
 
 ```python
-from protein_memory import ProteinMemory
+from protea import ProteaMemory
 
 # 打开
-mem = ProteinMemory.open("project.proteinmem")
+mem = ProteaMemory.open("project.proteinmem")
 
 # 基本搜索
 results = mem.search_by_structure("query.pdb", top_k=10)

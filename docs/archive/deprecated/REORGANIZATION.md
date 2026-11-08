@@ -2,7 +2,7 @@
 
 ## Locations
 
-- Repository: `/data/tyy/dev/protein_memory`
+- Repository: `/data/tyy/dev/protea`
 - Working branch: `codex/consolidate-protea-src-20261013`
 - Previous-code branch: `archive/pre-cleanup-20261013`
 - Baseline commit: `3d94e8b23ac648bb87d58a4e7ca9b9d8e38d12e9`
@@ -17,7 +17,7 @@ The initial repository had no commits. A 585-file source baseline was committed 
 
 The local current reusable package is the core source. The verified H34b runtime provides 23 workflow modules; the latest shared-admission amendment and three corrected distillation controllers bring the workflow package to 27 modules. Source receipts are in `SOURCE_PROVENANCE.json`. No history of failed scientific candidates was deleted from the experiment archive.
 
-The new package uses internal package imports rather than ad-hoc experiment-directory overlays. `protea-continuous` and `scripts/continuous.sh` invoke the continuous controller under `src`. Both `python -m` and filename command entry points are checked. Direct native-worker entry points use a private sibling namespace, so they do not preload the modern `protein_memory` package before loading the registered legacy model backend. Frozen native backend assets remain explicitly registered external runtime dependencies; this is not a model-runtime migration.
+The new package uses internal package imports rather than ad-hoc experiment-directory overlays. `protea-continuous` and `scripts/continuous.sh` invoke the continuous controller under `src`. Both `python -m` and filename command entry points are checked. Direct native-worker entry points use a private sibling namespace, so they do not preload the modern `protea` package before loading the registered legacy model backend. Frozen native backend assets remain explicitly registered external runtime dependencies; this is not a model-runtime migration.
 
 The old top-level benchmarks, one-off experiments and per-experiment scripts are removed from the development branch. Tests follow current package behavior. The historical `test_procedural_dream.py` expected the obsolete `dream(task_id, child_ids, as_of)` contract, while the current `Evolution.dream` accepts `development` and `protocol`; that test is retained in the legacy archive rather than changing the current scientific API to satisfy an obsolete test. Current Dream implementations and controller contracts retain their regression tests.
 
@@ -45,7 +45,7 @@ The continuous heartbeat retains its 30-minute schedule and training/audit separ
 - Final complete server suite: **603 passed, 7 skipped, 15 subtests passed**, 87.41 seconds. Skip reasons: optional EverOS, MCP or OpenDDE packages unavailable, or live EverOS/ESM tests not enabled.
 - Built both sdist and wheel successfully under `/data/tyy/protea/packages/`.
 - Installed the wheel with `--no-deps` into a separate tooling directory and ran the continuous controller from `/tmp`, without the source checkout on PYTHONPATH; it read the original service successfully.
-- Heartbeat `dream-skills` remains active every 30 minutes and now invokes `/data/tyy/dev/protein_memory/scripts/continuous.sh`.
+- Heartbeat `dream-skills` remains active every 30 minutes and now invokes `/data/tyy/dev/protea/scripts/continuous.sh`.
 - Experiment overview: `/data/tyy/protea/EXPERIMENT_INDEX.md`.
 
 ## Lifecycle consolidation addendum (2026-10-18)

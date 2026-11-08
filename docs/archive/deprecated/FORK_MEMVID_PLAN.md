@@ -40,8 +40,8 @@ Memvid 信息：
 
 ```bash
 # Fork Memvid
-git clone https://github.com/memvid/memvid.git protein-memory
-cd protein-memory
+git clone https://github.com/memvid/memvid.git protea
+cd protea
 
 # 研究核心模块
 src/
@@ -444,7 +444,7 @@ impl EvidenceGraph {
 # Cargo.toml (修改)
 
 [package]
-name = "protein-memory"  # 改名
+name = "protea"  # 改名
 version = "0.1.0"
 
 [dependencies]
@@ -504,8 +504,8 @@ bio = "1.6"
 **实施步骤**：
 ```bash
 # 1. Fork
-git clone https://github.com/memvid/memvid.git protein-memory
-cd protein-memory
+git clone https://github.com/memvid/memvid.git protea
+cd protea
 
 # 2. 创建分支
 git checkout -b protein-indices
@@ -530,7 +530,7 @@ cargo build --release
 ```
 
 **交付物**：
-- `protein-memory` crate（基于 Memvid）
+- `protea` crate（基于 Memvid）
 - `.proteinmem` 文件格式（兼容 `.mv2`）
 - Python 绑定（复用 Memvid 的 PyO3 代码）
 

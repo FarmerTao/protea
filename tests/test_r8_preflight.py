@@ -10,15 +10,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from protein_memory.integrations.harness import HarnessBackend, normalize_harness_candidate
-from protein_memory.memory.mv2_dream import execute
-from protein_memory.memory.structured_skills import (
+from protea.integrations.harness import HarnessBackend, normalize_harness_candidate
+from protea.memory.mv2_dream import execute
+from protea.memory.structured_skills import (
     build_evidence_summary,
     render,
     verify_skill_semantics,
 )
-from protein_memory.memory.trajectory_dream import NativeAgent, evidence_facts
-from protein_memory.memory.watchdog import StallWatchdog
+from protea.memory.trajectory_dream import NativeAgent, evidence_facts
+from protea.memory.watchdog import StallWatchdog
 from tests.test_mv2_dream import Agent, rpc, service, tree  # noqa: F401
 
 
@@ -219,5 +219,5 @@ def test_4b_checkpoint_smoke_loop(service, tmp_path):  # noqa: F811
     claim = rpc(service, "dream_claim", {"request_id": "smoke-claim"})
     done = rpc(service, "dream_finish", {"job_id": cp["job_id"], "outcome": execute(claim, Agent())})
     assert done["status"] == "completed"
-    skills = service.dream.skills(claim["job"]["protocol"])
-    assert len(skills) == 1 and skills[0]["status"] == "advisory"
+    skills = service.extracted.records("agent", memory_type="agent_skill", protocol=claim["job"]["protocol"])
+    assert len(skills) == 1 and skills[0]["data"]["status"] == "advisory"

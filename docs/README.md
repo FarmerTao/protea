@@ -16,3 +16,6 @@
 SOURCE_FILES.json records SHA-256 fingerprints of current Python source files.
 It is an inventory, not evidence of correctness. [Archived designs and reports](archive/README.md)
 describe their historical snapshots and are not current deployment instructions.
+
+- [Release checklist](RELEASING.md)
+- [Security](../SECURITY.md)

@@ -7,6 +7,7 @@ import ast
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import tomllib
 from pathlib import Path
@@ -16,10 +17,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def source_manifest():
-    return {
-        str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in sorted((ROOT / "src/protein_memory").rglob("*.py"))
-    }
+    package = ROOT / "src/protea"
+    # Vendored MV2 source (the Rust crate and its Python binding) never enters the manifest.
+    paths = []
+    for directory, children, names in os.walk(package):
+        children[:] = [name for name in children if name not in {"mv2", "__pycache__"}]
+        paths.extend(Path(directory) / name for name in names if name.endswith(".py"))
+    return {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(paths)}
 
 
 def check(write_manifest=False):
@@ -31,14 +35,14 @@ def check(write_manifest=False):
     if json.loads(path.read_text()) != manifest:
         errors.append("Source inventory differs; run --write-manifest after reviewing source changes")
     metadata = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    for legacy in ("vendor", "src/protein_memory/_vendor"):
+    for legacy in ("vendor", "src/protea/_vendor"):
         if (ROOT / legacy).exists():
             errors.append(f"Legacy source directory must not exist: {legacy}")
-    if metadata["tool"]["uv"]["sources"]["protea-mv2"]["path"] != "src/native/mv2":
-        errors.append("Native storage must resolve from src/native/mv2")
+    if metadata["tool"]["uv"]["sources"]["protea-mv2"]["path"] != "src/protea/storage/mv2":
+        errors.append("Native storage must resolve from src/protea/storage/mv2")
     version = metadata["project"]["version"]
     plugin = tomllib.loads((ROOT / "opendde-harness-plugin.toml").read_text())
-    init = ast.parse((ROOT / "src/protein_memory/__init__.py").read_text())
+    init = ast.parse((ROOT / "src/protea/__init__.py").read_text())
     runtime_version = next(
         ast.literal_eval(n.value)
         for n in init.body
@@ -62,7 +66,7 @@ def check(write_manifest=False):
                 target = ("." * node.level) + (node.module or "")
                 targets = [importlib.util.resolve_name(target, package) if node.level else target]
             for target in targets:
-                if not target.startswith("protein_memory"):
+                if not target.startswith("protea"):
                     continue
                 module = ROOT / "src" / target.replace(".", "/")
                 if not module.with_suffix(".py").is_file() and not module.is_dir():

@@ -1,6 +1,6 @@
 # Structure input contract
 
-Biotite 2.0.0 is a required dependency. `protein_memory.structure_io.read_protein_structure()`
+Biotite 2.0.0 is a required dependency. `protea.structure_io.read_protein_structure()`
 returns an `AtomArray`; there is no Gemmi path, hand-written parser, or old loader alias.
 The obsolete `structures` installation extra is removed. Use `uv sync --extra mcp`.
 

@@ -58,18 +58,18 @@ python -m pytest -q
 ## 📊 代码修改总结
 
 ### 已修改文件 (8)
-1. `src/protein_memory/storage/evidence.py` - recall 结构物化
-2. `src/protein_memory/retrieval/protein.py` - FoldseekSearch 向后兼容
-3. `src/protein_memory/memory/evolution.py` - sha256-only + independent_units
-4. `src/protein_memory/storage/cli.py` - side table 迁移
-5. `src/protein_memory/memory/projection.py` - 使用 independent_units
-6. `src/protein_memory/adapters/design_bridge.py` - NotImplementedError
-7. `src/protein_memory/memory/trajectory_dream.py` - 质量指标
-8. `src/protein_memory/memory/falsifiable.py` - DELETED (死代码)
+1. `src/protea/storage/evidence.py` - recall 结构物化
+2. `src/protea/retrieval/protein.py` - FoldseekSearch 向后兼容
+3. `src/protea/memory/evolution.py` - sha256-only + independent_units
+4. `src/protea/storage/cli.py` - side table 迁移
+5. `src/protea/memory/projection.py` - 使用 independent_units
+6. `src/protea/adapters/design_bridge.py` - NotImplementedError
+7. `src/protea/memory/trajectory_dream.py` - 质量指标
+8. `src/protea/memory/falsifiable.py` - DELETED (死代码)
 
 ### Git 状态
 ```bash
-cd /data/tyy/dev/protein_memory
+cd /data/tyy/dev/protea
 git status
 # 应该显示 8 个修改的文件
 ```
@@ -100,7 +100,7 @@ cat docs/FINAL_CODE_REVIEW.md
 
 ### 运行就绪性检查
 ```bash
-cd /data/tyy/dev/protein_memory
+cd /data/tyy/dev/protea
 source .venv/bin/activate
 python -m pytest -q
 ```

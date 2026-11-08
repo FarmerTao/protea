@@ -279,7 +279,7 @@ impl SearchQuery {
 ### 1. 序列搜索（seq mode）
 
 ```rust
-use protein_memory::{ProteinMem, SearchQuery, SearchMode};
+use protea::{ProteinMem, SearchQuery, SearchMode};
 
 let mem = ProteinMem::open("project.proteinmem")?;
 
@@ -395,7 +395,7 @@ proteinmem search --structure query.pdb   # 自动使用 struct mode
 ### 扩展 Memvid Python 绑定
 
 ```python
-from protein_memory import ProteinMem
+from protea import ProteinMem
 
 mem = ProteinMem.open("project.proteinmem")
 

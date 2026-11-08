@@ -145,8 +145,8 @@ scheduler = LayaDreamScheduler(
 ### 基本使用
 
 ```python
-from protein_memory.memory.case_learning import CaseLearning
-from protein_memory.memory.case_clustering import CaseClusterer
+from protea.memory.case_learning import CaseLearning
+from protea.memory.case_clustering import CaseClusterer
 
 # 创建 clusterer（包含 Laya scanner）
 clusterer = CaseClusterer(scanner=my_scanner, ...)
@@ -181,7 +181,7 @@ reports = learning.work(clusterer, agent, force_dream=True)
 ### 自定义调度器
 
 ```python
-from protein_memory.memory.adaptive_scheduler import LayaDreamScheduler
+from protea.memory.adaptive_scheduler import LayaDreamScheduler
 
 # 更激进的调度策略
 aggressive_scheduler = LayaDreamScheduler(

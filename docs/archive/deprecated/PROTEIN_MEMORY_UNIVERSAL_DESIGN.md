@@ -1,4 +1,4 @@
-# Protein Memory RAG：通用 Coding Agent 适用性分析
+# Protea RAG：通用 Coding Agent 适用性分析
 
 ## 🎯 场景对比
 
@@ -48,7 +48,7 @@
 └─────────────────────────────────────────────────────────────┘
                            ↓ 工具调用
 ┌─────────────────────────────────────────────────────────────┐
-│ Protein Memory API Server (工具层)                          │
+│ Protea API Server (工具层)                          │
 ├─────────────────────────────────────────────────────────────┤
 │ - REST API / MCP Server                                     │
 │ - 处理请求                                                   │
@@ -85,9 +85,9 @@ struct ProteinMemFile {
 **保持不变** - 直接文件访问
 
 ```python
-from protein_memory import ProteinMemory
+from protea import ProteaMemory
 
-mem = ProteinMemory("project.proteinmem")
+mem = ProteaMemory("project.proteinmem")
 results = mem.search_by_structure("query.pdb")
 ```
 
@@ -95,16 +95,16 @@ results = mem.search_by_structure("query.pdb")
 **这是关键！**
 
 ```python
-# protein_memory_server.py
+# protea_server.py
 
 from fastapi import FastAPI, UploadFile, File
-from protein_memory import ProteinMemory
+from protea import ProteaMemory
 import tempfile
 
 app = FastAPI()
 
 # 全局实例（或连接池）
-mem = ProteinMemory("project.proteinmem")
+mem = ProteaMemory("project.proteinmem")
 
 @app.post("/search/structure")
 async def search_by_structure(
@@ -225,10 +225,10 @@ async def get_evidence(skill_id: str):
 
 from mcp.server import Server
 from mcp.types import Tool, TextContent
-from protein_memory import ProteinMemory
+from protea import ProteaMemory
 
-server = Server("protein-memory")
-mem = ProteinMemory("project.proteinmem")
+server = Server("protea")
+mem = ProteaMemory("project.proteinmem")
 
 @server.list_tools()
 async def list_tools():
@@ -385,7 +385,7 @@ async def call_tool(name: str, arguments: dict):
 // claude_desktop_config.json
 {
   "mcpServers": {
-    "protein-memory": {
+    "protea": {
       "command": "python",
       "args": ["path/to/mcp_server.py"],
       "env": {
@@ -421,7 +421,7 @@ Claude: "I found 10 structurally similar cases. The most similar
 {
   "tools": [
     {
-      "name": "protein_memory_search",
+      "name": "protea_search",
       "baseUrl": "http://localhost:8000",
       "endpoints": {
         "searchStructure": "/search/structure",
@@ -461,8 +461,8 @@ response = client.chat.completions.create(
 )
 
 if response.choices[0].message.tool_calls:
-    # 调用 Protein Memory API
-    result = call_protein_memory_api(...)
+    # 调用 Protea API
+    result = call_protea_api(...)
 ```
 
 ---
@@ -665,7 +665,7 @@ async def search_by_structure(...):
 ### 本地开发
 ```bash
 # 启动 API Server
-python protein_memory_server.py
+python protea_server.py
 
 # 启动 MCP Server
 python mcp_server.py
@@ -678,14 +678,14 @@ FROM python:3.11
 COPY . /app
 WORKDIR /app
 
-RUN pip install protein-memory fastapi uvicorn
+RUN pip install protea fastapi uvicorn
 
-CMD ["uvicorn", "protein_memory_server:app", "--host", "0.0.0.0"]
+CMD ["uvicorn", "protea_server:app", "--host", "0.0.0.0"]
 ```
 
 ### 一键启动
 ```bash
-docker run -p 8000:8000 -v ./data:/data protein-memory
+docker run -p 8000:8000 -v ./data:/data protea
 ```
 
 ---

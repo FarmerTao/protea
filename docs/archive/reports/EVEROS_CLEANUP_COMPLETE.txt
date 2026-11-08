@@ -1,5 +1,5 @@
 ╔═══════════════════════════════════════════════════════════════════════╗
-║           Protein Memory - EverOS 依赖清理完成报告                    ║
+║           Protea - EverOS 依赖清理完成报告                    ║
 ╚═══════════════════════════════════════════════════════════════════════╝
 
 ## ✅ 清理状态：完成
@@ -15,9 +15,9 @@
 ### 核心文件（无 EverOS 依赖）✅
 
 ```
-src/protein_memory/
+src/protea/
 ├── __init__.py                      ✅ 包入口
-├── protein_memory.py                ✅ 主类（600+ 行）
+├── protea.py                ✅ 主类（600+ 行）
 ├── mmseqs2_wrapper.py               ✅ MMseqs2 包装（400+ 行）
 ├── foldseek_wrapper.py              ✅ Foldseek 包装（400+ 行）
 ├── evidence_graph.py                ✅ 证据图（500+ 行）
@@ -96,8 +96,8 @@ grep -r "everos\|EverOS" [核心文件]
 
 ### 导入测试
 ```python
-from protein_memory import ProteinMemory
-mem = ProteinMemory("./test")
+from protea import ProteaMemory
+mem = ProteaMemory("./test")
 ```
 结果: ✅ 导入成功，无依赖错误
 
@@ -145,11 +145,11 @@ conda install -c bioconda mmseqs2 foldseek
 ### 使用
 
 ```python
-from protein_memory import ProteinMemory
+from protea import ProteaMemory
 from pathlib import Path
 
 # 初始化（无需 EverOS）
-mem = ProteinMemory(Path("./my_memory"))
+mem = ProteaMemory(Path("./my_memory"))
 
 # 添加案例
 mem.add_case({
@@ -194,7 +194,7 @@ skills = mem.get_validated_skills({
 以下目录有 EverOS 依赖，但新代码不使用：
 
 ```
-src/protein_memory/
+src/protea/
 ├── memory/          ⚠️ 有 EverOS 依赖
 ├── judging/         ⚠️ 未检查
 ├── mcp/             ⚠️ 未检查
@@ -203,7 +203,7 @@ src/protein_memory/
 
 建议：如果确定不需要旧功能，可以删除：
 ```bash
-cd src/protein_memory
+cd src/protea
 rm -rf memory/ judging/ mcp/ retrieval/
 ```
 
@@ -235,7 +235,7 @@ rm -rf memory/ judging/ mcp/ retrieval/
   ✅ 完整文档和测试
   ✅ 可立即使用
 
-Protein Memory 现在是:
+Protea 现在是:
   • 独立系统（无 EverOS）
   • 轻量依赖（仅 Memvid + 工具）
   • 完整功能（多模态搜索 + Chain-of-Evidence）

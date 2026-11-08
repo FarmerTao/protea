@@ -7,14 +7,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from protein_memory.client import ProteaClient
-from protein_memory.integrations.harness import HarnessBackend
-from protein_memory.memory import trajectory_dream
-from protein_memory.memory.mv2_dream import DreamStore
-from protein_memory.memory.trajectory import TrajectoryStore
-from protein_memory.memory.watchdog import StallWatchdog
-from protein_memory.server import LocalService, http_server
-from tests.test_local_mv2 import Fixture
+from protea.client import ProteaClient
+from protea.integrations.harness import HarnessBackend
+from protea.memory import trajectory_dream
+from protea.memory.mv2_dream import DreamStore
+from protea.memory.trajectory import TrajectoryStore
+from protea.memory.watchdog import StallWatchdog
+from protea.server import LocalService, http_server
+from tests.backend_fixtures import Fixture
 
 
 def service(tmp_path):
@@ -35,7 +35,7 @@ def rpc(s, operation, args=None, owner="agent"):
 
 def serve(s):
     token = "t" * 40
-    from protein_memory.storage.mv2 import MV2Archive
+    from protea.storage.mv2 import MV2Archive
 
     MV2Archive.__init__  # noqa: B018 - documents that the service owns the archive
     server = http_server(s, token, 0)
@@ -148,9 +148,55 @@ def test_watchdog_never_replaces_a_real_error(tmp_path):
 
 def test_removed_skill_stack_is_gone():
     with pytest.raises(ImportError):
-        __import__("protein_memory.validation.applicability_validator")
+        __import__("protea.validation.applicability_validator")
     with pytest.raises(ImportError):
-        __import__("protein_memory.storage.skill_with_evidence")
+        __import__("protea.storage.skill_with_evidence")
     assert not hasattr(DreamStore, "add_skill")
     assert not hasattr(TrajectoryStore, "add_skill")
     assert not hasattr(trajectory_dream, "review_due")
+
+
+def test_removed_case_search_operation_is_gone(tmp_path):
+    """Case retrieval is memory_search with memory_type="agent_case"; the old name must not answer."""
+    s = service(tmp_path)
+    try:
+        assert rpc(s, "memory_search", dict(query="x", memory_type="agent_case")) == []
+        with pytest.raises(ValueError, match="Unknown native memory operation"):
+            rpc(s, "memory_case_search", dict(query="x"))
+    finally:
+        s.close()
+
+
+def test_retry_rpc_bounds_repeated_failures():
+    """Ten failures in a row stop the worker; a permanent error still fails immediately."""
+    from protea.client import RPCError
+    from protea.memory.mv2_dream import MAX_REJECTED_RESPONSES, retry_rpc
+
+    class Failing:
+        calls = 0
+
+        def __init__(self, error):
+            self.error = error
+
+        def _rpc(self, operation, arguments=None):
+            self.calls += 1
+            raise self.error("still failing")
+
+    for error in (lambda _: RPCError("dream_finish", 503, "Previous commit outcome uncertain"), ConnectionRefusedError):
+        failing, delays = Failing(error), []
+        with pytest.raises(Exception):
+            retry_rpc(failing, "dream_finish", sleep=delays.append)
+        assert failing.calls == MAX_REJECTED_RESPONSES
+        assert delays == sorted(delays)
+
+    class Permanent:
+        calls = 0
+
+        def _rpc(self, operation, arguments=None):
+            self.calls += 1
+            raise RPCError(operation, 400, "bad request")
+
+    permanent = Permanent()
+    with pytest.raises(RPCError):
+        retry_rpc(permanent, "dream_finish", sleep=lambda _: pytest.fail("no delay"))
+    assert permanent.calls == 1

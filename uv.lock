@@ -665,7 +665,7 @@ wheels = [
 [[package]]
 name = "protea-mv2"
 version = "2.0.160+protea.2"
-source = { directory = "src/native/mv2" }
+source = { directory = "src/protea/storage/mv2" }
 dependencies = [
     { name = "typing-extensions" },
 ]
@@ -703,7 +703,7 @@ requires-dist = [
 provides-extras = ["langchain", "llamaindex", "openai", "crewai", "vercel-ai", "autogen", "haystack", "langgraph", "semantic-kernel", "documents", "full"]
 
 [[package]]
-name = "protein-memory"
+name = "protea"
 version = "0.5.0"
 source = { editable = "." }
 dependencies = [
@@ -711,6 +711,7 @@ dependencies = [
     { name = "biotite" },
     { name = "fastembed" },
     { name = "httpx" },
+    { name = "jsonschema" },
     { name = "protea-mv2" },
     { name = "pydantic" },
     { name = "tiktoken" },
@@ -737,8 +738,9 @@ requires-dist = [
     { name = "biotite", specifier = "==2.0.0" },
     { name = "fastembed", specifier = "==0.9.1" },
     { name = "httpx", specifier = ">=0.27,<1" },
+    { name = "jsonschema", specifier = ">=4,<5" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.27,<2" },
-    { name = "protea-mv2", directory = "src/native/mv2" },
+    { name = "protea-mv2", directory = "src/protea/storage/mv2" },
     { name = "pydantic", specifier = ">=2.12,<3" },
     { name = "tiktoken", specifier = ">=0.9,<1" },
 ]

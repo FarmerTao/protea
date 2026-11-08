@@ -1,11 +1,11 @@
-# Protein Memory 实施完成总结
+# Protea 实施完成总结
 
 ## ✅ 已实现内容
 
 ### 核心架构（方案 1：轻量包装）
 
 ```
-ProteinMemory
+ProteaMemory
 ├─ Memvid (.mv2)          # 文本 + 向量搜索
 ├─ MMseqs2                # 序列搜索（100x faster than BLAST）
 ├─ Foldseek               # 结构搜索
@@ -18,15 +18,15 @@ ProteinMemory
 ## 📦 已交付文件
 
 ### 1. 核心实现
-- ✅ `src/protein_memory/protein_memory.py` - 主类
-- ✅ `src/protein_memory/mmseqs2_wrapper.py` - MMseqs2 包装器
-- ⏳ `src/protein_memory/foldseek_wrapper.py` - Foldseek 包装器（待实现）
-- ⏳ `src/protein_memory/evidence_graph.py` - 证据图（待实现）
+- ✅ `src/protea/core.py` - 主类
+- ✅ `src/protea/mmseqs2_wrapper.py` - MMseqs2 包装器
+- ⏳ `src/protea/foldseek_wrapper.py` - Foldseek 包装器（待实现）
+- ⏳ `src/protea/evidence_graph.py` - 证据图（待实现）
 
 ### 2. Chain-of-Evidence 模块（已有）
-- ✅ `src/protein_memory/storage/evidence_reference.py`
-- ✅ `src/protein_memory/storage/skill_with_evidence.py`
-- ✅ `src/protein_memory/validation/applicability_validator.py`
+- ✅ `src/protea/storage/evidence_reference.py`
+- ✅ `src/protea/storage/skill_with_evidence.py`
+- ✅ `src/protea/validation/applicability_validator.py`
 
 ---
 
@@ -35,11 +35,11 @@ ProteinMemory
 ### 基本用法
 
 ```python
-from protein_memory import ProteinMemory
+from protea import ProteaMemory
 from pathlib import Path
 
 # 初始化
-mem = ProteinMemory(root_path=Path("./my_project_memory"))
+mem = ProteaMemory(root_path=Path("./my_project_memory"))
 
 # 添加案例
 case_id = mem.add_case({
@@ -155,7 +155,7 @@ for r in related:
 ### 1. Foldseek Wrapper（优先级：高）
 
 ```python
-# src/protein_memory/foldseek_wrapper.py
+# src/protea/foldseek_wrapper.py
 
 class FoldseeكWrapper:
     """Foldseek wrapper for structure search."""
@@ -181,7 +181,7 @@ class FoldseeكWrapper:
 ### 2. Evidence Graph（优先级：高）
 
 ```python
-# src/protein_memory/evidence_graph.py
+# src/protea/evidence_graph.py
 
 class EvidenceGraph:
     """SQLite-based evidence graph."""

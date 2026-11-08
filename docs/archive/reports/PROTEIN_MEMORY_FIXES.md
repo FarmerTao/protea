@@ -1,4 +1,4 @@
-# Protein Memory 沉淀机制修复方案
+# Protea 沉淀机制修复方案
 
 根据对 `memory-il6-20261027-fresh` 运行数据的分析，识别出 4 个根本性问题并制定修复方案。
 
@@ -30,7 +30,7 @@
 
 **目标**: 从案例内容中自动提取序列和结构引用
 
-**文件**: `src/protein_memory/adapters/harness.py`
+**文件**: `src/protea/adapters/harness.py`
 
 **修改点**:
 - 增强 `design_payload()` 函数，从 messages 中提取设计产物
@@ -42,8 +42,8 @@
 **目标**: 按任务主题分类管理技能，避免全量替换
 
 **文件**: 
-- `src/protein_memory/memory/case_learning.py`
-- `src/protein_memory/memory/trajectory_dream.py`
+- `src/protea/memory/case_learning.py`
+- `src/protea/memory/trajectory_dream.py`
 
 **策略**:
 - 识别技能主题（设计策略 vs 故障处理 vs 评估方法）
@@ -54,7 +54,7 @@
 
 **目标**: 控制单次 Dream 的上下文大小
 
-**文件**: `src/protein_memory/memory/dream_utils.py`
+**文件**: `src/protea/memory/dream_utils.py`
 
 **策略**:
 - 限制每次 Dream 处理的案例数量（<=15）
@@ -65,7 +65,7 @@
 
 **目标**: 使聚类机制能够正常工作
 
-**文件**: `src/protein_memory/memory/case_clustering.py`
+**文件**: `src/protea/memory/case_clustering.py`
 
 **修改**: 
 - 降低 text_min: 0.8 → 0.55

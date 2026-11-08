@@ -1,6 +1,10 @@
-# Protein Memory
+# Protea
 
-Local, evidence-linked memory for agents doing protein design and other tool-based
+<p align="center"><img src="docs/assets/protea-logo.png" alt="Protea — a tea cup with protein ribbon steam" width="640"></p>
+
+**Evidence-linked memory for protein-design agents.**
+
+Protea is local, evidence-linked memory for agents doing protein design and other tool-based
 work. General and protein tasks share one **AgentCase** and one extraction entry
 point. Protein cases additionally bind real sequences, archived structures and
 native interface groups to the recorded experience.
@@ -25,7 +29,9 @@ Host conversation and tool results
 - **Extraction:** a pinned EverAlgo source fork, using the host's provider/model.
 - **Storage and text retrieval:** the local protea-mv2 fork and a verified BGE model.
 - **Protein retrieval:** MMseqs2 for sequences; Foldseek for explicit dimer interfaces;
-  Biotite for structure parsing.
+  Biotite for structure parsing. Within a verified interface family, recorded design
+  scope and skill declarations can form semantic subclusters using the EverAlgo
+  cosine clusterer and the configured BGE model.
 - **Learning:** source-bound skills and Dream's verified, budgeted historical replay.
 - **Integration:** loopback HTTP, a Python client, MCP and OpenDDE Harness.
 
@@ -40,12 +46,12 @@ Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
 
 ```bash
 uv sync --locked --extra mcp
-uv run python -m protein_memory --help
+uv run python -m protea --help
 uv run python examples/basic_usage.py
 ```
 
 The first install needs network access for dependencies and native build inputs.
-The Rust toolchain is pinned in `src/native/mv2/rust-toolchain.toml`.
+The Rust toolchain is pinned in `src/protea/storage/mv2/rust-toolchain.toml`.
 See [native builds](docs/NATIVE_BUILD.md) for prerequisites and offline builds.
 The example uses synthetic observations and a non-semantic fixture embedder; it
 needs neither a model API key nor downloaded model weights.
@@ -58,7 +64,7 @@ the service to explicit identities:
 ```bash
 mkdir -p .runtime
 uv run python -c 'import pathlib,secrets; p=pathlib.Path(".runtime/token"); p.write_text(secrets.token_urlsafe(32)); p.chmod(0o600)'
-uv run protein-memory \
+uv run protea \
   --root .runtime/memory --project demo --user-id researcher --agent-id designer \
   --model-dir /path/to/bge-small-en-v1.5 --token-file .runtime/token
 ```
@@ -66,10 +72,10 @@ uv run protein-memory \
 The service listens on loopback only. Runtime model downloads are disabled. Add
 `--artifact-root /path/to/structures` for explicitly permitted structure inputs.
 Sequence and interface search additionally need MMseqs2 and Foldseek; configure
-`PROTEIN_MEMORY_MMSEQS` and `PROTEIN_MEMORY_FOLDSEEK` when they are not on `PATH`.
+`PROTEA_MMSEQS` and `PROTEA_FOLDSEEK` when they are not on `PATH`.
 
 ```python
-from protein_memory import ProteaClient
+from protea import ProteaClient
 
 client = ProteaClient(
     "http://127.0.0.1:18805", token="read-the-local-token-file",
@@ -80,22 +86,22 @@ cases = client.recall(query="Recorded failures and limitations", target="target-
 
 See [Quick start](QUICKSTART.md) for environment-based clients, extraction and
 multimodal queries. New automatic workflows use canonical AgentCases; the
-low-level `ProteinMemory` class remains an observation/archive API.
+low-level `ProteaMemory` class remains an observation/archive API.
 
 ## Repository layout
 
 | Path | Responsibility |
 | --- | --- |
-| `src/protein_memory/client.py`, `server.py` | Public client and local RPC boundary |
-| `src/protein_memory/memory/` | Extraction, model I/O, evidence review and learning |
-| `src/protein_memory/retrieval/` | Text, sequence and interface search adapters |
-| `src/protein_memory/storage/` | Canonical products, raw observations and immutable blobs |
-| `src/protein_memory/integrations/` | Host adapter and design observation recording |
-| `src/protein_memory/mcp/` | External tool schema and dispatch |
-| `src/protein_memory/memory/{agent,user,boundary}/` | Native memory extraction and segmentation algorithms |
-| `src/protein_memory/llm/`, `schemas/`, `utils/` | Model contracts, shared memory types and text utilities |
+| `src/protea/client.py`, `server.py` | Public client and local RPC boundary |
+| `src/protea/memory/` | Extraction, model I/O, evidence review and learning |
+| `src/protea/retrieval/` | Text, sequence and interface search adapters |
+| `src/protea/storage/` | Canonical products, raw observations and immutable blobs |
+| `src/protea/integrations/` | Host adapter and design observation recording |
+| `src/protea/mcp/` | External tool schema and dispatch |
+| `src/protea/memory/{agent,user,boundary}/` | Native memory extraction and segmentation algorithms |
+| `src/protea/llm/`, `schemas/`, `utils/` | Model contracts, shared memory types and text utilities |
 | `docs/provenance/`, `licenses/` | Original source attribution, hashes and licenses |
-| `src/native/mv2/` | Native storage fork, including the HNSW patch |
+| `src/protea/storage/mv2/` | Native storage fork, including the HNSW patch |
 | `tests/`, `examples/`, `scripts/` | Regressions, runnable usage and maintenance checks |
 | `docs/` | Current guides; `archive/` for historical reports |
 
@@ -126,3 +132,45 @@ behavior, not biological benefit or real-model extraction quality.
 
 [Apache-2.0](LICENSE). Bundled code retains its own notices and licenses; see
 [third-party notices](THIRD_PARTY_NOTICES.md).
+
+
+### Native skill publication
+
+The service creates a private (0600) credential under `$XDG_STATE_HOME/protea/native-writers`
+(default `~/.local/state/protea/native-writers`), keyed by the resolved token-file path.
+Keep this private directory outside all configured artifact roots.
+Only trusted extraction hosts should receive this credential. Harness and `ProteaClient.from_env()`
+load it for `memory_begin` and `memory_commit`. A separately configured Python host can pass
+`writer_token_file=` to `ProteaClient`. Tool readers need only the ordinary RPC bearer.
+Upgrade server and extraction hosts together. An ordinary bearer cannot claim extraction work or publish native products.
+
+New cluster skills carry `skill_origin`, linking the accepted AgentSkillExtractor operation and its
+source case to the extraction job. Protein cases retain their evidence review. Older immutable skills
+keep the metadata originally recorded. A skill origin identifies its publication path and does not
+establish experimental benefit. Extraction call receipts count misplaced add-operation confidence
+values under `confidence_relocations`; historical receipts may lack this counter.
+
+## Scope and limitations
+
+Protea is research software. Predictions, interface similarity and advisory skills
+are not experimentally validated biological claims. The test suite covers storage,
+contracts and failure handling; it does not establish a memory-quality advantage.
+
+- Semantic subclusters are evidence annotations. They do not yet select the skill
+  extractor's supporting cases. Missing action semantics are marked unavailable.
+- External Harness checks require a separately installed OpenDDE Harness. Native
+  sequence/interface tools and model weights are provisioned separately.
+- The project is renamed to `protea`: use `from protea import ProteaClient,
+  ProteaMemory`, `python -m protea`, and the `protea` CLI. No old-package shim is
+  supplied. Follow the environment names in [Quick start](QUICKSTART.md).
+- Installation instructions refer to this source checkout; they do not imply a
+  verified public package-index release.
+
+## Project resources
+
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
+[Release checklist](docs/RELEASING.md) · [Changelog](CHANGELOG.md) ·
+[Third-party notices](THIRD_PARTY_NOTICES.md)
+
+The tea-and-protein logo was generated for Protea with an AI image tool. The source
+asset is in `docs/assets/`; it is illustrative and carries no scientific meaning.

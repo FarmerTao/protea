@@ -26,7 +26,7 @@ export PROTEA_USER_ID=researcher
 uv run python examples/client_usage.py --target target-name --query 'Recorded failures'
 ```
 
-`PROTEA_*` binds the standalone Python client. `PROTEIN_MEMORY_*` configures local
+`PROTEA_*` binds the standalone Python client. `PROTEA_*` configures local
 embedding and native-tool execution; they are different boundaries.
 
 ## Extract experiences with the host provider
@@ -36,7 +36,7 @@ contract, including content/tool calls and a finish reason. Extraction reuses th
 host model and does not load credentials or silently choose another model.
 
 ```python
-from protein_memory import ProteaClient
+from protea import ProteaClient
 
 client = ProteaClient.from_env()
 # In your async host code, using its actual recorded conversation/tool messages:
@@ -75,10 +75,10 @@ conditions. An empty result is valid. Structure queries also require an allowed
 ## Harness and MCP
 
 The plugin manifest is `opendde-harness-plugin.toml`; its backend factory remains
-`protein_memory.integrations.harness:make_backend`. The host owns evaluator
+`protea.integrations.harness:make_backend`. The host owns evaluator
 protocol identity and binds the active model to the backend.
 
-For MCP, use `uv run python -m protein_memory.mcp.server --help`. The server binds
+For MCP, use `uv run python -m protea.mcp.server --help`. The server binds
 identity from configuration and exposes read/consult tools, not extraction
 commit operations. See [architecture](docs/ARCHITECTURE.md#interfaces) for the
 public boundaries and [operations](docs/LEARNING_RECOVERY.md) for failed jobs.

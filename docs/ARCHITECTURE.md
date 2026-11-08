@@ -19,7 +19,7 @@ source candidates, evaluation scope and native interface groups.
 | `integrations/design_recording.py` | Host candidate recording workflow |
 | `integrations/harness.py` | Public host backend and protocol adapter |
 | `client.py`, `server.py`, `mcp/` | Python, loopback HTTP and MCP interfaces |
-| `protein_memory.py` | Storage facade and public lock boundaries |
+| `protea.py` | Storage facade and public lock boundaries |
 
 The pinned EverAlgo source fork supplies extraction operators. MV2 owns storage
 and text retrieval; EverAlgo rank is not part of retrieval. All modalities resolve
@@ -32,7 +32,7 @@ outcome or demonstrate biological benefit.
 
 ## Evidence storage and removed paths
 
-`ProteinMemory` owns immutable raw observations, blobs and their write locks.
+`ProteaMemory` owns immutable raw observations, blobs and their write locks.
 `retrieval/candidates.py` projects the biological products of canonical Cases into
 sequence/interface candidates. These projections have no persistence API.
 

@@ -29,3 +29,7 @@ htmlcov/
 .mypy_cache/
 .pyright/
 .claude/
+
+# Machine-local native build inputs
+src/protea/storage/mv2/.cargo/config.toml
+src/protea/storage/mv2/.cargo/config.toml.offline

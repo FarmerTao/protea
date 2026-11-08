@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from protein_memory.integrations.harness import HarnessBackend, make_tool
+from protea.integrations.harness import HarnessBackend, make_tool
 
 
 def test_scoped_recall_and_tool_route_existing_multimodal():
@@ -46,6 +46,7 @@ async def _scoped_recall_and_tool_route():
     tool = make_tool(
         SimpleNamespace(config={"enabled": True}, services=SimpleNamespace(memory_backend=backend)), "recall"
     )
+    assert tool.parameters["properties"]["top_k"] == {"type": "integer", "minimum": 1, "maximum": 50}
     assert tool.parameters["required"] == ["query"]
     assert {"structure_path", "chain_roles", "sequence", "target", "protocol"} <= set(tool.parameters["properties"])
     assert json.loads(await tool.execute(query="q", top_k=10, **args)) == hits

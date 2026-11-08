@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from protein_memory.memory.structured_skills import render_candidates, verify_rendered
+from protea.memory.structured_skills import render_candidates, verify_rendered
 from tests.test_mv2_dream import Agent, execute, rpc, service, tree  # noqa: F401
 
 
@@ -75,8 +75,8 @@ def test_failure_and_unknown_gate_are_not_success():
 
 
 def test_only_exact_target_names_are_exempt_from_numeric_prose_guard():
-    from protein_memory.memory.structured_skills import render
-    from protein_memory.memory.trajectory_dream import evidence_facts
+    from protea.memory.structured_skills import render
+    from protea.memory.trajectory_dream import evidence_facts
 
     facts = evidence_facts([tree()])
     for f in facts.values():
@@ -90,7 +90,7 @@ def test_only_exact_target_names_are_exempt_from_numeric_prose_guard():
 
 
 def test_publisher_reconstructs_facts_even_with_rebound_semantic_audit(service):  # noqa: F811
-    from protein_memory.memory.evidence_audit import audit
+    from protea.memory.evidence_audit import audit
 
     q = rpc(service, "dream_submit", dict(development=[tree()], budget=3))
     outcome = execute(rpc(service, "dream_claim"), Agent())
@@ -99,7 +99,7 @@ def test_publisher_reconstructs_facts_even_with_rebound_semantic_audit(service):
     report["selected"]["skills"][0]["counterexamples"] = ["Invented observation"]
     report["evidence_audit"] = audit(report["selected"]["skills"], "trial", [tree()], Agent())
     assert rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=outcome))["status"] == "failed"
-    assert service.dream.skills("p") == []
+    assert service.extracted.records("agent", memory_type="agent_skill", protocol="p") == []
 
 
 def test_render_budget_feedback_includes_code_generated_evidence_cost():

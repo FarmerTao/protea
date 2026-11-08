@@ -14,10 +14,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def verify(directory):
     manifest = json.loads((ROOT / "docs/SOURCE_FILES.json").read_text())
-    wheels = list(directory.glob("protein_memory-*.whl"))
-    sdists = list(directory.glob("protein_memory-*.tar.gz"))
+    wheels = list(directory.glob("protea-*.whl"))
+    sdists = list(directory.glob("protea-*.tar.gz"))
     if len(wheels) != 1 or len(sdists) != 1:
-        raise SystemExit("Expected exactly one protein-memory wheel and sdist; clean old outputs first")
+        raise SystemExit("Expected exactly one protea wheel and sdist; clean old outputs first")
     with zipfile.ZipFile(wheels[0]) as archive:
         wheel = {name: archive.read(name) for name in archive.namelist() if not name.endswith("/")}
     with tarfile.open(sdists[0]) as archive:
@@ -26,6 +26,8 @@ def verify(directory):
             for member in archive.getmembers()
             if member.isfile()
         }
+    if any(name.startswith("protea/storage/mv2/") for name in wheel):
+        raise SystemExit("Native build sources must be in the sdist, not the Python wheel")
     for name, digest in manifest.items():
         for files, key in ((wheel, name.removeprefix("src/")), (source, name)):
             if key not in files or hashlib.sha256(files[key]).hexdigest() != digest:
@@ -34,13 +36,16 @@ def verify(directory):
         if name not in source or not any(key.endswith("/licenses/" + name) for key in wheel):
             raise SystemExit(f"Missing distribution license: {name}")
     for name in (
-        "src/native/mv2/Cargo.toml",
-        "src/native/mv2/Cargo.lock",
-        "src/native/mv2/pyproject.toml",
-        "src/native/mv2/NOTICE",
+        "src/protea/storage/mv2/Cargo.toml",
+        "src/protea/storage/mv2/Cargo.lock",
+        "src/protea/storage/mv2/pyproject.toml",
+        "src/protea/storage/mv2/NOTICE",
         "uv.lock",
         "licenses/everalgo/LICENSE",
         "docs/provenance/everalgo.json",
+        "docs/assets/protea-logo.png",
+        "SECURITY.md",
+        "CHANGELOG.md",
     ):
         if name not in source:
             raise SystemExit(f"Missing source build input or provenance: {name}")
@@ -52,7 +57,9 @@ def verify(directory):
                 for part in parts
             ):
                 raise SystemExit(f"Unexpected local/build file: {name}")
-            if name.endswith((".mv2", ".pem", ".pyc")):
+            if name.endswith((".cargo/config.toml", ".cargo/config.toml.offline")):
+                raise SystemExit(f"Machine-local Cargo configuration in distribution: {name}")
+            if name.endswith((".mv2", ".pem", ".key", ".pyc", ".a", ".so", ".dylib", ".dll")):
                 raise SystemExit(f"Unexpected runtime file: {name}")
     print(f"Distribution checks passed: {len(wheel)} wheel files, {len(source)} sdist files")
 

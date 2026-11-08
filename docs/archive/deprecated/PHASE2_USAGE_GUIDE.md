@@ -3,7 +3,7 @@
 ## ✅ 已完成的工作
 
 ### 1. ApplicabilityValidator 类
-文件：`src/protein_memory/validation/applicability_validator.py`
+文件：`src/protea/validation/applicability_validator.py`
 
 **核心功能**：
 - ✅ `validate_before_use()` - 三步验证流程
@@ -11,7 +11,7 @@
 - ✅ `filter_and_enrich_skills()` - 批量过滤和增强技能
 
 ### 2. CaseLearning 集成
-文件：`src/protein_memory/memory/case_learning.py`
+文件：`src/protea/memory/case_learning.py`
 
 **新增方法**：
 - ✅ `get_validated_skills(context)` - 获取验证后的技能
@@ -48,7 +48,7 @@ Step 3: 生成注入内容
 ### 方法 1: 使用 CaseLearning.get_validated_skills()
 
 ```python
-from protein_memory.memory.case_learning import CaseLearning
+from protea.memory.case_learning import CaseLearning
 
 # 创建 CaseLearning 实例
 learning = CaseLearning(root, identity)
@@ -120,8 +120,8 @@ Multi-cycle CDR3 redesign with position-specific mutations...
 ### 方法 2: 直接使用 ApplicabilityValidator
 
 ```python
-from protein_memory.validation import ApplicabilityValidator
-from protein_memory.storage.skill_with_evidence import SkillWithEvidence
+from protea.validation import ApplicabilityValidator
+from protea.storage.skill_with_evidence import SkillWithEvidence
 
 # 创建验证器
 validator = ApplicabilityValidator(
@@ -151,7 +151,7 @@ else:
 ### 方法 3: 批量过滤技能
 
 ```python
-from protein_memory.validation import filter_and_enrich_skills
+from protea.validation import filter_and_enrich_skills
 
 # 获取所有技能（字典格式）
 all_skills = learning.skills()

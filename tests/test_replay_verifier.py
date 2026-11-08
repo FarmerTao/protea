@@ -3,9 +3,9 @@ import json
 
 import pytest
 
-from protein_memory.memory.mv2_dream import execute
-from protein_memory.memory.replay_verifier import verify_replay, verify_report
-from protein_memory.memory.trajectory_dream import normalize_for_replay, replay
+from protea.memory.mv2_dream import execute
+from protea.memory.replay_verifier import verify_replay, verify_report
+from protea.memory.trajectory_dream import normalize_for_replay, replay
 from tests.test_mv2_dream import (
     Agent,
     rpc,

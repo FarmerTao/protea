@@ -1,4 +1,4 @@
-from protein_memory.memory.mv2_dream import execute
+from protea.memory.mv2_dream import execute
 from tests.test_mv2_dream import Agent, rpc, service  # noqa: F401
 from tests.test_trajectory import ROOT, mutate, open_session, record
 
@@ -43,8 +43,8 @@ def test_count_dedup_replay_and_final(service):  # noqa: F811
 
 
 def test_timer_without_new_event_and_policy_survives_object_restart(service, monkeypatch):  # noqa: F811
-    import protein_memory.memory.trajectory as module
-    from protein_memory.memory.trajectory import TrajectoryStore
+    import protea.memory.trajectory as module
+    from protea.memory.trajectory import TrajectoryStore
 
     monkeypatch.setattr(module.time, "time", lambda: 1000)
     open_session(service)
@@ -93,7 +93,7 @@ def test_harness_uses_evidence_scheduler_each_cycle_and_closes_final(tmp_path):
     import asyncio
     from types import SimpleNamespace
 
-    from protein_memory.integrations.harness import HarnessBackend
+    from protea.integrations.harness import HarnessBackend
 
     backend = object.__new__(HarnessBackend)
     backend.settings = {"evolution": {"enabled": True, "min_new_steps": 7, "interval_seconds": 90}}
@@ -114,3 +114,26 @@ def test_harness_uses_evidence_scheduler_each_cycle_and_closes_final(tmp_path):
     assert [x[0] for x in calls] == ["trajectory_schedule", "trajectory_close", "trajectory_schedule"]
     assert calls[0][1]["min_new_steps"] == 7
     assert calls[0][1]["interval_seconds"] == 90
+
+
+def test_delivered_timeout_only_schedules_distinct_evidence(service):  # noqa: F811
+    open_session(service)
+    add(service)
+    add(service, 2)
+    first = schedule(service)
+    rpc(service, "dream_claim", {"request_id": "timed-out"})
+    rpc(service, "dream_finish", dict(job_id=first["job_id"], outcome=dict(status="failed", error_type="TimeoutError")))
+    assert schedule(service)["reason"] == "timeout_awaiting_new_evidence"
+    add(service, 3)
+    assert schedule(service)["status"] == "waiting"
+    add(service, 4)
+    second = schedule(service)
+    assert second["status"] == "queued"
+    assert second["job_id"] != first["job_id"]
+    assert rpc(service, "dream_claim", {"request_id": "next-checkpoint"})["job"]["id"] == second["job_id"]
+    rpc(
+        service, "dream_finish", dict(job_id=second["job_id"], outcome=dict(status="failed", error_type="TimeoutError"))
+    )
+    rpc(service, "trajectory_close", {"session_id": "s1"})
+    assert schedule(service)["reason"] == "timeout_awaiting_new_evidence"
+    assert len(rpc(service, "dream_status")) == 2

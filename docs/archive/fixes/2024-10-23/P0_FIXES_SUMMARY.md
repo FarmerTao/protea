@@ -13,7 +13,7 @@
 - `get_structure_path()` existed but was never called (dead code)
 
 ### Fix Applied
-**File:** `src/protein_memory/storage/evidence.py:366-387`
+**File:** `src/protea/storage/evidence.py:366-387`
 
 ```python
 # Materialize structures from blob store for new-format records
@@ -54,7 +54,7 @@ db.execute("UPDATE memories SET payload=? WHERE id=?", (...))
 - Used `json.dumps(sort_keys=True)` not `canonical()` → inconsistent encoding
 
 ### Fix Applied
-**File:** `src/protein_memory/storage/cli.py:112-185`
+**File:** `src/protea/storage/cli.py:112-185`
 
 **New approach:** Side table instead of payload mutation
 
@@ -106,7 +106,7 @@ distinct_roots = len(root_ids) if root_ids else distinct_parents
 
 ### Fix Applied
 
-**File 1:** `src/protein_memory/memory/evolution.py:283-298`
+**File 1:** `src/protea/memory/evolution.py:283-298`
 
 ```python
 for group in groups.values():
@@ -126,7 +126,7 @@ for group in groups.values():
     # ... rest unchanged
 ```
 
-**File 2:** `src/protein_memory/memory/projection.py:108-117`
+**File 2:** `src/protea/memory/projection.py:108-117`
 
 ```python
 # Independence metrics
@@ -164,7 +164,7 @@ discovery.ACTION_FEATURES
 **discovery module was deleted but all call sites remain**
 
 ### Fix Applied
-**File:** `src/protein_memory/memory/falsifiable.py:1-25`
+**File:** `src/protea/memory/falsifiable.py:1-25`
 
 Added clear deprecation notice and prevented imports:
 
@@ -206,7 +206,7 @@ from ..memory.experimental.evidence_dream import FEATURES, compact_advice
 ```
 
 ### Fix Applied
-**File:** `src/protein_memory/adapters/design_bridge.py:368-395`
+**File:** `src/protea/adapters/design_bridge.py:368-395`
 
 ```python
 def run_round(self, prompt, queries, *, evidence_snapshot=None):
@@ -234,7 +234,7 @@ def run_round(self, prompt, queries, *, evidence_snapshot=None):
 ## Additional Fixes from Earlier in Session
 
 ### Dream Trigger Enhancement (Not a Bug, but Important)
-**Files:** `src/protein_memory/memory/trajectory_dream.py`
+**Files:** `src/protea/memory/trajectory_dream.py`
 
 1. **Added trajectory quality signals** (lines 321-350)
 2. **Reframed trigger state** (lines 519-531) from suppressive to neutral
@@ -242,7 +242,7 @@ def run_round(self, prompt, queries, *, evidence_snapshot=None):
 **Result:** p(dream) for checkpoints should rise from 0.006 → 0.2-0.6
 
 ### Idempotent Retry Fix (Covered in P0-1 scope)
-**File:** `src/protein_memory/memory/evolution.py:180`
+**File:** `src/protea/memory/evolution.py:180`
 
 Changed to sha256-only format matching evidence.py
 
@@ -268,22 +268,22 @@ Changed to sha256-only format matching evidence.py
 - [ ] Projection uses `independent_units` not broken `roots`
 
 ### P0-4 & P0-5: Deprecated Modules
-- [ ] Import `protein_memory.memory.falsifiable` → no crash (just deprecated docstring)
-- [ ] Import `protein_memory.adapters.design_bridge` → no ImportError
+- [ ] Import `protea.memory.falsifiable` → no crash (just deprecated docstring)
+- [ ] Import `protea.adapters.design_bridge` → no ImportError
 - [ ] Call `AdaptiveOnline().run_round(...)` → NotImplementedError with clear message
 
 ---
 
 ## Files Modified
 
-1. `src/protein_memory/storage/evidence.py` (P0-1: recall structure materialization)
-2. `src/protein_memory/retrieval/protein.py` (P0-1: FoldseekSearch backward compat)
-3. `src/protein_memory/memory/evolution.py` (P0-2: idempotent retry + P0-3: independent_units)
-4. `src/protein_memory/storage/cli.py` (P0-2: side table migration)
-5. `src/protein_memory/memory/projection.py` (P0-3: use independent_units)
-6. `src/protein_memory/memory/falsifiable.py` (P0-4: deprecation notice)
-7. `src/protein_memory/adapters/design_bridge.py` (P0-5: NotImplementedError)
-8. `src/protein_memory/memory/trajectory_dream.py` (Dream trigger enhancement)
+1. `src/protea/storage/evidence.py` (P0-1: recall structure materialization)
+2. `src/protea/retrieval/protein.py` (P0-1: FoldseekSearch backward compat)
+3. `src/protea/memory/evolution.py` (P0-2: idempotent retry + P0-3: independent_units)
+4. `src/protea/storage/cli.py` (P0-2: side table migration)
+5. `src/protea/memory/projection.py` (P0-3: use independent_units)
+6. `src/protea/memory/falsifiable.py` (P0-4: deprecation notice)
+7. `src/protea/adapters/design_bridge.py` (P0-5: NotImplementedError)
+8. `src/protea/memory/trajectory_dream.py` (Dream trigger enhancement)
 
 ---
 

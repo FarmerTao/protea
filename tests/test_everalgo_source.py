@@ -6,11 +6,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from protein_memory.llm import LLMOutputError
-from protein_memory.memory.agent.case import AgentCaseExtractor
-from protein_memory.memory.agent.evidence_replies import CaseSummary, SkillProposal
-from protein_memory.memory.agent.skill import AgentSkillExtractor
-from protein_memory.memory.model_io import ExtractionProvider
+from protea.llm import LLMOutputError
+from protea.memory.agent.case import AgentCaseExtractor
+from protea.memory.agent.evidence_replies import CaseSummary, SkillProposal
+from protea.memory.agent.skill import AgentSkillExtractor
+from protea.memory.model_io import ExtractionProvider
 
 
 class Provider:

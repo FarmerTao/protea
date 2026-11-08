@@ -1,4 +1,4 @@
-# Protein Memory RAG: 结合 Foldseek + Memvid 架构设计
+# Protea RAG: 结合 Foldseek + Memvid 架构设计
 
 ## 🎯 核心思想
 
@@ -62,7 +62,7 @@ class StructureRetrieval:
     """Foldseek-style structural retrieval."""
     
     def __init__(self, proteinmem_file):
-        self.mem = ProteinMemory(proteinmem_file)
+        self.mem = ProteaMemory(proteinmem_file)
         self.foldseek_index = self.mem.get_structure_index()
     
     def search_by_structure(self, pdb_path, top_k=10):
@@ -208,7 +208,7 @@ class EvidenceRetrieval:
 
 ```python
 # 无需 AlphaFold API、PDB API、或云向量数据库
-mem = ProteinMemory("il6_project.proteinmem")
+mem = ProteaMemory("il6_project.proteinmem")
 
 # 所有检索都是本地的
 results = mem.search_by_structure("my_protein.pdb")
@@ -233,7 +233,7 @@ git add il6_project.proteinmem
 
 **性能对比（1000 个蛋白质结构）**：
 
-| 操作 | 传统方案 | ProteinMemory |
+| 操作 | 传统方案 | ProteaMemory |
 |------|---------|---------------|
 | 结构检索 | TM-align: ~5s | Foldseek 3Di: ~50ms |
 | 序列检索 | BLAST API: ~2s | k-mer hash: ~10ms |
@@ -246,7 +246,7 @@ git add il6_project.proteinmem
 ### Phase 1: 核心索引结构
 
 ```python
-class ProteinMemory:
+class ProteaMemory:
     """Single-file protein memory system."""
     
     def __init__(self, filepath):
@@ -372,22 +372,22 @@ class StructureIndex:
 ### Phase 3: 与现有系统集成
 
 ```python
-class ProteinMemoryIntegration:
+class ProteaMemoryIntegration:
     """集成到现有的 CaseLearning 系统"""
     
     def __init__(self, case_learning, proteinmem_file):
         self.case_learning = case_learning
-        self.protein_mem = ProteinMemory(proteinmem_file)
+        self.protein_mem = ProteaMemory(proteinmem_file)
     
     def sync_cases_to_proteinmem(self):
-        """将 CaseLearning 的案例同步到 ProteinMemory"""
+        """将 CaseLearning 的案例同步到 ProteaMemory"""
         cases = self.case_learning.cases()
         
         for case in cases:
             # 提取证据引用
             evidence_refs = extract_evidence_from_case(case)
             
-            # 添加到 ProteinMemory
+            # 添加到 ProteaMemory
             for ref in evidence_refs:
                 if ref.parent_sequence:
                     self.protein_mem.add_case({
@@ -437,7 +437,7 @@ class ProteinMemoryIntegration:
 ### 示例 1: 结构引导的技能检索
 
 ```python
-mem = ProteinMemory("il6_project.proteinmem")
+mem = ProteaMemory("il6_project.proteinmem")
 
 # 当前父代的结构
 current_structure = "current_parent.pdb"

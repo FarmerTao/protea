@@ -5,9 +5,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from protein_memory.llm import LLMOutputError
-from protein_memory.memory.agent import AgentSkillExtractor
-from protein_memory.memory.trajectory_dream import NativeAgent
+from protea.llm import LLMOutputError
+from protea.memory.agent import AgentSkillExtractor
+from protea.memory.trajectory_dream import NativeAgent
 
 CONTRACT = dict(
     candidates=[

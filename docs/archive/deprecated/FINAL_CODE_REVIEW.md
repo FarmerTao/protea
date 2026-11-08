@@ -128,14 +128,14 @@ All P0 data correctness issues have been fixed and verified. The codebase is rea
 ## File Changes Summary
 
 ### Modified (8 files)
-1. `src/protein_memory/storage/evidence.py` - recall materialization
-2. `src/protein_memory/retrieval/protein.py` - FoldseekSearch backward compat
-3. `src/protein_memory/memory/evolution.py` - sha256-only + independent_units
-4. `src/protein_memory/storage/cli.py` - side table migration
-5. `src/protein_memory/memory/projection.py` - use independent_units
-6. `src/protein_memory/adapters/design_bridge.py` - NotImplementedError
-7. `src/protein_memory/memory/trajectory_dream.py` - quality signals + neutral framing
-8. `src/protein_memory/memory/falsifiable.py` - DELETED (dead code)
+1. `src/protea/storage/evidence.py` - recall materialization
+2. `src/protea/retrieval/protein.py` - FoldseekSearch backward compat
+3. `src/protea/memory/evolution.py` - sha256-only + independent_units
+4. `src/protea/storage/cli.py` - side table migration
+5. `src/protea/memory/projection.py` - use independent_units
+6. `src/protea/adapters/design_bridge.py` - NotImplementedError
+7. `src/protea/memory/trajectory_dream.py` - quality signals + neutral framing
+8. `src/protea/memory/falsifiable.py` - DELETED (dead code)
 
 ### Documentation
 1. `P0_FIXES_SUMMARY.md` - Detailed fix documentation

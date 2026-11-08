@@ -2,7 +2,7 @@
 
 ## 📅 项目概览
 
-**目标**: 为 Protein Memory 实现 Chain-of-Evidence，使技能附带可追溯的证据引用
+**目标**: 为 Protea 实现 Chain-of-Evidence，使技能附带可追溯的证据引用
 
 **实施时间**: 今天完成 Phase 1 + Phase 2
 
@@ -15,7 +15,7 @@
 ### Phase 1: 核心基础设施
 
 #### 1. EvidenceReference 类
-- 文件: `src/protein_memory/storage/evidence_reference.py` (300+ 行)
+- 文件: `src/protea/storage/evidence_reference.py` (300+ 行)
 - 功能:
   - 4 个证据等级枚举 (single_observation → reusable_skill)
   - `reconstruct_edits()` - 从父子序列重建编辑
@@ -23,7 +23,7 @@
   - `extract_evidence_from_case()` - 自动从案例提取证据
 
 #### 2. SkillWithEvidence 类
-- 文件: `src/protein_memory/storage/skill_with_evidence.py` (250+ 行)
+- 文件: `src/protea/storage/skill_with_evidence.py` (250+ 行)
 - 功能:
   - `validate_evidence_chain()` - 验证证据完整性和充分性
   - `check_applicability()` - 检查技能对当前上下文的适用性
@@ -31,7 +31,7 @@
   - `generate_applicability_conditions()` - 生成适用性条件
 
 #### 3. 数据库 Schema
-- 文件: `src/protein_memory/storage/migrate_evidence_schema.py` (200+ 行)
+- 文件: `src/protea/storage/migrate_evidence_schema.py` (200+ 行)
 - 新增表:
   - `skill_evidence_refs` - 证据引用
   - `skill_validation` - 验证历史
@@ -39,7 +39,7 @@
   - `skill_usage_outcomes` - 使用结果（为 Phase 3 预留）
 
 #### 4. Dream 流程集成
-- 文件: `src/protein_memory/memory/case_learning.py` (修改 +110 行)
+- 文件: `src/protea/memory/case_learning.py` (修改 +110 行)
 - 功能:
   - Dream 提炼技能时自动提取证据
   - 自动确定证据等级
@@ -51,7 +51,7 @@
 ### Phase 2: 适用性验证
 
 #### 1. ApplicabilityValidator 类
-- 文件: `src/protein_memory/validation/applicability_validator.py` (350+ 行)
+- 文件: `src/protea/validation/applicability_validator.py` (350+ 行)
 - 功能:
   - 三步验证流程:
     1. 验证证据链完整性
@@ -60,7 +60,7 @@
   - `filter_and_enrich_skills()` - 批量处理技能
 
 #### 2. CaseLearning 集成
-- 文件: `src/protein_memory/memory/case_learning.py` (修改 +30 行)
+- 文件: `src/protea/memory/case_learning.py` (修改 +30 行)
 - 功能:
   - `get_validated_skills(context)` - 主入口方法
   - 一行代码获取验证后的技能列表
@@ -161,7 +161,7 @@ Dream 提炼技能
 ### 基本用法
 
 ```python
-from protein_memory.memory.case_learning import CaseLearning
+from protea.memory.case_learning import CaseLearning
 
 learning = CaseLearning(root, identity)
 
@@ -209,12 +209,12 @@ def build_prompt_with_evidence(parent_sequence, target):
 
 ### 新增文件
 ```
-src/protein_memory/storage/
+src/protea/storage/
   ├─ evidence_reference.py (300+ 行)
   ├─ skill_with_evidence.py (250+ 行)
   └─ migrate_evidence_schema.py (200+ 行)
 
-src/protein_memory/validation/
+src/protea/validation/
   ├─ __init__.py
   └─ applicability_validator.py (350+ 行)
 
@@ -231,7 +231,7 @@ docs/
 
 ### 修改文件
 ```
-src/protein_memory/memory/
+src/protea/memory/
   └─ case_learning.py (+140 行)
 ```
 
@@ -243,7 +243,7 @@ src/protein_memory/memory/
 
 1. **运行数据库迁移**
 ```bash
-python3 src/protein_memory/storage/migrate_evidence_schema.py \
+python3 src/protea/storage/migrate_evidence_schema.py \
   ~/.opendde_harness/memory-il6-YYYYMMDD/.system/case-learning.sqlite3
 ```
 

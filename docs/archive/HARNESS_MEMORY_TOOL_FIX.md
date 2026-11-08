@@ -38,7 +38,7 @@ REQUIRED_MEMORY_TOOLS = {
     "memory_status",
     "memory_recall",
     
-    # MCP 模式（protein_memory MCP server）
+    # MCP 模式（protea MCP server）
     "protein_check_status",
     "protein_search_history",
 }
@@ -141,9 +141,9 @@ if mcp_enabled and has_protein_tools:
   - `opendde_harness/plugins/protein_design/*.py`
   - `opendde_harness/core/tool_validation.py`（可能）
   
-- Protein Memory 端（已完成）：
-  - `src/protein_memory/server.py` — MCP 工具定义
-  - `src/protein_memory/adapters/agent_tools.py` — 工具 schema
+- Protea 端（已完成）：
+  - `src/protea/server.py` — MCP 工具定义
+  - `src/protea/adapters/agent_tools.py` — 工具 schema
 
 ## 预期效果
 

@@ -1,4 +1,4 @@
-# Protein Memory - 完整实施报告
+# Protea - 完整实施报告
 
 ## ✅ 实施完成状态
 
@@ -12,9 +12,9 @@
 ### 1. 核心模块（100% 完成）
 
 ```
-src/protein_memory/
+src/protea/
 ├── __init__.py                      ✅ 主包初始化
-├── protein_memory.py                ✅ 主类（完整）
+├── protea.py                ✅ 主类（完整）
 ├── mmseqs2_wrapper.py               ✅ MMseqs2 包装器（完整）
 ├── foldseek_wrapper.py              ✅ Foldseek 包装器（完整）
 ├── evidence_graph.py                ✅ 证据图（完整）
@@ -32,7 +32,7 @@ src/protein_memory/
 
 ```
 tests/
-└── test_protein_memory.py           ✅ 单元测试
+└── test_protea.py           ✅ 单元测试
 
 examples/
 └── basic_usage.py                   ✅ 使用示例
@@ -50,7 +50,7 @@ docs/
 ├── CHAIN_OF_EVIDENCE_DESIGN.md
 ├── FORK_MEMVID_PLAN.md
 ├── IMPLEMENTATION_DECISION.md
-├── PROTEIN_MEMORY_RAG_DESIGN.md
+├── PROTEA_RAG_DESIGN.md
 ├── SEARCH_MODE_EXTENSION.md
 └── 其他设计文档...
 ```
@@ -100,7 +100,7 @@ docs/
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│ ProteinMemory (主类)                                         │
+│ ProteaMemory (主类)                                         │
 ├─────────────────────────────────────────────────────────────┤
 │                                                              │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
@@ -124,11 +124,11 @@ docs/
 ### 基本用法
 
 ```python
-from protein_memory import ProteinMemory
+from protea import ProteaMemory
 from pathlib import Path
 
 # 初始化
-mem = ProteinMemory(Path("./my_memory"))
+mem = ProteaMemory(Path("./my_memory"))
 
 # 添加案例
 mem.add_case({
@@ -190,7 +190,7 @@ validated_skills = mem.get_validated_skills({
 
 ```bash
 # 单元测试
-python tests/test_protein_memory.py
+python tests/test_protea.py
 
 # 示例
 python examples/basic_usage.py
@@ -219,7 +219,7 @@ brew install mmseqs2 foldseek
 ### 2. 安装 Python 包
 
 ```bash
-# 安装 Protein Memory
+# 安装 Protea
 pip install -e .
 
 # 或仅安装依赖

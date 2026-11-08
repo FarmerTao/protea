@@ -9,7 +9,7 @@ memory/
   views/structures.csv
 ```
 
-`ProteinMemory(root_path)` still takes the **archive directory**. Use `memory/archive` for the layout above. For a flat archive directory with a name other than `archive`, `blobs/` and `views/` live inside that directory. Paths in MV2 are original-source provenance; reads use hashes relative to the blob store, not those original paths. Copying the whole memory directory preserves functionality.
+`ProteaMemory(root_path)` still takes the **archive directory**. Use `memory/archive` for the layout above. For a flat archive directory with a name other than `archive`, `blobs/` and `views/` live inside that directory. Paths in MV2 are original-source provenance; reads use hashes relative to the blob store, not those original paths. Copying the whole memory directory preserves functionality.
 
 ## Write and read contract
 

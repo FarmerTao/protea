@@ -1,10 +1,10 @@
 # Native builds
 
-The Rust storage engine lives in `src/native/mv2`; its Python binding is imported
+The Rust storage engine lives in `src/protea/storage/mv2`; its Python binding is imported
 as `memvid_sdk`. The root locked build resolves `protea-mv2` from this local source
-path. Python memory algorithms are integrated into `src/protein_memory` directly.
+path. Python memory algorithms are integrated into `src/protea` directly.
 Use Python 3.12, uv, Rust/rustup and a C/C++ build toolchain. The fork pins Rust
-in `src/native/mv2/rust-toolchain.toml` and maturin in its Python metadata.
+in `src/protea/storage/mv2/rust-toolchain.toml` and maturin in its Python metadata.
 Linux is the currently tested development target.
 
 ```bash

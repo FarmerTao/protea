@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from protein_memory.observations import capture_candidate_evidence
+from protea.observations import capture_candidate_evidence
 from tests.test_candidate_ingestion import ingest
 
 

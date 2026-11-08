@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from protein_memory.memory.trajectory_dream import NativeAgent, ask_validated
+from protea.memory.trajectory_dream import NativeAgent, ask_validated
 
 
 @pytest.mark.parametrize("failure", [ValueError("incomplete"), TypeError("receipt"), TimeoutError("timeout")])

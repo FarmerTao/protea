@@ -40,7 +40,7 @@ def test_incomplete_protein_event_waits_for_matching_result(service):
 def test_all_dream_phases_use_provider_compatible_transport(tmp_path, monkeypatch):
     _helpers = pytest.importorskip("opendde_harness.cli._helpers")
 
-    from protein_memory.memory.trajectory_dream import NativeAgent
+    from protea.memory.trajectory_dream import NativeAgent
 
     class Provider:
         def __init__(self):
@@ -76,7 +76,7 @@ def test_summary_schema_excludes_cluster_ids_and_oversized_text():
     import pytest
     from pydantic import ValidationError
 
-    from protein_memory.memory.agent.evidence_replies import case_summary_schema
+    from protea.memory.agent.evidence_replies import case_summary_schema
 
     schema = case_summary_schema(["candidate-one"])
     valid = {key: {"text": "Observed evidence", "evidence_ids": ["candidate-one"]} for key in schema.model_fields}

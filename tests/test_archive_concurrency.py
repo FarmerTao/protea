@@ -3,8 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from protein_memory.storage.mv2 import MV2Archive
-from tests.test_local_mv2 import Fixture
+from protea.storage.mv2 import MV2Archive
+from tests.backend_fixtures import Fixture
 
 
 class NoScan(dict):

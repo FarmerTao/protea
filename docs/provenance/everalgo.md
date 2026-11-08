@@ -5,7 +5,7 @@ Commit: `7398133c673333abe6043360fd385cedcc04b57d`
 License: Apache-2.0; full license is in `../../licenses/everalgo/LICENSE`.
 `everalgo.json` records the original path and SHA-256 of each copied source file.
 
-This directory is included in the protein-memory distribution. There is no
+This directory is included in the protea distribution. There is no
 `everalgo-*` package dependency or runtime download. Python algorithms are integrated directly into the project modules listed in
 `everalgo.json`. The complete upstream checkout used for this
 import is retained in the task workspace under
@@ -53,6 +53,6 @@ source applicability and require protein evidence review. These are local domain
 adaptations, not upstream biological validation algorithms.
 
 Native integration, 2026-11-05: algorithms moved into memory/agent, memory/user,
-memory/boundary, retrieval/clustering, llm, schemas, utils and testing. There is
+memory/boundary, retrieval/clustering, llm, schemas and utils. There is
 no private vendor namespace or compatibility wrapper. Original copyright and
 source hashes are retained; local hashes track the integrated files.

@@ -1,4 +1,4 @@
-# Protein Memory 科学 Evidence 保存机制分析
+# Protea 科学 Evidence 保存机制分析
 
 ## 作为科学发现系统的 Evidence 要求
 

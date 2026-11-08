@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from protein_memory.utils import append_custom_instructions, paragraphs, tagged
+from protea.utils import append_custom_instructions, paragraphs, tagged
 
 
 def test_tagged_puts_each_tag_alone_on_its_line_and_the_body_verbatim() -> None:

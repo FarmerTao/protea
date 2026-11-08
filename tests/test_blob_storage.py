@@ -4,10 +4,10 @@ import shutil
 
 import pytest
 
-from protein_memory import ProteinMemory
-from protein_memory.storage.blobs import BlobStore
-from protein_memory.storage.mv2 import MV2Archive
-from tests.test_local_mv2 import Fixture
+from protea import ProteaMemory
+from protea.storage.blobs import BlobStore
+from protea.storage.mv2 import MV2Archive
+from tests.backend_fixtures import Fixture
 
 
 def test_external_bytes_dedup_relocation_and_view(tmp_path):
@@ -16,7 +16,7 @@ def test_external_bytes_dedup_relocation_and_view(tmp_path):
     a.write_bytes(raw)
     b.write_bytes(raw)
     root = tmp_path / "memory"
-    with ProteinMemory(root / "archive", embedder=Fixture(), artifact_roots=[tmp_path]) as mem:
+    with ProteaMemory(root / "archive", embedder=Fixture(), artifact_roots=[tmp_path]) as mem:
         for ident, source in [("a", a), ("b", b)]:
             mem.record_observation(
                 dict(
@@ -42,7 +42,7 @@ def test_external_bytes_dedup_relocation_and_view(tmp_path):
     moved = tmp_path / "moved"
     shutil.copytree(root, moved)
     shutil.rmtree(root)
-    with ProteinMemory(moved / "archive", embedder=Fixture()) as mem:
+    with ProteaMemory(moved / "archive", embedder=Fixture()) as mem:
         assert mem._materialize(mem.observation("a"), str(a)).read_bytes() == raw
         assert str(moved) in mem.rebuild_structure_view().read_text()
 
@@ -80,18 +80,18 @@ def test_old_embedded_records_rejected_on_write_and_open(tmp_path, monkeypatch):
     finally:
         archive.close()
     with pytest.raises(ValueError, match="Legacy embedded"):
-        ProteinMemory(tmp_path / "archive", embedder=Fixture())
+        ProteaMemory(tmp_path / "archive", embedder=Fixture())
 
 
 def test_blob_failure_never_commits_case(tmp_path, monkeypatch):
     source = tmp_path / "a.pdb"
     source.write_bytes(b"ATOM  ")
-    with ProteinMemory(tmp_path / "archive", embedder=Fixture(), artifact_roots=[tmp_path]) as mem:
+    with ProteaMemory(tmp_path / "archive", embedder=Fixture(), artifact_roots=[tmp_path]) as mem:
 
         def fail(*args, **kwargs):
             raise OSError("disk failure")
 
-        monkeypatch.setattr("protein_memory.storage.blobs.fsync_directory", fail)
+        monkeypatch.setattr("protea.storage.blobs.fsync_directory", fail)
         with pytest.raises(OSError, match="disk failure"):
             mem.record_observation(dict(id="a", structure_path=str(source)))
         assert mem.observation("a") is None
@@ -100,11 +100,11 @@ def test_blob_failure_never_commits_case(tmp_path, monkeypatch):
 def test_view_scope_and_failure_preserves_previous_projection(tmp_path):
     source = tmp_path / "a.cif"
     source.write_bytes(b"data_a")
-    with ProteinMemory(tmp_path / "archive", embedder=Fixture(), artifact_roots=[tmp_path]) as mem:
+    with ProteaMemory(tmp_path / "archive", embedder=Fixture(), artifact_roots=[tmp_path]) as mem:
         mem.record_observation(dict(id="a", structure_path=str(source)))
         path = mem.rebuild_structure_view()
         previous = path.read_bytes()
-        other = ProteinMemory(tmp_path / "archive", archive=mem.archive, owner_type="user", owner_id="u")
+        other = ProteaMemory(tmp_path / "archive", archive=mem.archive, owner_type="user", owner_id="u")
         assert list(csv.DictReader(other.rebuild_structure_view().open())) == []
         assert path.read_bytes() == previous
         mem._materialize(mem.observation("a"), str(source)).unlink()
@@ -122,7 +122,7 @@ def test_suffix_independent_byte_dedup(tmp_path):
 
 
 def test_service_structure_view(tmp_path):
-    from protein_memory.server import LocalService
+    from protea.server import LocalService
 
     service = LocalService(tmp_path / "archive", project="p", user_id="u", agent_id="default", embedder=Fixture())
     try:
@@ -137,7 +137,7 @@ def test_service_structure_view(tmp_path):
 def test_failed_mv2_commit_leaves_only_safe_orphan(tmp_path, monkeypatch):
     source = tmp_path / "a.cif"
     source.write_bytes(b"data_orphan")
-    with ProteinMemory(tmp_path / "archive", embedder=Fixture(), artifact_roots=[tmp_path]) as mem:
+    with ProteaMemory(tmp_path / "archive", embedder=Fixture(), artifact_roots=[tmp_path]) as mem:
 
         def fail(*args, **kwargs):
             raise RuntimeError("MV2 unavailable")

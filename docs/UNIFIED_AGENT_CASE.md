@@ -42,12 +42,14 @@ Automatic cycle recording no longer creates a separate interface-family summary.
 
 ## Read path
 
-`memory_case_search` searches active canonical AgentCases. Text uses MV2;
+`memory_search` is the one retrieval entry: text uses MV2;
 sequence similarity uses MMseqs2; explicit dimer interface similarity uses
 Foldseek. Temporary candidate/chain projections map every match back to its
 canonical Case and are never stored as additional cases. Target, protocol and
 conditions are filtered before the text result limit. Existing RRF combines
-rankings; no EverAlgo rank package is used.
+rankings; no EverAlgo rank package is used. Case-only retrieval is
+`memory_search` with `memory_type="agent_case"`; there is no separate case search
+operation, and case products are agent-scoped.
 
 With `include_skills=True`, matching cases and skills have separate bounded
 slots. A protein skill requires a matched source case through a biological lane

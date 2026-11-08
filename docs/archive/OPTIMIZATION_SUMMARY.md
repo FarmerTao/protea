@@ -1,4 +1,4 @@
-# Protein Memory 优化总结
+# Protea 优化总结
 
 基于 Protea Validation 20261019 实验结果，完成的所有优化工作。
 
@@ -13,7 +13,7 @@
 - 输入大小 50KB-200KB 超出 Laya 预算
 
 **修复**:
-- 文件：`src/protein_memory/memory/evolution.py:404-475`
+- 文件：`src/protea/memory/evolution.py:404-475`
 - 方案：将 evidence 分批处理，每批 ≤20KB
 - 每批独立判断，合并结果（全部一致才 promote，否则 hold）
 
@@ -28,7 +28,7 @@
 - 303KB 输入成功入队但蒸馏失败
 
 **修复**:
-- 文件：`src/protein_memory/memory/evolution.py:301-323`
+- 文件：`src/protea/memory/evolution.py:301-323`
 - 方案：在 `dream()` 入口预检查 payload 大小
 - 超过 240KB 立即拒绝并给出明确错误信息
 
@@ -58,7 +58,7 @@
 - Instructions 包含 7 个判断维度，超出小模型能力
 
 **优化**:
-- 文件：`src/protein_memory/memory/evolution.py:385-475`
+- 文件：`src/protea/memory/evolution.py:385-475`
 - 简化 group summary: 只保留 target, intervention, metric, direction, counts
 - 简化 evidence: 预计算 `delta`, `is_improvement` 标志
 - 简化 instructions: 从 7 个维度 → 1 个核心任务（基于 is_improvement 判断）
@@ -76,7 +76,7 @@
 - 每次 consult 调用 10+ 次
 
 **优化**:
-- 文件：`src/protein_memory/memory/evolution.py:726-750`
+- 文件：`src/protea/memory/evolution.py:726-750`
 - 简化 state: 只保留 target_match, intervention_match, similarity_score
 - 简化 instructions: 明确检查条件（target, intervention, similarity≥0.7）
 
@@ -93,7 +93,7 @@
 - 用 Laya 分类干预类型（10 选 1）没有必要
 
 **优化**:
-- 文件：`src/protein_memory/memory/evolution.py:54-72`
+- 文件：`src/protea/memory/evolution.py:54-72`
 - 方案：直接删除 `normalize()` 方法
 
 **效果**: 减少 1 个 Laya 判断点
@@ -156,7 +156,7 @@
    ```bash
    cd /home/zkln/.opendde_harness/protea-validation-20261019
    python -c "
-   from protein_memory.storage.project import ProjectDesignMemory
+   from protea.storage.project import ProjectDesignMemory
    m = ProjectDesignMemory(...)
    result = m.consolidate(retry_pending=True)
    print(f'Success: {len([u for u in result[\"updates\"] if u.get(\"lesson_id\")])}')
@@ -176,12 +176,12 @@
 
 ## 📁 修改的文件
 
-### protein_memory repo
-- `src/protein_memory/memory/evolution.py` — 核心修复
-- `src/protein_memory/memory/trajectory_dream.py` — 保留
-- `src/protein_memory/memory/dream_utils.py` — 重命名
-- `src/protein_memory/memory/experimental/` — 移动 4 个模块
-- `src/protein_memory/adapters/design_bridge.py` — 更新导入
+### protea repo
+- `src/protea/memory/evolution.py` — 核心修复
+- `src/protea/memory/trajectory_dream.py` — 保留
+- `src/protea/memory/dream_utils.py` — 重命名
+- `src/protea/memory/experimental/` — 移动 4 个模块
+- `src/protea/adapters/design_bridge.py` — 更新导入
 - `tests/test_*dream*.py` — 更新导入
 
 ### OpenDDE-Harness repo

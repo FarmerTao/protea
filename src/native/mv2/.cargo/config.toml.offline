@@ -1,6 +1,0 @@
-# protea-mv2: build fully offline from the vendored crates in ./cargo-vendor.
-[source.crates-io]
-replace-with = "vendored-sources"
-
-[source.vendored-sources]
-directory = "cargo-vendor"

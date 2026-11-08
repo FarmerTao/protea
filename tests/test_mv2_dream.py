@@ -2,23 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from protein_memory.memory.mv2_dream import execute
-from protein_memory.server import LocalService
-
-
-class Fixture:
-    model_name = "dream-test-v1"
-    dimension = 3
-
-    def __init__(self):
-        self.calls = 0
-
-    def embed_documents(self, texts):
-        self.calls += len(texts)
-        return [[1.0, 0.0, 0.0] for _ in texts]
-
-    def embed_query(self, text):
-        return [1.0, 0.0, 0.0]
+from protea.memory.mv2_dream import execute
+from protea.server import LocalService
+from tests.backend_fixtures import Fixture
 
 
 def tree(name="run@c4", run="run"):
@@ -150,11 +136,11 @@ def test_full_replay_publish_reopen_and_no_sqlite(service, tmp_path):
     assert all(r["new_fold_calls"] == 0 and r["new_mpnn_calls"] == 0 for r in result["report"]["replays"])
     assert "replay_action" in agent.phases and "select" in agent.phases
     rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=result))
-    skills = service.dream.skills("p")
-    assert skills[0]["lane"] == "dream" and skills[0]["revision"] == 1
+    skills = service.extracted.records("agent", memory_type="agent_skill", protocol="p")
+    assert skills[0]["data"]["lane"] == "dream" and skills[0]["data"]["revision"] == 1
     assert not skills[0]["online_benefit_established"]
     assert list(tmp_path.glob("agents/a/skills/*/SKILL.md"))
-    assert service.dream.skills("other") == []
+    assert service.extracted.records("agent", memory_type="agent_skill", protocol="other") == []
     service.close()
     other = LocalService(tmp_path, project="project", user_id="u", agent_id="a", embedder=Fixture())
     try:
@@ -165,7 +151,7 @@ def test_full_replay_publish_reopen_and_no_sqlite(service, tmp_path):
 
 
 def test_recovery_does_not_repeat_paid_work(service, monkeypatch):
-    from protein_memory.memory import mv2_dream
+    from protea.memory import mv2_dream
 
     q = rpc(service, "dream_submit", dict(development=[tree()]))
     assert rpc(service, "dream_claim")
@@ -235,7 +221,7 @@ def test_harness_checkpoint_and_final(monkeypatch, tmp_path):
 
 
 async def _checkpoint(monkeypatch, tmp_path):
-    from protein_memory.integrations.harness import HarnessBackend
+    from protea.integrations.harness import HarnessBackend
 
     token = tmp_path / "token"
     token.write_text("x" * 48)
@@ -342,7 +328,7 @@ def test_finish_response_loss_is_idempotent_and_rejects_changed_outcome(service)
 
 
 def test_rpc_retry_uses_same_claim_request_after_committed_timeout(service):
-    from protein_memory.memory.mv2_dream import retry_rpc
+    from protea.memory.mv2_dream import retry_rpc
 
     rpc(service, "dream_submit", dict(development=[tree()]))
     calls = []
@@ -365,7 +351,7 @@ def test_rpc_retry_uses_same_claim_request_after_committed_timeout(service):
 def test_rpc_retry_does_not_hide_bad_requests():
     from urllib.error import HTTPError
 
-    from protein_memory.memory.mv2_dream import retry_rpc
+    from protea.memory.mv2_dream import retry_rpc
 
     def call(*args):
         raise HTTPError("http://localhost/rpc", 400, "bad request", {}, None)
@@ -378,7 +364,7 @@ def test_unavailable_checkpoint_has_durable_health_receipt(monkeypatch, tmp_path
     import asyncio
     import json
 
-    from protein_memory.integrations.harness import HarnessBackend
+    from protea.integrations.harness import HarnessBackend
 
     token = tmp_path / "token"
     token.write_text("x" * 48)
@@ -401,3 +387,63 @@ def test_unavailable_checkpoint_has_durable_health_receipt(monkeypatch, tmp_path
     assert result["status"] == "unavailable"
     assert json.loads((tmp_path / "protea-mv2-dream-status.json").read_text()) == result
     assert len((tmp_path / "protea-mv2-dream-checkpoints.jsonl").read_text().splitlines()) == 1
+
+
+def test_staged_dream_skill_hidden_until_result_is_durable(service, monkeypatch):
+    queued = rpc(service, "dream_submit", dict(development=[tree()], budget=3))
+    saved = execute(rpc(service, "dream_claim"), Agent())
+    args = dict(job_id=queued["job_id"], outcome=saved)
+    put = service.dream.put
+
+    def interrupt(kind, ident, value):
+        if kind == "result":
+            raise OSError("lost before Dream result marker")
+        return put(kind, ident, value)
+
+    monkeypatch.setattr(service.dream, "put", interrupt)
+    with pytest.raises(OSError, match="before Dream result"):
+        rpc(service, "dream_finish", args)
+    staged = service.archive.records("agent", "a", "memory")
+    assert len(staged) == 1
+    assert rpc(service, "memory_records", dict(memory_type="agent_skill")) == []
+    assert rpc(service, "memory_get", dict(memory_id=staged[0]["logical_id"])) is None
+    service.reopen()
+    assert rpc(service, "status")["total_skills"] == 0
+    done = rpc(service, "dream_finish", args)
+    assert rpc(service, "dream_finish", args) == done
+    service.reopen()
+    assert rpc(service, "status")["total_skills"] == 1
+    assert len(service.archive.records("agent", "a", "memory")) == 1
+    assert rpc(service, "memory_get", dict(memory_id=staged[0]["logical_id"])) == staged[0]
+
+
+def test_old_project_format_rejected_without_creating_skill_rows(tmp_path):
+    from protea.storage.mv2 import MV2Archive
+
+    archive = MV2Archive(tmp_path, embedder=Fixture())
+    archive.put("agent", "system", "metadata", "project", {"id": "project", "project": "p"}, text="project")
+    archive.close()
+    with pytest.raises(ValueError, match="Unsupported archive format"):
+        LocalService(tmp_path, project="p", user_id="u", agent_id="a", embedder=Fixture())
+    archive = MV2Archive(tmp_path, embedder=Fixture())
+    try:
+        assert archive.stats()["records"] == 1
+    finally:
+        archive.close()
+
+
+def test_rpc_retry_bounds_mixed_service_and_connection_failures():
+    from protea.client import RPCError
+    from protea.memory.mv2_dream import MAX_REJECTED_RESPONSES, retry_rpc
+
+    calls = []
+
+    def call(*args):
+        calls.append(args)
+        if len(calls) % 2:
+            raise RPCError("dream_claim", 503, "blocked")
+        raise ConnectionRefusedError("unavailable")
+
+    with pytest.raises((RPCError, ConnectionRefusedError)):
+        retry_rpc(SimpleNamespace(_rpc=call), "dream_claim", {}, sleep=lambda _: None)
+    assert len(calls) == MAX_REJECTED_RESPONSES

@@ -1,4 +1,4 @@
-# Protein Memory 集成状态
+# Protea 集成状态
 
 ## ✅ 已完成的工作
 
@@ -37,9 +37,9 @@ protea/<project>/
 
 ### 4. Storage 架构实现
 **已实现**：
-- `src/protein_memory/storage/blob.py` - 内容寻址 blob 存储（zstd 压缩）
-- `src/protein_memory/storage/evidence.py` - 集成 BlobStore
-- `src/protein_memory/storage/cli.py` - 管理命令（init/stats/verify/migrate）
+- `src/protea/storage/blob.py` - 内容寻址 blob 存储（zstd 压缩）
+- `src/protea/storage/evidence.py` - 集成 BlobStore
+- `src/protea/storage/cli.py` - 管理命令（init/stats/verify/migrate）
 
 **状态**：✅ 核心实现完成
 
@@ -86,7 +86,7 @@ ddeharness protein-design validate <task.yaml>
 # opendde_harness/plugin/memory/protea/__init__.py
 def create_harness_backend(ctx):
     """Plugin factory for OpenDDE Harness."""
-    from protein_memory.adapters.harness import make_backend
+    from protea.adapters.harness import make_backend
     return make_backend(ctx)
 ```
 

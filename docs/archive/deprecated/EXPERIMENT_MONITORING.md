@@ -157,8 +157,8 @@ ls -lh /data/tyy/protea/experiments/crlf2-20c-8gpu-laya-20261023/memory/.system/
 kill $(cat /data/tyy/protea/experiments/crlf2-20c-8gpu-laya-20261023/status.json | jq -r '.memory_pid, .laya_pid')
 
 # 2. 检查 evidence.py 是否被意外回滚
-cd /data/tyy/dev/protein_memory
-git diff src/protein_memory/storage/evidence.py | grep "get_structure_path"
+cd /data/tyy/dev/protea
+git diff src/protea/storage/evidence.py | grep "get_structure_path"
 
 # 3. 如果代码正确，检查是否有旧格式的记录
 sqlite3 memory/.system/protein/evidence.db "SELECT COUNT(*) FROM memories WHERE payload LIKE '%\"path\":%'"
@@ -174,8 +174,8 @@ tail -100 memory.log | grep "different evidence" -A 5
 ### 如果 p(dream) 仍然 ≈ 0.006
 ```bash
 # 检查 trigger_summary 是否包含质量指标
-cd /data/tyy/dev/protein_memory
-grep -n "utility_range\|improvement_from_initial" src/protein_memory/memory/trajectory_dream.py
+cd /data/tyy/dev/protea
+grep -n "utility_range\|improvement_from_initial" src/protea/memory/trajectory_dream.py
 # 应该能找到这些字段
 ```
 

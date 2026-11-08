@@ -1,5 +1,5 @@
 ╔═══════════════════════════════════════════════════════════════════════╗
-║                  Protein Memory 实施完成报告                          ║
+║                  Protea 实施完成报告                          ║
 ╚═══════════════════════════════════════════════════════════════════════╝
 
 ## ✅ 实施状态：全部完成
@@ -13,9 +13,9 @@
 
 ### 核心代码（100% 完成）
 
-✅ src/protein_memory/
+✅ src/protea/
    ├─ __init__.py                      (主包)
-   ├─ protein_memory.py                (600+ 行，主类完整实现)
+   ├─ protea.py                (600+ 行，主类完整实现)
    ├─ mmseqs2_wrapper.py               (400+ 行，MMseqs2 集成)
    ├─ foldseek_wrapper.py              (400+ 行，Foldseek 集成)
    ├─ evidence_graph.py                (500+ 行，证据图完整)
@@ -27,7 +27,7 @@
       └─ applicability_validator.py    (350+ 行)
 
 ✅ tests/
-   └─ test_protein_memory.py           (300+ 行，完整单元测试)
+   └─ test_protea.py           (300+ 行，完整单元测试)
 
 ✅ examples/
    └─ basic_usage.py                   (150+ 行，使用示例)
@@ -100,7 +100,7 @@
 
 方案: 轻量包装（方案 1）
 
-ProteinMemory
+ProteaMemory
 ├─ Memvid (.mv2)           文本 + 向量搜索
 ├─ MMseqs2 (seqDB)         序列搜索（100x faster than BLAST）
 ├─ Foldseek (structDB)     结构搜索（1000x faster than TM-align）
@@ -120,11 +120,11 @@ ProteinMemory
 ### 基本用法
 
 ```python
-from protein_memory import ProteinMemory
+from protea import ProteaMemory
 from pathlib import Path
 
 # 初始化
-mem = ProteinMemory(Path("./my_memory"))
+mem = ProteaMemory(Path("./my_memory"))
 
 # 添加案例
 mem.add_case({

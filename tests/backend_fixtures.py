@@ -1,6 +1,23 @@
 from types import SimpleNamespace
 
-from protein_memory.integrations.harness import HarnessBackend
+from protea.integrations.harness import HarnessBackend
+
+
+class Fixture:
+    """Deterministic, non-semantic embedder every service-level test shares."""
+
+    model_name = "fixture-not-semantic"
+    dimension = 3
+
+    def __init__(self):
+        self.calls = 0
+
+    def embed_documents(self, texts):
+        self.calls += len(texts)
+        return [[1.0, 0.0, 0.0] for _ in texts]
+
+    def embed_query(self, text):
+        return [1.0, 0.0, 0.0]
 
 
 def make_backend(tmp_path):

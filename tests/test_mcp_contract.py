@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from protein_memory.mcp import spec
+from protea.mcp import spec
 
 
 class FakeStore:
@@ -193,16 +193,15 @@ def test_search_modes_reject_ambiguous_inputs():
 @pytest.mark.parametrize(
     "query",
     [
-        dict(mode="sequence", sequence="ACDE", sequence_role="designed_binder"),
+        dict(mode="sequence", sequence="ACDE"),
         dict(
             mode="structure",
             structure_path="complex.pdb",
-            structure_role="designed_complex",
             chain_roles={"A": "antigen", "B": "binder"},
         ),
     ],
 )
-def test_search_passes_explicit_biological_roles(query):
+def test_search_passes_supported_biological_inputs(query):
     store = FakeStore()
     args = dict(target="T", query="q", **query)
     spec.invoke("protein_search_history", args, store)
@@ -212,6 +211,8 @@ def test_search_passes_explicit_biological_roles(query):
 @pytest.mark.parametrize(
     "query",
     [
+        dict(mode="sequence", sequence="ACDE", sequence_role="designed_binder"),
+        dict(mode="structure", structure_path="complex.pdb", structure_role="designed_complex"),
         dict(mode="sequence", sequence="ACDE", chain_roles={"A": "antigen"}),
         dict(mode="structure", structure_path="complex.pdb", sequence_role="designed_binder"),
         dict(chain_roles={"A": "antigen"}),
@@ -235,13 +236,23 @@ def test_admin_tools_use_the_client_rpc_surface():
     assert skills["protocol"] == "p" and skills["skills"][0]["id"] == "skill-1"
     assert store.requests == [
         ("dream_status", {}),
-        ("memory_records", {"owner": "agent", "memory_type": "agent_skill", "limit": 50}),
+        ("memory_records", {"protocol": "p", "memory_type": "agent_skill", "limit": 50}),
     ]
 
 
 def test_canonical_mcp_host_exposes_spec_tools():
-    from protein_memory.mcp import server as canonical_host
+    from protea.mcp import server as canonical_host
 
     assert canonical_host.app is not None
     assert canonical_host.set_store is not None
     assert not hasattr(canonical_host, "TOOL_SPECS")
+
+
+@pytest.mark.parametrize("field", ["sequence_role", "structure_role"])
+def test_direct_client_rejects_unsupported_roles_before_rpc(field, monkeypatch):
+    from protea.client import ProteaClient
+
+    client = ProteaClient("http://127.0.0.1:12345", "fixture", "p", "a")
+    monkeypatch.setattr(client, "call", lambda *a, **kw: pytest.fail("unexpected RPC"))
+    with pytest.raises(ValueError, match=field):
+        client.recall(query="q", **{field: "design"})

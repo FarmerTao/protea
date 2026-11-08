@@ -46,7 +46,7 @@ judgment = self.audit(
 
 保留关键证据（最大/最小 score、最新、parent_id 覆盖），其余随机采样。
 
-**实现位置**：`src/protein_memory/memory/evolution.py:373-409`
+**实现位置**：`src/protea/memory/evolution.py:373-409`
 
 ---
 
@@ -82,8 +82,8 @@ if len(encoded(request).encode()) > 240000:
 允许更大输入，但执行器自动分段处理。
 
 **实现位置**：
-- 入口：`src/protein_memory/memory/evolution.py` 的 `dream` 操作
-- 执行器：`src/protein_memory/memory/trajectory_dream.py:122`
+- 入口：`src/protea/memory/evolution.py` 的 `dream` 操作
+- 执行器：`src/protea/memory/trajectory_dream.py:122`
 
 ---
 
@@ -119,7 +119,7 @@ REQUIRED_MEMORY_TOOLS = {
 }
 ```
 
-**方案 B：Design Loop 首次强制注入（protein_memory 端）**
+**方案 B：Design Loop 首次强制注入（protea 端）**
 
 在 `antibody_design.py` 或 `phases.py` 的设计循环开始时，强制插入一次 `protein_check_status`：
 
@@ -135,8 +135,8 @@ if cycle == 0:
 在 MCP 模式下，仍然在 design prompt 中注入检索结果（来自 `consult()` 或 `recall()`）。
 
 **实现位置**：
-- 方案 A：Harness 端（不在 protein_memory repo）
-- 方案 B/C：`src/protein_memory/adapters/harness.py` 或 workflow 文件
+- 方案 A：Harness 端（不在 protea repo）
+- 方案 B/C：`src/protea/adapters/harness.py` 或 workflow 文件
 
 ---
 

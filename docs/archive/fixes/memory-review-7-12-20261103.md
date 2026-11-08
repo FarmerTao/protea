@@ -1,6 +1,6 @@
 # Memory review: issues 7–12
 
-Development repositories: zkln-02:/data/tyy/dev/protein_memory and /data/tyy/dev/release/OpenDDE-Harness. No old frozen source or archived records changed. No commits.
+Development repositories: zkln-02:/data/tyy/dev/protea and /data/tyy/dev/release/OpenDDE-Harness. No old frozen source or archived records changed. No commits.
 
 ## Findings and fixes
 

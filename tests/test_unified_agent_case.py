@@ -108,7 +108,7 @@ def test_one_tool_round_protein_case_is_canonical_and_idempotent(service):
     skill = rpc(service, "memory_records", dict(memory_type="agent_skill"))[0]["data"]
     assert skill["applicability"]["source_case_ids"] == [case["id"]]
     assert skill["applicability"]["transfer_status"] == "hypothesis_requires_query_match"
-    assert skill["evidence_review"]["passed"]
+    assert not skill.get("evidence_review")
 
 
 def test_multicandidate_sequence_recall_binds_case_and_restricts_skills(service, monkeypatch):
@@ -117,22 +117,26 @@ def test_multicandidate_sequence_recall_binds_case_and_restricts_skills(service,
     def search(self, query, sequences):
         return [dict(id=i, bits=100, fident=1.0) for i, seq in sequences.items() if seq == query]
 
-    monkeypatch.setattr("protein_memory.retrieval.mmseqs.MMseqsSearch.search_details", search)
+    monkeypatch.setattr("protea.retrieval.mmseqs.MMseqsSearch.search_details", search)
     hits = rpc(
         service,
-        "memory_case_search",
-        dict(sequence="CCCC", target="T", protocol="p", conditions={}, include_skills=True),
+        "memory_search",
+        dict(memory_type="agent_case", sequence="CCCC", target="T", protocol="p", conditions={}, include_skills=True),
     )
     assert len(hits) == 2
     assert hits[0]["memory_type"] == "agent_case" and hits[0]["matched_candidate_id"] == "second"
     assert hits[1]["memory_type"] == "agent_skill"
     assert "Similarity" in hits[1]["content"]
-    assert not rpc(service, "memory_case_search", dict(sequence="CCCC", target="OTHER"))
+    assert not rpc(service, "memory_search", dict(memory_type="agent_case", sequence="CCCC", target="OTHER"))
     assert not rpc(
-        service, "memory_case_search", dict(sequence="CCCC", target="T", protocol="p", conditions={"different": True})
+        service,
+        "memory_search",
+        dict(memory_type="agent_case", sequence="CCCC", target="T", protocol="p", conditions={"different": True}),
     )
     text_only = rpc(
-        service, "memory_case_search", dict(text="protein variants", target="T", protocol="p", include_skills=True)
+        service,
+        "memory_search",
+        dict(query="protein variants", memory_type="agent_case", target="T", protocol="p", include_skills=True),
     )
     assert all(h["memory_type"] == "agent_case" for h in text_only)
 
@@ -156,12 +160,31 @@ def test_structure_is_archived_analyzed_clustered_and_searchable_after_source_ch
             status="completed",
         )
 
-    monkeypatch.setattr("protein_memory.retrieval.interface_clustering.cluster_records", cluster)
+    monkeypatch.setattr("protea.retrieval.interface_clustering.cluster_records", cluster)
     cand = sequence_candidate(sequence="A")
     cand.update(structure_path=str(path), chain_roles={"A": "target", "D": "binder"})
+    original_messages = messages
+
+    def semantic_messages(*args, **kwargs):
+        values = original_messages(*args, **kwargs)
+        for item in values:
+            if item["role"] == "tool":
+                payload = json.loads(item["content"])
+                payload["action"] = {"design_scope": ["Improve binding affinity using CDR mutations"]}
+                item["content"] = json.dumps(payload)
+        return values
+
+    monkeypatch.setattr(__import__(__name__, fromlist=["messages"]), "messages", semantic_messages)
     ingest(service, [cand])
     data = rpc(service, "memory_records", dict(memory_type="agent_case"))[0]["data"]
     assert calls and data["protein"]["clusters"][0]["candidate_ids"] == ["c"]
+    semantic = data["protein"]["clusters"][0]["semantic_subclusters"]
+    assert semantic["status"] == "completed"
+    assert semantic["method"] == "everalgo-cluster-by-geometry"
+    assert len(semantic["groups"]) == 1
+    from protea.memory.protein_case import compact
+
+    assert compact(data["protein"])["clusters"][0]["semantic_subclusters"] == semantic
     c = data["protein"]["candidates"][0]
     assert c["analysis"]["chain_lengths"] == {"A": 1, "D": 1}
     assert c["analysis"]["sequence_structure_match"] == {"D": True}
@@ -175,11 +198,17 @@ def test_structure_is_archived_analyzed_clustered_and_searchable_after_source_ch
         assert all(__import__("pathlib").Path(t["path"]).read_bytes() == original for t in targets.values())
         return [dict(id=i, score=0.9) for i in targets]
 
-    monkeypatch.setattr("protein_memory.retrieval.foldseek.FoldseekSearch.search_details", search)
+    monkeypatch.setattr("protea.retrieval.foldseek.FoldseekSearch.search_details", search)
     hits = rpc(
         service,
-        "memory_case_search",
-        dict(structure_path=str(query), chain_roles={"A": "target", "D": "binder"}, target="T", protocol="p"),
+        "memory_search",
+        dict(
+            memory_type="agent_case",
+            structure_path=str(query),
+            chain_roles={"A": "target", "D": "binder"},
+            target="T",
+            protocol="p",
+        ),
     )
     assert len(hits) == 1 and hits[0]["case_id"] == data["id"]
     assert hits[0]["matches"][0]["lane"] == "structure"
@@ -213,10 +242,19 @@ def test_failed_protein_review_is_not_published(service):
             ]
         )
 
-    with pytest.raises(ValueError, match="rejected"):
-        ingest(service, [sequence_candidate()], provider=ProteinProvider({"ProteinEvidenceReview": reject}))
+    provider = ProteinProvider({"ProteinEvidenceReview": reject})
+    first, _ = ingest(service, [sequence_candidate()], provider=provider)
+    assert first["status"] == "completed"
+    assert first["diagnostics"]["case_decisions"][-1]["reason"] == "case_quarantined"
     assert not rpc(service, "memory_records", dict(memory_type="agent_case"))
     assert not rpc(service, "memory_records", dict(memory_type="agent_skill"))
+    count = len(provider.calls)
+    replay, _ = ingest(service, [sequence_candidate()], provider=provider)
+    assert replay == first and len(provider.calls) == count
+    next_cycle, _ = ingest(service, [sequence_candidate("next")], stamp=STAMP + 100)
+    assert next_cycle["status"] == "completed"
+    assert len(rpc(service, "memory_records", dict(memory_type="agent_case"))) == 1
+    assert len(rpc(service, "memory_records", dict(memory_type="agent_skill"))) == 1
 
 
 def test_same_target_unrelated_sequences_do_not_update_one_skill(service):
@@ -240,7 +278,7 @@ def test_recorded_event_without_fabricated_user_turn_uses_same_extractor(service
 
 
 def test_dream_only_binds_development_products_and_keeps_conditions(service):
-    from protein_memory.memory.protein_case import dream_applicability
+    from protea.memory.protein_case import protein_scope
     from tests.test_mv2_dream import tree
 
     ingest(service, [sequence_candidate(sequence="AAAA")], session="dev", conditions={"fixed": [1]})
@@ -258,7 +296,7 @@ def test_dream_only_binds_development_products_and_keeps_conditions(service):
     assert all(key.startswith("dev@c4:") for key in bindings)
     assert bindings["dev@c4:root"]["source_case_ids"] == [dev_case["logical_id"]]
     assert validation_case["logical_id"] not in json.dumps(bindings)
-    bound = dream_applicability(dict(id="skill", evidence_ids=["dev@c4:root"]), bindings)
+    bound = protein_scope([bindings["dev@c4:root"]])
     assert bound["conditions"] == [{"fixed": [1]}]
     assert bound["source_case_versions"] == {dev_case["logical_id"]: dev_case["id"]}
     assert bound["transfer_status"] == "hypothesis_requires_query_match"
@@ -286,7 +324,7 @@ def test_commit_rejects_forged_protein_binding(service):
 
 
 def backend_for(service, tmp_path):
-    from protein_memory.integrations.harness import HarnessBackend
+    from protea.integrations.harness import HarnessBackend
 
     token = tmp_path / "backend-token"
     token.write_text("x" * 48)
@@ -302,7 +340,7 @@ def backend_for(service, tmp_path):
 
 def test_record_cycle_publishes_one_canonical_case_and_keeps_raw_evidence(service, tmp_path, monkeypatch):
     backend = backend_for(service, tmp_path)
-    monkeypatch.setattr("protein_memory.integrations.harness.protocol_id", lambda config: "p")
+    monkeypatch.setattr("protea.integrations.harness.protocol_id", lambda config: "p")
     config = SimpleNamespace(
         target="T", minimize=True, objective_key="loss", design_type="minibinder", hotspots=[], fixed_residues={}
     )
@@ -341,7 +379,7 @@ def test_real_host_recall_places_canonical_case_and_skill_into_design_prompt(ser
         cdr_regions=config.cdr_regions,
     )
     monkeypatch.setattr(
-        "protein_memory.retrieval.mmseqs.MMseqsSearch.search_details",
+        "protea.retrieval.mmseqs.MMseqsSearch.search_details",
         lambda self, query, seqs: [dict(id=i, bits=100, fident=1.0) for i, seq in seqs.items() if seq == query],
     )
     backend = backend_for(service, tmp_path)
@@ -399,8 +437,8 @@ def test_real_host_recall_places_canonical_case_and_skill_into_design_prompt(ser
     assert "Similarity alone does not establish transfer" in session.prompt
     assert "verify-a-correction" in session.prompt.lower()
     assert session.skills
-    assert not asyncio.run(
-        memory.retrieve_skills(
+    assert ([], []) == asyncio.run(
+        memory.retrieve_context(
             "T", "variants", sequence="ACDE", protocol=evaluation_protocol_id(config), conditions={"different": True}
         )
     )
@@ -424,13 +462,15 @@ def test_conditions_are_filtered_before_text_top_k(service, monkeypatch):
         return original(owner, **kwargs)
 
     monkeypatch.setattr(service.extracted, "search", search)
-    hits = rpc(service, "memory_case_search", dict(text="variants", top_k=1, conditions={"fixed": [1]}))
+    hits = rpc(
+        service, "memory_search", dict(query="variants", memory_type="agent_case", top_k=1, conditions={"fixed": [1]})
+    )
     assert len(hits) == 1
     assert seen[0]["conditions"] == {"fixed": [1]}
 
 
-def test_dream_published_skill_requires_source_binding_and_query_conditions(service, monkeypatch):
-    from protein_memory.memory.mv2_dream import execute
+def test_dream_published_skill_requires_source_binding_and_query_conditions(service, monkeypatch, request):
+    from protea.memory.mv2_dream import execute
     from tests.test_mv2_dream import Agent, tree
 
     ingest(service, [sequence_candidate(sequence="AAAC")], session="dev", conditions={"fixed": [1]})
@@ -448,21 +488,54 @@ def test_dream_published_skill_requires_source_binding_and_query_conditions(serv
 
     rpc(service, "dream_finish", dict(job_id=queued["job_id"], outcome=execute(claim, BoundAgent())))
     monkeypatch.setattr(
-        "protein_memory.retrieval.mmseqs.MMseqsSearch.search_details",
+        "protea.retrieval.mmseqs.MMseqsSearch.search_details",
         lambda self, query, seqs: [dict(id=i, bits=100, fident=1.0) for i, seq in seqs.items() if seq == query],
     )
-    args = dict(sequence="AAAC", target="T", protocol="p", conditions={"fixed": [1]}, include_skills=True)
-    hits = rpc(service, "memory_case_search", args)
-    assert any(h["match_type"] == "dream_source_case_binding" for h in hits)
-    assert not rpc(service, "memory_case_search", dict(args, conditions={"fixed": [2]}))
+    args = dict(
+        memory_type="agent_case",
+        sequence="AAAC",
+        target="T",
+        protocol="p",
+        conditions={"fixed": [1]},
+        include_skills=True,
+    )
+    hits = rpc(service, "memory_search", args)
+    from threading import Thread
+
+    from protea.client import ProteaClient
+    from protea.mcp.spec import invoke
+    from protea.server import http_server
+
+    token = "test-token" * 4
+    server = http_server(service, token, 0)
+    thread = Thread(target=server.serve_forever)
+    thread.start()
+
+    def close_server():
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+    request.addfinalizer(close_server)
+    client = ProteaClient(f"http://127.0.0.1:{server.server_port}", token, "p", "a")
+    dream = next(h for h in hits if h["match_type"] == "dream_source_case_binding")
+    rows = invoke("protein_distillation_skills", {"protocol": "p"}, client)["skills"]
+    assert len(rows) == 2
+    assert {r["logical_id"] for r in rows} == {h["case_id"] for h in hits if h["memory_type"] == "agent_skill"}
+    assert client.get(dream["case_id"])["source"] == "dream"
+    assert client.export_skill(dream["case_id"])["markdown"] == client.get(dream["case_id"])["data"]["content"]
+    assert client.status()["total_skills"] == 2
+    assert client.search_memory(owner="agent", query="protein", memory_type="agent_skill", top_k=10)
+    assert client.call("memory_records", memory_type="agent_skill", protocol="another") == []
+    assert not rpc(service, "memory_search", dict(args, conditions={"fixed": [2]}))
 
 
 def test_public_client_consult_and_export_use_canonical_records(service, tmp_path, monkeypatch):
-    from protein_memory.client import ProteaClient
+    from protea.client import ProteaClient
 
     ingest(service, [sequence_candidate()], conditions={})
     monkeypatch.setattr(
-        "protein_memory.retrieval.mmseqs.MMseqsSearch.search_details",
+        "protea.retrieval.mmseqs.MMseqsSearch.search_details",
         lambda self, query, seqs: [dict(id=i, bits=100, fident=1.0) for i, seq in seqs.items() if seq == query],
     )
     client = ProteaClient("http://localhost:18815", "unused", "p", "a")
@@ -474,7 +547,7 @@ def test_public_client_consult_and_export_use_canonical_records(service, tmp_pat
     assert advice["evidence_status"] == "advisory"
     assert len(advice["items"]) == 1
     skill = client.export_skill(advice["items"][0]["case_id"])
-    assert skill["applicability"]["conditions"] == {}
+    assert skill["applicability"]["conditions"] == [{}]
     assert "## Steps" in skill["markdown"]
     assert client.export_skill("missing") is None
     case = rpc(service, "memory_records", dict(memory_type="agent_case"))[0]
@@ -516,3 +589,101 @@ def test_legacy_case_routes_are_removed(service, operation):
                 arguments={},
             )
         )
+
+
+def test_oversize_skill_card_keeps_advice_and_full_record_reference():
+    from protea.memory.unified_cases import skill_card
+
+    data = dict(
+        name="Gate first",
+        description="Inspect the gate before selecting.",
+        content="完整的建议。" * 3200,
+        applicability={"cluster_refs": ["x" * 10000]},
+    )
+    card = skill_card(dict(logical_id="skill-c", data=data))
+    assert len(card.encode()) <= 6000
+    assert data["description"] in card and "memory_get(skill-c)" in card
+    assert len(data["content"].encode()) > 6000
+
+
+def test_skill_request_budget_skips_skill_but_commits_case(service, monkeypatch):
+    from protea.memory.model_io import FlowLLM
+
+    original = FlowLLM.achat
+
+    async def bounded(self, messages, *, response_format, **kwargs):
+        if response_format.__name__ == "_SkillExtractReply":
+            kwargs["request_byte_limit"] = 1
+        return await original(self, messages, response_format=response_format, **kwargs)
+
+    monkeypatch.setattr(FlowLLM, "achat", bounded)
+    result, _ = ingest(service, [sequence_candidate()])
+    assert result["diagnostics"]["budget_pending"][0]["stage"] == "skill"
+    assert len(rpc(service, "memory_records", {"memory_type": "agent_case"})) == 1
+    assert not rpc(service, "memory_records", {"memory_type": "agent_skill"})
+
+
+@pytest.mark.parametrize(
+    "schema, stage", [("CaseSummary", "case"), ("ProteinEvidenceReview", "case_audit"), ("_SkillExtractReply", "skill")]
+)
+def test_budget_isolation_and_durable_attention(service, monkeypatch, schema, stage):
+    from protea.memory.model_io import FlowLLM
+
+    original = FlowLLM.achat
+
+    async def bounded(self, messages, *, response_format, **kwargs):
+        if response_format.__name__ == schema:
+            kwargs["request_byte_limit"] = 1
+        return await original(self, messages, response_format=response_format, **kwargs)
+
+    monkeypatch.setattr(FlowLLM, "achat", bounded)
+    result, provider = ingest(service, [sequence_candidate()])
+    assert result["status"] == "completed"
+    pending = result["diagnostics"]["budget_pending"]
+    assert len(pending) == 1 and pending[0]["stage"] == stage
+    assert pending[0]["status"] == "needs_input_reduction"
+    assert pending[0]["actual_bytes"] > pending[0]["limit_bytes"]
+    assert not pending[0]["automatic_retry"]
+    assert schema not in [name for name, _ in provider.calls]
+    assert len(rpc(service, "memory_records", {"memory_type": "agent_case"})) == (1 if stage == "skill" else 0)
+    assert not rpc(service, "memory_records", {"memory_type": "agent_skill"})
+    status = rpc(service, "status", {})["native_memory"]
+    assert status["budget_pending_count"] == 1
+    assert status["jobs"][0]["needs_attention"]
+    calls = len(provider.calls)
+    repeated, _ = ingest(service, [sequence_candidate()], provider=provider)
+    assert repeated == result and len(provider.calls) == calls
+    # A subsequent independent write is not blocked by this local budget failure.
+    monkeypatch.setattr(FlowLLM, "achat", original)
+    success, _ = ingest(service, [sequence_candidate("next")], session="next")
+    assert success["status"] == "completed"
+    assert rpc(service, "memory_records", {"memory_type": "agent_skill"})
+
+
+def test_prompt_compaction_preserves_outcomes_and_does_not_mutate_evidence():
+    from protea.memory.protein_case import compact
+
+    protein = dict(
+        version="test",
+        candidates=[
+            dict(
+                candidate_id="c",
+                parent_id="parent",
+                source_tool_call_id="call",
+                occurrences=[{"source_tool_call_id": "call"}],
+                evaluation=dict(objective=0.4, direction="minimize", gate_passed=False, contacts=list(range(10000))),
+                analysis=dict(residue_details="x" * 10000),
+                sequences={"D": "ACDE"},
+            )
+        ],
+    )
+    original = copy.deepcopy(protein)
+    projected = compact(protein)
+    candidate = projected["candidates"][0]
+    assert candidate["evaluation"]["objective"] == 0.4
+    assert candidate["evaluation"]["gate_passed"] is False
+    assert candidate["evaluation"]["contacts"]["omitted"] is True
+    assert candidate["evaluation"]["contacts"]["item_count"] == 10000
+    assert candidate["occurrences"] == protein["candidates"][0]["occurrences"]
+    assert len(json.dumps(projected)) < 2000
+    assert protein == original

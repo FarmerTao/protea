@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from protein_memory.utils import render_prompt
+from protea.utils import render_prompt
 
 
 def test_uses_default_when_prompt_is_none() -> None:

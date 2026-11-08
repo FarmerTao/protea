@@ -7,11 +7,11 @@ Clustering no longer calls Laya. It uses explicit biological/scope gates, text e
 Use the independently verified environment at `/data/tyy/dev/protea-review-20261029/venv` for review. Dependencies: `fastembed==0.9.1`, `memvid-sdk==2.0.160`. These are not yet installed in the production Harness environment. The CPU provider is BAAI/bge-small-en-v1.5, 384 dimensions, 400-byte lossless input chunking, mean/L2 pooling. Input above 1 MB fails explicitly. Model loading failures do not fall back to Laya, random/hash vectors, or lexical search. The server could not reach Hugging Face, so real model inference and quality calibration remain unverified.
 
 ```python
-from protein_memory.memory.case_clustering import CaseClusterer
+from protea.memory.case_clustering import CaseClusterer
 report = CaseClusterer(text_min=0.8).cluster(cases)
 ```
 
-For proteins configure the retained `FoldseekSearch`, `MMseqsSearch` and restricted `ArtifactResolver`; missing tools/artifacts/chain roles do not fabricate biological matches. `ProteinMemory.cluster_cases(cases, ...)` supplies these adapters. Its surrounding legacy constructor is still blocked by the incomplete MV2 migration; the standalone CaseClusterer is the independently tested entry point.
+For proteins configure the retained `FoldseekSearch`, `MMseqsSearch` and restricted `ArtifactResolver`; missing tools/artifacts/chain roles do not fabricate biological matches. `ProteaMemory.cluster_cases(cases, ...)` supplies these adapters. Its surrounding legacy constructor is still blocked by the incomplete MV2 migration; the standalone CaseClusterer is the independently tested entry point.
 
 The 0.8 cosine threshold is an engineering starting point, not a calibrated reliability level. Incompatible namespaces/owners/targets/protocols/conditions are kept apart, including missing-vs-present scope fields. Explicit legacy Laya scanner arguments are rejected. Returned reports identify the text model/pooling and biological comparisons.
 

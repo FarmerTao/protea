@@ -14,22 +14,22 @@ User conversation memory now stores user messages as original records and retrie
 
 ## Offline embeddings
 
-Provision `PROTEIN_MEMORY_EMBEDDING_DIR` or `--model-dir` with a verified manifest and the five BGE model/tokenizer files. Runtime loading is offline-only, CPU-only and checks all SHA256 values. Model identity includes weights/tokenizer-manifest fingerprint and pooling version. Different spaces cannot silently share an archive. Memvid telemetry is disabled by this adapter.
+Provision `PROTEA_EMBEDDING_DIR` or `--model-dir` with a verified manifest and the five BGE model/tokenizer files. Runtime loading is offline-only, CPU-only and checks all SHA256 values. Model identity includes weights/tokenizer-manifest fingerprint and pooling version. Different spaces cannot silently share an archive. Memvid telemetry is disabled by this adapter.
 
 The packaged SDK lacks native FastEmbed support. This adapter generates local vectors and explicitly passes them through `put_many(embeddings=..., embedding_identity=...)`. It does not use the failing short-document `put_many(embedder=...)` route. Full text is embedded in bounded UTF-8 chunks; a bounded search preview is distinct from the complete archived content.
 
 Direct local Python use:
 
 ```python
-from protein_memory import ProteinMemory
-with ProteinMemory('/path/to/new-project', owner_type='agent', owner_id='default') as memory:
+from protea import ProteaMemory
+with ProteaMemory('/path/to/new-project', owner_type='agent', owner_id='default') as memory:
     memory.add_case({'id': 'example', 'case_kind': 'general', 'content': 'Observed evidence'})
     hits = memory.search_by_text('evidence')
 ```
 
 ## Biological search and learning
 
-Set `PROTEIN_MEMORY_FOLDSEEK` and `PROTEIN_MEMORY_MMSEQS` to official binaries. Tools are called on demand; text-only use does not need them. Structure search requires explicit chain roles and uses interface lDDT, not an incorrectly named TM-score. MMseqs2 identity remains on its returned 0–1 scale. RRF starts rank numbering separately for each modality.
+Set `PROTEA_FOLDSEEK` and `PROTEA_MMSEQS` to official binaries. Tools are called on demand; text-only use does not need them. Structure search requires explicit chain roles and uses interface lDDT, not an incorrectly named TM-score. MMseqs2 identity remains on its returned 0–1 scale. RRF starts rank numbering separately for each modality.
 
 Clustering uses biological/scope gates plus complete-link text similarity, with no Laya fallback. Text threshold 0.8 is an uncalibrated engineering default. Embeddings group related observations; they do not establish scientific validity.
 

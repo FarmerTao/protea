@@ -1,6 +1,6 @@
-# Protein Memory Dream 架构分析
+# Protea Dream 架构分析
 
-基于代码分析，protein_memory 有 **6 个 Dream/Discovery 模块**。
+基于代码分析，protea 有 **6 个 Dream/Discovery 模块**。
 
 ---
 
@@ -70,7 +70,7 @@ from .cooperative_dream import interface_similarity, THRESHOLD
 
 ### 1️⃣ **trajectory_dream.py** — 主 Dream 入口
 
-**位置**: `src/protein_memory/memory/trajectory_dream.py`
+**位置**: `src/protea/memory/trajectory_dream.py`
 
 **作用**:
 - **主入口**：后台 Dream worker 的入口点
@@ -91,7 +91,7 @@ from .cooperative_dream import interface_similarity, THRESHOLD
 
 ### 2️⃣ **cooperative_dream.py** — 基础工具库
 
-**位置**: `src/protein_memory/memory/cooperative_dream.py`
+**位置**: `src/protea/memory/cooperative_dream.py`
 
 **作用**:
 - **基础库**：提供共享的工具函数
@@ -118,7 +118,7 @@ THRESHOLD = 0.7             # 相似度阈值
 
 ### 3️⃣ **evidence_dream.py** — 基于实验数据的 Dream
 
-**位置**: `src/protein_memory/memory/evidence_dream.py`
+**位置**: `src/protea/memory/evidence_dream.py`
 
 **作用**:
 - **主工作模块**：使用记录的配对治疗设计数据
@@ -141,7 +141,7 @@ compact_advice(policies)             # 紧凑建议
 
 ### 4️⃣ **comparative_dream.py** — 配对对比试验
 
-**位置**: `src/protein_memory/memory/comparative_dream.py`
+**位置**: `src/protea/memory/comparative_dream.py`
 
 **作用**:
 - **配对对比**：genuinely paired action panels（真实配对的动作面板）
@@ -166,7 +166,7 @@ FEATURES             # 特征定义
 
 ### 5️⃣ **contrastive_dream.py** — 独立对比记录
 
-**位置**: `src/protein_memory/memory/contrastive_dream.py`
+**位置**: `src/protea/memory/contrastive_dream.py`
 
 **作用**:
 - **独立 Dream**：compact recorded contrasts（紧凑记录的对比）
@@ -187,7 +187,7 @@ group_rewards(...)       # 分组奖励（从 cooperative_dream）
 
 ### 6️⃣ **discovery.py** — 双路径记忆
 
-**位置**: `src/protein_memory/memory/discovery.py`
+**位置**: `src/protea/memory/discovery.py`
 
 **作用**:
 - **双路径**：executable hypotheses（可执行假设） vs validated skills（验证技能）

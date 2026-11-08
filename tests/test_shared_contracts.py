@@ -8,14 +8,13 @@ from urllib.error import HTTPError
 
 import pytest
 
-from protein_memory import observations
-from protein_memory.client import ProteaClient, RetryPolicy, RPCError, call, retry_call, retry_call_async
-from protein_memory.integrations import harness
-from protein_memory.memory import evidence_audit, replay_verifier, trajectory_dream
-from protein_memory.memory.job_state import job_state
-from protein_memory.storage.mv2 import MV2Archive, digest
-from protein_memory.storage.serialization import HASH_SCHEME, canonical
-from tests.test_local_mv2 import Fixture
+from protea import observations
+from protea.client import ProteaClient, RetryPolicy, RPCError, call, retry_call, retry_call_async
+from protea.integrations import harness
+from protea.memory import evidence_audit, replay_verifier, trajectory_dream
+from protea.memory.mv2_dream import _job_state
+from protea.storage.mv2 import digest
+from protea.storage.serialization import HASH_SCHEME, canonical
 from tests.test_mv2_dream import tree
 
 
@@ -71,7 +70,7 @@ def test_shared_measurements_reject_bool_and_nonfinite():
 
 
 def test_loopback_transports_share_owner_payload_errors_and_timeouts(monkeypatch):
-    import protein_memory.client as transport
+    import protea.client as transport
 
     requests = []
 
@@ -128,41 +127,17 @@ def test_retry_policies_never_retry_application_rejection():
     assert delays == [1, 2, 4]
 
 
-def test_latest_event_cache_updates_after_commit_and_reopen(tmp_path):
-    for reopen in [False, True]:
-        archive = MV2Archive(tmp_path, embedder=Fixture())
-        try:
-            if not reopen:
-                archive.put("agent", "a", "event", "one", dict(request_id="r", recorded_at=1, status="failed"), text="")
-
-            def read():
-                return archive.latest_records("agent", "a", "event", group_by="request_id", order_by="recorded_at")
-
-            assert read()[0]["status"] == ("completed" if reopen else "failed")
-            if not reopen:
-                archive.put(
-                    "agent", "a", "event", "two", dict(request_id="r", recorded_at=2, status="completed"), text=""
-                )
-                assert read()[0]["status"] == "completed"
-                archive.put("agent", "b", "event", "two", dict(request_id="r", recorded_at=9, status="failed"), text="")
-                assert read()[0]["status"] == "completed"
-                archive.put("agent", "a", "event", "old", dict(request_id="r", recorded_at=0, status="failed"), text="")
-                assert read()[0]["status"] == "completed"
-        finally:
-            archive.close()
-
-
 def test_abandonment_and_terminal_wait_have_consistent_precedence():
-    assert job_state(result="failed", claimed=True) == "failed"
-    assert job_state(result="failed", claimed=True, abandoned=True) == "abandoned"
-    assert job_state(result="wait", claimed=True, interrupted=True) == "wait"
-    assert job_state(result="completed", interrupted=True) == "completed"
-    assert job_state(claimed=True) == "running_or_interrupted"
-    assert job_state() == "queued"
+    assert _job_state(result="failed", claimed=True) == "failed"
+    assert _job_state(result="failed", claimed=True, abandoned=True) == "abandoned"
+    assert _job_state(result="wait", claimed=True, interrupted=True) == "wait"
+    assert _job_state(result="completed", interrupted=True) == "completed"
+    assert _job_state(claimed=True) == "running_or_interrupted"
+    assert _job_state() == "queued"
 
 
 def test_case_evaluator_identity_cannot_disagree_with_outcome():
-    from protein_memory.observations import objective_protocol_id, validate_case_evaluation
+    from protea.observations import objective_protocol_id, validate_case_evaluation
 
     identity = dict(metric="loss", direction="lower", evaluator="test", evaluator_version="v1", cost_unit="calls")
     row = dict(evaluation=identity, outcome=dict(objective_key="loss", direction="lower"))
@@ -191,3 +166,89 @@ def test_harness_uses_host_identity_without_a_fallback_namespace():
     identity = harness.evaluation_objective(config)
     assert identity["evaluator_version"] == harness.protocol_id(config)
     assert identity["metric"] == "loss" and identity["direction"] == "lower"
+
+
+def test_limit_relationships_hold():
+    """The hierarchy between budgets, checked here so an edited number fails a test, not ``import``."""
+    from protea.utils import constants as c
+
+    assert c.EXTRACTION_COMMIT_MAX_BYTES <= c.MV2_RECORD_MAX_BYTES
+    assert c.PROTEIN_ARTIFACT_MAX_BYTES <= c.MV2_RECORD_MAX_BYTES
+    assert c.TRAJECTORY_SMALL_PAYLOAD_MAX_BYTES < c.EXTRACTION_COMMIT_MAX_BYTES
+    assert c.AUDIT_PAYLOAD_MAX_BYTES < c.AUDIT_REQUEST_MAX_BYTES < c.MODEL_REQUEST_MAX_BYTES
+    assert c.DREAM_CORPUS_MAX_BYTES < c.MODEL_REQUEST_MAX_BYTES
+    assert c.SEARCH_TOP_K_MIN <= c.SEARCH_TOP_K_DEFAULT <= c.SEARCH_TOP_K_MAX
+    assert c.RECORDS_LIMIT_MIN <= c.RECORDS_LIMIT_DEFAULT <= c.RECORDS_LIMIT_MAX
+
+
+def test_every_tiktoken_encode_goes_through_the_token_module():
+    """``utils.tokens`` documents this invariant; nothing else may import tiktoken directly."""
+    import pathlib
+    import re
+
+    root = pathlib.Path(__file__).resolve().parents[1] / "src" / "protea"
+    offenders = [
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*.py")
+        if "native" not in path.parts
+        and path.name != "tokens.py"
+        and re.search(r"^\s*(import tiktoken|from tiktoken)", path.read_text(), re.MULTILINE)
+    ]
+    assert offenders == []
+    # A literal special-token name must not raise: this module only measures text.
+    from protea.utils.tokens import count_tokens
+
+    assert count_tokens("a <|endoftext|> b") > 0
+
+
+def test_client_reopen_sends_bound_identity(monkeypatch):
+    import protea.client as transport
+
+    requests = []
+
+    def opener(request, timeout):
+        requests.append((request.full_url, json.loads(request.data)))
+        return io.StringIO('{"result":{"ok":true}}')
+
+    monkeypatch.setattr(transport, "urlopen", opener)
+    client = ProteaClient("http://localhost:1234", "secret", "project", "agent", user_id="user")
+    assert client.reopen() == {"ok": True}
+    assert requests == [
+        (
+            "http://localhost:1234/rpc",
+            {"project": "project", "owner_type": "agent", "owner_id": "agent", "operation": "reopen", "arguments": {}},
+        )
+    ]
+
+
+@pytest.mark.parametrize("kind", ["missing", "empty_key", "empty_file", "file", "key"])
+def test_mcp_token_configuration(monkeypatch, tmp_path, kind):
+    from protea.mcp import server
+
+    monkeypatch.setattr(server, "store", None)
+    monkeypatch.setenv("PROTEIN_BASE_URL", "http://localhost:1234")
+    monkeypatch.setenv("PROTEIN_SCOPE", "project")
+    monkeypatch.delenv("PROTEA_API_KEY", raising=False)
+    monkeypatch.delenv("PROTEA_TOKEN_FILE", raising=False)
+    if kind == "empty_key":
+        monkeypatch.setenv("PROTEA_API_KEY", "")
+    if kind in {"empty_file", "file"}:
+        path = tmp_path / "token"
+        path.write_text("  secret\n" if kind == "file" else "  ")
+        monkeypatch.setenv("PROTEA_TOKEN_FILE", str(path))
+    if kind == "key":
+        monkeypatch.setenv("PROTEA_API_KEY", "secret")
+    if kind in {"key", "file"}:
+        assert server.init_store().token == "secret"
+    else:
+        with pytest.raises(RuntimeError, match="PROTEA_API_KEY or PROTEA_TOKEN_FILE"):
+            server.init_store()
+
+
+def test_trajectory_inline_limit_is_enforced():
+    from protea.memory.trajectory import small
+    from protea.utils.constants import TRAJECTORY_SMALL_PAYLOAD_MAX_BYTES as limit
+
+    assert small("x" * (limit - 2), "value") == "x" * (limit - 2)
+    with pytest.raises(ValueError, match="exceeds"):
+        small("x" * (limit - 1), "value")

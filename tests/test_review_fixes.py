@@ -10,14 +10,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from protein_memory.memory import mv2_dream
-from protein_memory.memory.trajectory import molecule
-from protein_memory.memory.watchdog import StallWatchdog, run_with_watchdog
-from protein_memory.retrieval import foldseek
-from protein_memory.retrieval.structure_io import read_protein_structure
-from protein_memory.server import LocalService
-from protein_memory.storage.serialization import write_json
-from tests.test_local_mv2 import Fixture
+from protea.memory import mv2_dream
+from protea.memory.trajectory import molecule
+from protea.memory.watchdog import StallWatchdog, run_with_watchdog
+from protea.retrieval import foldseek
+from protea.retrieval.structure_io import read_protein_structure
+from protea.server import LocalService
+from protea.storage.serialization import write_json
+from tests.backend_fixtures import Fixture
 from tests.test_mv2_dream import rpc, tree
 
 
@@ -31,7 +31,7 @@ def test_reopen_rebinds_all_memory_writers(tmp_path):
 
 
 def test_atomic_receipt_fsync_failure_preserves_previous_value(tmp_path, monkeypatch):
-    from protein_memory.storage import serialization as durable_json
+    from protea.storage import serialization as durable_json
 
     path = tmp_path / "receipt.json"
     write_json(path, {"status": "running"})
@@ -184,7 +184,7 @@ def test_unversioned_receipt_is_rejected_without_an_upgrade_path(tmp_path):
 
 
 def test_worker_saves_paid_result_before_agent_cleanup(tmp_path, monkeypatch):
-    from protein_memory.integrations import harness
+    from protea.integrations import harness
 
     config = SimpleNamespace(
         plugins=SimpleNamespace(config={"protea": {}}), memory=SimpleNamespace(user_id="u", agent_id="a")

@@ -1,4 +1,4 @@
-# Protein Memory 实施方案收益分析
+# Protea 实施方案收益分析
 
 ## 🎯 核心问题
 
@@ -13,7 +13,7 @@
 
 ```
 架构：
-  ProteinMemory (Python 包装层)
+  ProteaMemory (Python 包装层)
     ├─ Memvid.mv2 (文本 + 向量检索)
     ├─ Foldseek CLI (结构检索)
     └─ BLAST/k-mer (序列检索)
@@ -199,7 +199,7 @@ similar = memory.search_by_sequence("EVQLV...", top_k=10)
 ### 架构
 
 ```
-protein_memory/
+protea/
 ├─ core/
 │  ├─ storage.py           # Memvid 包装
 │  ├─ sequence_search.py   # k-mer 序列检索
@@ -233,7 +233,7 @@ project_memory/
 ### 核心接口
 
 ```python
-class ProteinMemory:
+class ProteaMemory:
     """轻量级蛋白质记忆系统"""
     
     def __init__(self, root_path: Path):
@@ -299,7 +299,7 @@ class ProteinMemory:
 
 ```
 Day 1-2: 核心架构
-  - ProteinMemory 类
+  - ProteaMemory 类
   - Memvid 包装
   - Foldseek 包装
 

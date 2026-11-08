@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests.backend_fixtures import make_backend
+from tests.test_structure_io import write_cif
 
 try:
     from opendde_harness.plugin.protein_design.core.contracts import Candidate
@@ -33,11 +34,11 @@ def ingest(tmp_path, monkeypatch, parent, children):
         if hasattr(runtime, "evaluation_protocol_id"):
             monkeypatch.setattr(runtime, "evaluation_protocol_id", lambda cfg: "fixture")
         else:
-            import protein_memory.integrations.harness as h_mod
+            import protea.integrations.harness as h_mod
 
             monkeypatch.setattr(h_mod, "protocol_id", lambda cfg: "fixture")
     except ModuleNotFoundError:
-        import protein_memory.integrations.harness as h_mod
+        import protea.integrations.harness as h_mod
 
         monkeypatch.setattr(h_mod, "protocol_id", lambda cfg: "fixture")
     b, _, _ = make_backend(tmp_path)
@@ -149,3 +150,69 @@ def test_mutation_positions_and_from_are_derived_not_trusted(tmp_path, monkeypat
     with pytest.raises(ValueError, match="verified parent sequence"):
         run(fixture["parent"], [orphan])
     assert saved == before
+
+
+def _structure_case(tmp_path):
+    """One recorded observation plus the manifest that binds it into a case."""
+    from protea import ProteaMemory
+    from tests.backend_fixtures import Fixture
+
+    cif = tmp_path / "complex.cif"
+    write_cif(cif, [dict(auth_asym_id="A", label_asym_id="A", auth_seq_id="1")])
+    memory = ProteaMemory(tmp_path / "memory", embedder=Fixture(), artifact_roots=[tmp_path])
+    observed = memory.record_observation(
+        dict(id="obs-1", structure_path=str(cif), chain_roles={"A": "target"}, sequence="A")
+    )
+
+    def supplied(observation_id=observed):
+        return [
+            dict(
+                source_tool_call_id="call-1",
+                manifest=dict(
+                    schema="protein-artifacts-v1",
+                    target="T",
+                    protocol="p",
+                    conditions={},
+                    candidates=[
+                        dict(
+                            candidate_id="c1",
+                            structure_path=str(cif),
+                            chain_roles={"A": "target"},
+                            source_observation_id=observation_id,
+                        )
+                    ],
+                ),
+            )
+        ]
+
+    return memory, cif, supplied
+
+
+def test_structure_rewritten_after_the_observation_is_rejected(tmp_path):
+    from protea.memory.protein_case import snapshot
+
+    memory, cif, supplied = _structure_case(tmp_path)
+    try:
+        assert snapshot(memory, supplied(), target="T", protocol="p") is not None
+        write_cif(
+            cif,
+            [
+                dict(auth_asym_id="A", label_asym_id="A", auth_seq_id="1"),
+                dict(auth_asym_id="A", label_asym_id="A", auth_seq_id="2"),
+            ],
+        )
+        with pytest.raises(ValueError, match="changed since the observation"):
+            snapshot(memory, supplied(), target="T", protocol="p")
+    finally:
+        memory.close()
+
+
+def test_missing_source_observation_is_rejected(tmp_path):
+    from protea.memory.protein_case import snapshot
+
+    memory, _, supplied = _structure_case(tmp_path)
+    try:
+        with pytest.raises(ValueError, match="no longer exists"):
+            snapshot(memory, supplied(observation_id="obs-missing"), target="T", protocol="p")
+    finally:
+        memory.close()

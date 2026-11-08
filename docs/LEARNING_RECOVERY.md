@@ -8,8 +8,8 @@ Use them only after diagnosing the failure and stopping the relevant worker. The
 On the local authenticated service (with PROTEA_* identity/token environment configured):
 
 ```sh
-python -m protein_memory.client dream_abandon --json '{"job_id":"JOB_ID","reason":"Diagnosis and reason for abandoning this job"}'
-python -m protein_memory.client trajectory_tick --json '{}'
+python -m protea.client dream_abandon --json '{"job_id":"JOB_ID","reason":"Diagnosis and reason for abandoning this job"}'
+python -m protea.client trajectory_tick --json '{}'
 ```
 
 Only terminal failed/interrupted results can be acknowledged. For a crashed worker, dream_recover first records interrupted only after confirming the claimed worker is gone. Original job/result frames remain immutable. Repeating the same acknowledgement is idempotent; changing its reason is rejected. Acknowledged evidence still advances the watermark, so tick requires subsequent evidence (or an unsubmitted final trajectory); it does not rerun the old job. dream_status includes the acknowledgement.
@@ -53,8 +53,8 @@ one open job means the outcome of that batch is unknown.
 Inspect, then acknowledge the exact job:
 
 ```bash
-python -m protein_memory.client memory_jobs --json '{}'
-python -m protein_memory.client memory_fail --json \
+python -m protea.client memory_jobs --json '{}'
+python -m protea.client memory_fail --json \
   '{"job_id":"ingest-<32 hex>","error":{"type":"OperatorAbandon","message":"host died; batch never committed"}}'
 ```
 

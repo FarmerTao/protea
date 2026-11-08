@@ -1,13 +1,13 @@
-# Protein Memory - 项目结构
+# Protea - 项目结构
 
 ## 📁 完整目录结构
 
 ```
-protein_memory/
+protea/
 ├── src/
-│   └── protein_memory/
+│   └── protea/
 │       ├── __init__.py                      # 包初始化
-│       ├── protein_memory.py                # 主类（600+ 行）
+│       ├── protea.py                # 主类（600+ 行）
 │       ├── mmseqs2_wrapper.py               # MMseqs2 包装（400+ 行）
 │       ├── foldseek_wrapper.py              # Foldseek 包装（400+ 行）
 │       ├── evidence_graph.py                # 证据图（500+ 行）
@@ -23,7 +23,7 @@ protein_memory/
 │           └── applicability_validator.py   # 适用性验证（350+ 行）
 │
 ├── tests/
-│   └── test_protein_memory.py               # 单元测试（300+ 行）
+│   └── test_protea.py               # 单元测试（300+ 行）
 │
 ├── examples/
 │   └── basic_usage.py                       # 使用示例（150+ 行）
@@ -32,10 +32,10 @@ protein_memory/
 │   ├── CHAIN_OF_EVIDENCE_DESIGN.md
 │   ├── FORK_MEMVID_PLAN.md
 │   ├── IMPLEMENTATION_DECISION.md
-│   ├── PROTEIN_MEMORY_RAG_DESIGN.md
-│   ├── PROTEIN_MEMORY_DETAILED_PLAN.md
-│   ├── PROTEIN_MEMORY_UNIVERSAL_DESIGN.md
-│   ├── PROTEIN_MEMORY_FINAL_PLAN.md
+│   ├── PROTEA_RAG_DESIGN.md
+│   ├── PROTEA_DETAILED_PLAN.md
+│   ├── PROTEA_UNIVERSAL_DESIGN.md
+│   ├── PROTEA_FINAL_PLAN.md
 │   ├── SEARCH_MODE_EXTENSION.md
 │   ├── PHASE2_USAGE_GUIDE.md
 │   ├── LAYA_DREAM_SCHEDULER.md
@@ -53,7 +53,7 @@ protein_memory/
 ## 📊 代码统计
 
 ### 核心代码
-- **protein_memory.py**: ~600 行（主类）
+- **protea.py**: ~600 行（主类）
 - **mmseqs2_wrapper.py**: ~400 行（序列搜索）
 - **foldseek_wrapper.py**: ~400 行（结构搜索）
 - **evidence_graph.py**: ~500 行（证据图）
@@ -65,7 +65,7 @@ protein_memory/
 - **migrate_evidence_schema.py**: ~200 行
 
 ### 测试和示例
-- **test_protein_memory.py**: ~300 行
+- **test_protea.py**: ~300 行
 - **basic_usage.py**: ~150 行
 
 ### 总计
@@ -76,7 +76,7 @@ protein_memory/
 
 ## 🎯 模块职责
 
-### protein_memory.py
+### protea.py
 统一接口，协调所有组件：
 - 初始化各个子系统
 - 添加案例
@@ -116,7 +116,7 @@ protein_memory/
 ## 🔗 依赖关系
 
 ```
-ProteinMemory
+ProteaMemory
     ├─── Memvid (外部)
     ├─── MMseqs2Wrapper
     │       └─── MMseqs2 (外部工具)
@@ -160,10 +160,10 @@ my_memory/
 
 ## 🧩 接口设计
 
-### 主接口（ProteinMemory）
+### 主接口（ProteaMemory）
 ```python
 # 初始化
-mem = ProteinMemory(root_path)
+mem = ProteaMemory(root_path)
 
 # 添加
 mem.add_case(case_dict) -> str
@@ -211,7 +211,7 @@ graph.find_paths(start_id, end_id) -> List[List[str]]
 包装外部工具（MMseqs2, Foldseek），提供统一接口。
 
 ### 2. Facade Pattern
-ProteinMemory 作为外观，隐藏子系统复杂性。
+ProteaMemory 作为外观，隐藏子系统复杂性。
 
 ### 3. Strategy Pattern
 不同的搜索策略（文本、序列、结构、多模态）。

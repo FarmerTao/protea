@@ -46,7 +46,7 @@ Agent (LLM)
 ## 三、可运行示例
 
 ```python
-from protein_memory import MemoryStore
+from protea import MemoryStore
 
 store = MemoryStore("storage/example.sqlite3", scope="example", base_url="http://127.0.0.1:18792")
 

@@ -4,15 +4,15 @@ from types import SimpleNamespace
 
 import pytest
 
-from protein_memory import ProteinMemory
-from protein_memory.retrieval.candidates import CandidateView
-from protein_memory.retrieval.interface_clustering import parse_clusters
-from tests.test_local_mv2 import Fixture
+from protea import ProteaMemory
+from protea.retrieval.candidates import CandidateView
+from protea.retrieval.interface_clustering import parse_clusters
+from tests.backend_fixtures import Fixture
 
 
 @pytest.fixture
 def memory(tmp_path):
-    with ProteinMemory(tmp_path / "archive", embedder=Fixture(), artifact_roots=[tmp_path]) as store:
+    with ProteaMemory(tmp_path / "archive", embedder=Fixture(), artifact_roots=[tmp_path]) as store:
         rows = []
         for i, distance in enumerate([3.0, 10.0, 3.0]):
             path = tmp_path / f"{i}.pdb"
@@ -48,7 +48,7 @@ def test_command_uses_full_archived_complex_and_preserves_native_receipt(memory,
     # Reload retrieves the actual function, overriding only the fixture's helper stub.
     import importlib
 
-    mod = importlib.reload(importlib.import_module("protein_memory.retrieval.interface_clustering"))
+    mod = importlib.reload(importlib.import_module("protea.retrieval.interface_clustering"))
     binary = tmp_path / "foldseek"
     binary.write_text("fixture binary")
     memory.foldseek_bin = str(binary)
@@ -85,7 +85,7 @@ def test_failed_version_probe_creates_no_run_copies(memory, monkeypatch, tmp_pat
     import importlib
     import subprocess
 
-    mod = importlib.reload(importlib.import_module("protein_memory.retrieval.interface_clustering"))
+    mod = importlib.reload(importlib.import_module("protea.retrieval.interface_clustering"))
     binary = tmp_path / "bad-foldseek"
     binary.write_text("broken")
     monkeypatch.setattr(mod.shutil, "which", lambda _: str(binary))

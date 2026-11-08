@@ -2,20 +2,10 @@ import json
 
 import pytest
 
-from protein_memory import ProteinMemory
-from protein_memory.retrieval.candidates import CandidateView
-from protein_memory.storage.mv2 import MV2Archive
-
-
-class Fixture:
-    model_name = "fixture-not-semantic"
-    dimension = 3
-
-    def embed_documents(self, texts):
-        return [[1.0, 0.0, 0.0] for t in texts]
-
-    def embed_query(self, text):
-        return [1.0, 0.0, 0.0]
+from protea import ProteaMemory
+from protea.retrieval.candidates import CandidateView
+from protea.storage.mv2 import MV2Archive
+from tests.backend_fixtures import Fixture
 
 
 def test_roundtrip_attachment_markdown_and_reopen(tmp_path):
@@ -28,12 +18,12 @@ def test_roundtrip_attachment_markdown_and_reopen(tmp_path):
         structure_path=str(artifact),
         markdown="# Exact\r\nUser text\n",
     )
-    with ProteinMemory(tmp_path / "memory", embedder=Fixture(), artifact_roots=[tmp_path]) as mem:
+    with ProteaMemory(tmp_path / "memory", embedder=Fixture(), artifact_roots=[tmp_path]) as mem:
         mem.record_observation(case)
         assert mem.observation("case-1")["description"] == case["description"]
         assert mem._materialize(mem.observation("case-1"), str(artifact)).read_bytes() == raw
     artifact.unlink()
-    with ProteinMemory(tmp_path / "memory", embedder=Fixture()) as mem:
+    with ProteaMemory(tmp_path / "memory", embedder=Fixture()) as mem:
         row = mem.observation("case-1")
         assert row["markdown"] == case["markdown"]
         assert mem._materialize(row, str(artifact)).read_bytes() == raw
@@ -64,8 +54,8 @@ def test_archive_grows_past_old_50mb_tier(tmp_path):
 def test_owner_isolation_and_drafts(tmp_path):
     archive = MV2Archive(tmp_path, embedder=Fixture())
     try:
-        user = ProteinMemory(tmp_path, archive=archive, owner_type="user", owner_id="tao")
-        agent = ProteinMemory(tmp_path, archive=archive, owner_type="agent", owner_id="agent")
+        user = ProteaMemory(tmp_path, archive=archive, owner_type="user", owner_id="tao")
+        agent = ProteaMemory(tmp_path, archive=archive, owner_type="agent", owner_id="agent")
         user.record_observation(dict(id="same", content="private user text"))
         agent.record_observation(dict(id="same", content="agent evidence"))
         assert user.observation("same")["content"] == "private user text"
@@ -81,19 +71,19 @@ def test_owner_isolation_and_drafts(tmp_path):
 
 
 def test_immutable_retry_and_single_writer(tmp_path):
-    with ProteinMemory(tmp_path, embedder=Fixture()) as mem:
+    with ProteaMemory(tmp_path, embedder=Fixture()) as mem:
         mem.record_observation(dict(id="x", content="first"))
         mem.record_observation(dict(id="x", content="first"))
         assert mem.stats()["observation_count"] == 1
         with pytest.raises(ValueError, match="Immutable"):
             mem.record_observation(dict(id="x", content="changed"))
         with pytest.raises(BlockingIOError):
-            ProteinMemory(tmp_path, embedder=Fixture())
+            ProteaMemory(tmp_path, embedder=Fixture())
         assert mem.observation("x")["content"] == "first"
 
 
 def test_commit_failure_blocks_new_writes(tmp_path, monkeypatch):
-    with ProteinMemory(tmp_path, embedder=Fixture()) as mem:
+    with ProteaMemory(tmp_path, embedder=Fixture()) as mem:
 
         def broken():
             raise RuntimeError("fsync failed")
@@ -106,12 +96,12 @@ def test_commit_failure_blocks_new_writes(tmp_path, monkeypatch):
 
 
 def test_model_mismatch(tmp_path):
-    with ProteinMemory(tmp_path, embedder=Fixture()) as mem:
+    with ProteaMemory(tmp_path, embedder=Fixture()) as mem:
         mem.record_observation(dict(id="x", content="hello"))
     other = Fixture()
     other.model_name = "different-space"
     with pytest.raises(ValueError, match="identity"):
-        ProteinMemory(tmp_path, embedder=other)
+        ProteaMemory(tmp_path, embedder=other)
 
 
 def test_rrf_channels_have_equal_ranks():
@@ -129,7 +119,7 @@ def test_no_api_keys_or_network_for_archive(tmp_path, monkeypatch):
         "connect",
         lambda *a: (_ for _ in ()).throw(AssertionError("network forbidden")),
     )
-    with ProteinMemory(tmp_path, embedder=Fixture()) as mem:
+    with ProteaMemory(tmp_path, embedder=Fixture()) as mem:
         mem.record_observation(dict(id="offline", content="offline test"))
         assert mem.observation("offline")["content"] == "offline test"
 
@@ -139,7 +129,7 @@ def test_http_auth_scope_and_service_roundtrip(tmp_path):
     import urllib.error
     import urllib.request
 
-    from protein_memory.server import LocalService, http_server
+    from protea.server import LocalService, http_server
 
     service = LocalService(tmp_path / "archive", project="p", user_id="u", agent_id="a", embedder=Fixture())
     server = http_server(service, "x" * 32, 0)
@@ -179,7 +169,7 @@ def test_http_auth_scope_and_service_roundtrip(tmp_path):
 
 
 def test_service_project_binding_is_durable(tmp_path):
-    from protein_memory.server import LocalService
+    from protea.server import LocalService
 
     service = LocalService(tmp_path, project="first", user_id="u", agent_id="a", embedder=Fixture())
     service.close()

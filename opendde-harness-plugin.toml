@@ -1,7 +1,7 @@
 [plugin]
-id = "protein-memory"
+id = "protea"
 version = "0.5.0"
-display_name = "Protein Memory"
+display_name = "Protea"
 description = "Cooperative memory system for protein design experiments"
 opendde_harness = ">=0.1"
 bundled = false
@@ -9,4 +9,4 @@ enabled_by_default = true
 
 [[plugin.contributes.memory_backends]]
 name = "protea"
-factory = "protein_memory.integrations.harness:make_backend"
+factory = "protea.integrations.harness:make_backend"

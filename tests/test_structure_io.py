@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from biotite.structure.io import pdbx
 
-from protein_memory.retrieval.structure_io import read_protein_structure
+from protea.retrieval.structure_io import read_protein_structure
 
 
 def write_cif(path, rows, *, reverse_columns=False):

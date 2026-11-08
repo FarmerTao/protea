@@ -5,8 +5,8 @@
 ## 已删除
 
 - `.aris/` — 历史实验笔记（H11/H18/H19），与当前开发无关
-- `src/protein_memory/workflows/h34/` — 已重构为 `discovery/` / `distillation/` / `protein/`
-- `src/protein_memory/README.md` — 与根 README 重复
+- `src/protea/workflows/h34/` — 已重构为 `discovery/` / `distillation/` / `protein/`
+- `src/protea/README.md` — 与根 README 重复
 - 冗余的记忆生命周期适配器（保留 Tool-Native 一套）：
   `harness.py.bak`、`enhanced_backend.py`、`lifecycle.py`、`harness_integration.py`、
   `harness_lifecycle_patch.py`、`lifecycle_guidance.py`
@@ -35,14 +35,14 @@
 
 ### 工作流包名
 
-`protein_memory.workflows.h34` → `discovery` / `distillation` / `protein`，
+`protea.workflows.h34` → `discovery` / `distillation` / `protein`，
 包内相对导入同步调整。
 
 ## 已解决
 
 ### 1. Schema 标识：已回退到 `h34-*-v1`
 
-此前一批改动把 schema 改成了 `protein-memory-*-v2`，但只改了一半（部分写入方升级、部分仍是
+此前一批改动把 schema 改成了 `protea-*-v2`，但只改了一半（部分写入方升级、部分仍是
 v1，读取方加了容错元组，`LEGACY_SCHEMAS` 声明后从未被引用），现已全部回退。
 
 **为什么回退而不是继续升级**：
@@ -64,7 +64,7 @@ python scripts/schema_inventory.py --root src
 
 ### 2. `docs/SOURCE_PROVENANCE.json`：已重建
 
-新结构 `protein-memory-source-provenance-v2`，区分两类内容：
+新结构 `protea-source-provenance-v2`，区分两类内容：
 
 - `current_workflow_sources` / `current_core_sources` / `selected_test_files`：
   对 git 跟踪的当前文件计算 SHA-256，是**当前检出可校验的回执**；

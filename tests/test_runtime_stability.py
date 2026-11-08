@@ -12,9 +12,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from protein_memory.client import ProteaClient, RPCError
-from protein_memory.errors import StaleObservations
-from protein_memory.retrieval import foldseek
+from protea.client import ProteaClient, RPCError
+from protea.errors import StaleObservations
+from protea.retrieval import foldseek
 from tests.test_operational_regressions import health, rpc, serve, service
 
 
@@ -79,7 +79,7 @@ def test_drain_timeout_leaves_archive_usable(tmp_path):
 
 
 def test_failed_reopen_is_closed_to_requests_but_retryable(tmp_path, monkeypatch):
-    import protein_memory.server as module
+    import protea.server as module
 
     s = service(tmp_path)
     original = module.MV2Archive
@@ -131,7 +131,7 @@ def test_module_cli_reaches_real_http_rpc(tmp_path):
     )
     try:
         result = subprocess.run(
-            [sys.executable, "-m", "protein_memory.client", "status", "--json", "{}"],
+            [sys.executable, "-m", "protea.client", "status", "--json", "{}"],
             env=env,
             capture_output=True,
             text=True,

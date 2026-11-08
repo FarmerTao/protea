@@ -378,7 +378,7 @@ class EndpointRotor:
 
 ## 集成到记忆系统
 
-### Protein Memory + EverOS 的方案
+### Protea + EverOS 的方案
 
 ```python
 # 1. EverOS 内部使用 LiteLLM
@@ -397,7 +397,7 @@ class EverOSClient:
         )
         return response.json()
 
-# 2. Protein Memory 只需配置 EverOS 地址
+# 2. Protea 只需配置 EverOS 地址
 store = EverOSMemory(
     path="protein-evidence.sqlite3",
     scope="project_001",
@@ -417,7 +417,7 @@ llm:
 ```
 
 **优势**：
-- ✅ Protein Memory 无需关心模型细节
+- ✅ Protea 无需关心模型细节
 - ✅ EverOS 统一管理模型配置
 - ✅ 切换模型不影响客户端代码
 
@@ -474,7 +474,7 @@ response = provider.complete(messages=[...])
 ### 三层架构
 
 ```
-应用层（Protein Memory / Harness）
+应用层（Protea / Harness）
     ↓
 抽象层（Provider Registry + LiteLLM）
     ↓

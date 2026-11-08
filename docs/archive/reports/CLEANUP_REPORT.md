@@ -1,4 +1,4 @@
-# Protein Memory - EverOS 依赖清理报告
+# Protea - EverOS 依赖清理报告
 
 ## ✅ 清理完成
 
@@ -44,9 +44,9 @@
 ## ✅ 保留的核心文件（无 EverOS 依赖）
 
 ```
-src/protein_memory/
+src/protea/
 ├── __init__.py                      ✅ 
-├── protein_memory.py                ✅ (主类)
+├── protea.py                ✅ (主类)
 ├── mmseqs2_wrapper.py               ✅ (MMseqs2)
 ├── foldseek_wrapper.py              ✅ (Foldseek)
 ├── evidence_graph.py                ✅ (证据图)
@@ -69,7 +69,7 @@ src/protein_memory/
 这些目录有 EverOS 依赖，但新代码不使用它们：
 
 ```
-src/protein_memory/
+src/protea/
 ├── memory/          ⚠️ 有依赖，但新代码不用
 ├── judging/         ⚠️ 未检查
 ├── mcp/             ⚠️ 未检查
@@ -78,7 +78,7 @@ src/protein_memory/
 
 **建议**：如果确定不需要旧功能，可以删除这些目录：
 ```bash
-cd src/protein_memory
+cd src/protea
 rm -rf memory/ judging/ mcp/ retrieval/
 ```
 
@@ -108,13 +108,13 @@ Foldseek         # 结构搜索
 ```bash
 # 检查是否还有 EverOS 引用（在核心文件中）
 grep -r "everos\|EverOS" \
-  src/protein_memory/protein_memory.py \
-  src/protein_memory/mmseqs2_wrapper.py \
-  src/protein_memory/foldseek_wrapper.py \
-  src/protein_memory/evidence_graph.py \
-  src/protein_memory/storage/evidence_reference.py \
-  src/protein_memory/storage/skill_with_evidence.py \
-  src/protein_memory/validation/applicability_validator.py
+  src/protea/core.py \
+  src/protea/mmseqs2_wrapper.py \
+  src/protea/foldseek_wrapper.py \
+  src/protea/evidence_graph.py \
+  src/protea/storage/evidence_reference.py \
+  src/protea/storage/skill_with_evidence.py \
+  src/protea/validation/applicability_validator.py
 
 # 应该返回空（无结果）
 ```
@@ -125,10 +125,10 @@ grep -r "everos\|EverOS" \
 
 ```python
 # 应该可以正常导入，无 EverOS 依赖
-from protein_memory import ProteinMemory
+from protea import ProteaMemory
 from pathlib import Path
 
-mem = ProteinMemory(Path("./test_memory"))
+mem = ProteaMemory(Path("./test_memory"))
 print("✅ 导入成功，无 EverOS 依赖")
 ```
 
@@ -176,7 +176,7 @@ print("✅ 导入成功，无 EverOS 依赖")
 
 ## 🚀 下一步
 
-Protein Memory 现在是一个独立的、无 EverOS 依赖的系统：
+Protea 现在是一个独立的、无 EverOS 依赖的系统：
 
 1. **安装依赖**
    ```bash
@@ -186,8 +186,8 @@ Protein Memory 现在是一个独立的、无 EverOS 依赖的系统：
 
 2. **使用**
    ```python
-   from protein_memory import ProteinMemory
-   mem = ProteinMemory("./my_memory")
+   from protea import ProteaMemory
+   mem = ProteaMemory("./my_memory")
    ```
 
 3. **部署**
@@ -201,6 +201,6 @@ Protein Memory 现在是一个独立的、无 EverOS 依赖的系统：
 
 **目标**: 保留 Memvid，移除 EverOS 依赖
 **状态**: ✅ 完成
-**结果**: 干净、独立、可移植的 Protein Memory 系统
+**结果**: 干净、独立、可移植的 Protea 系统
 
 🎉 清理成功！

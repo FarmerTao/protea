@@ -17,7 +17,7 @@ Sleep Phase
   └─ Parameter Integration
 ```
 
-### 你的 Protein Memory Dream
+### 你的 Protea Dream
 ```
 Case Collection (Wake)
   ↓ 案例积累 (short-term)

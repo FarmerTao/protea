@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from protein_memory.memory.watchdog import StallTimeoutError, run_with_watchdog
+from protea.memory.watchdog import StallTimeoutError, run_with_watchdog
 
 
 def test_async_deadline_captures_live_stack_and_cancels_without_retry(tmp_path):

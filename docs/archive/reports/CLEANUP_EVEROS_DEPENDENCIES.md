@@ -1,4 +1,4 @@
-# Protein Memory - 文件清理指南
+# Protea - 文件清理指南
 
 ## 🎯 目标：保留新实现，移除 EverOS 依赖的旧代码
 
@@ -8,9 +8,9 @@
 
 ### 核心模块
 ```
-src/protein_memory/
+src/protea/
 ├── __init__.py                      ✅ 保留（已更新）
-├── protein_memory.py                ✅ 保留（新实现，主类）
+├── protea.py                ✅ 保留（新实现，主类）
 ├── mmseqs2_wrapper.py               ✅ 保留（新实现）
 ├── foldseek_wrapper.py              ✅ 保留（新实现）
 ├── evidence_graph.py                ✅ 保留（新实现）
@@ -32,7 +32,7 @@ src/protein_memory/
 
 ### 需要删除的文件
 ```
-src/protein_memory/
+src/protea/
 ├── __main__.py                      ❌ 删除（旧代码）
 ├── roles.py                         ❌ 删除（旧代码）
 ├── laya_server.py                   ❌ 删除（旧代码）
@@ -70,7 +70,7 @@ src/protein_memory/
 ### 方式 1：手动删除（推荐，安全）
 
 ```bash
-cd src/protein_memory
+cd src/protea
 
 # 删除旧文件
 rm -f __main__.py roles.py laya_server.py server.py
@@ -95,11 +95,11 @@ cd ..
 
 echo "🧹 清理 EverOS 依赖的旧代码..."
 
-cd src/protein_memory
+cd src/protea
 
 # 备份（安全起见）
 echo "📦 创建备份..."
-tar -czf ../../protein_memory_backup_$(date +%Y%m%d_%H%M%S).tar.gz .
+tar -czf ../../protea_backup_$(date +%Y%m%d_%H%M%S).tar.gz .
 
 # 删除旧文件
 echo "🗑️  删除旧文件..."
@@ -116,7 +116,7 @@ rm -f agent_case.py agent_catalog.py everos.py project.py project_files.py store
 cd ..
 
 echo "✅ 清理完成！"
-echo "📦 备份保存在: ../../protein_memory_backup_*.tar.gz"
+echo "📦 备份保存在: ../../protea_backup_*.tar.gz"
 ```
 
 ---
@@ -124,9 +124,9 @@ echo "📦 备份保存在: ../../protein_memory_backup_*.tar.gz"
 ## ✅ 清理后的干净结构
 
 ```
-src/protein_memory/
+src/protea/
 ├── __init__.py                      # 包入口
-├── protein_memory.py                # 主类
+├── protea.py                # 主类
 ├── mmseqs2_wrapper.py               # MMseqs2 包装
 ├── foldseek_wrapper.py              # Foldseek 包装
 ├── evidence_graph.py                # 证据图
@@ -150,7 +150,7 @@ src/protein_memory/
 
 ```bash
 # 检查所有 Python 文件
-find src/protein_memory -name "*.py" | xargs grep -l "everos\|EverOS"
+find src/protea -name "*.py" | xargs grep -l "everos\|EverOS"
 
 # 应该返回空（无结果）
 ```
@@ -181,26 +181,26 @@ Foldseek               # 结构搜索
 ### 1. 导入测试
 ```python
 # 应该可以正常导入
-from protein_memory import ProteinMemory
+from protea import ProteaMemory
 
 # 应该没有 EverOS 相关导入
-mem = ProteinMemory("./test_memory")
+mem = ProteaMemory("./test_memory")
 ```
 
 ### 2. 依赖检查
 ```bash
 # 检查 import
-python -c "from protein_memory import ProteinMemory; print('✅ 导入成功')"
+python -c "from protea import ProteaMemory; print('✅ 导入成功')"
 
 # 检查没有 everos
-grep -r "everos\|EverOS" src/protein_memory/ && echo "❌ 还有依赖" || echo "✅ 无依赖"
+grep -r "everos\|EverOS" src/protea/ && echo "❌ 还有依赖" || echo "✅ 无依赖"
 ```
 
 ---
 
 ## 🎯 总结
 
-清理后的 Protein Memory：
+清理后的 Protea：
 - ✅ 保留 Memvid（文本/向量搜索）
 - ✅ 保留 MMseqs2/Foldseek（序列/结构搜索）
 - ✅ 保留 Chain-of-Evidence（无 EverOS 依赖）

@@ -1,6 +1,6 @@
 """Read-only client example; configure the environment described in QUICKSTART.md."""
 
-from protein_memory import ProteaClient
+from protea import ProteaClient
 
 
 def main():

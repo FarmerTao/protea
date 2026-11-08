@@ -4,7 +4,7 @@ The MCP process is a **read/consult client** of the native Protea HTTP service.
 It opens no local database, owns no index, and cannot write experimental evidence.
 
 ```
-Harness ──HTTP──► protein_memory service ◄──HTTP/stdio── MCP process ◄── external agent
+Harness ──HTTP──► protea service ◄──HTTP/stdio── MCP process ◄── external agent
 ```
 
 Both clients share the same service, storage and identity configuration.
@@ -12,9 +12,9 @@ Both clients share the same service, storage and identity configuration.
 ## Run
 
 ```sh
-python -m protein_memory.mcp.server                      # stdio (default)
-python -m protein_memory ... mcp                          # injected-store host (CLI)
-python -m protein_memory ... mcp --transport streamable-http --host 127.0.0.1 --port 18793
+python -m protea.mcp.server                      # stdio (default)
+python -m protea ... mcp                          # injected-store host (CLI)
+python -m protea ... mcp --transport streamable-http --host 127.0.0.1 --port 18793
 ```
 
 `streamable-http` exposes `POST /mcp` and `GET /health`. `stdio` remains the
@@ -30,7 +30,7 @@ Identity is bound by the process environment and is **never** a tool argument:
 | `PROTEIN_SCOPE` (or `PROTEIN_PROJECT_ID`) | yes | project partition |
 | `PROTEIN_APP_ID` | yes | application identity |
 | `PROTEIN_AGENT_ID` | yes | agent identity |
-| `PROTEIN_API_KEY` | no | bearer token |
+| `PROTEA_API_KEY` | no | bearer token |
 | `PROTEIN_TIMEOUT` | no | seconds, default 360 |
 | `PROTEIN_TARGETS` | no | comma-separated targets for resource listing |
 | `PROTEA_MCP_PROFILE` | no | `core`, `standard` (default) or `admin` |
@@ -41,7 +41,7 @@ partition.
 
 ## Tool profiles
 
-The contract lives in `src/protein_memory/mcp/spec.py`. Both MCP hosts build
+The contract lives in `src/protea/mcp/spec.py`. Both MCP hosts build
 their tools from it, so the two cannot drift.
 
 | Profile | Tools |
@@ -65,7 +65,7 @@ consultation receipt. Status/search/get/distillation reads are read-only.
   IDs, provenance and governance. Text mode rejects sequence/structure inputs;
   sequence mode requires `sequence`; structure mode requires `structure_path`.
   There is no text fallback for modality queries. Sequence mode uses the service's
-  MMseqs2 binary (`PROTEIN_MEMORY_MMSEQS`, default `mmseqs`); structure mode uses
+  MMseqs2 binary (`PROTEA_MMSEQS`, default `mmseqs`); structure mode uses
   Foldseek. No match is manufactured when binaries or required artifacts are
   unavailable; clustering records the reason and retrieval returns no biological
   match, never a silent embedding fallback. Supply `sequence_role` for role-matched
@@ -87,7 +87,7 @@ lessons need conditions/evaluation, skills need an exact protocol.
 
 ## Harness side
 
-The Harness adapter (`protein_memory.adapters.harness.HarnessBackend`) registers
+The Harness adapter (`protea.adapters.harness.HarnessBackend`) registers
 **no** `memory_*` tools. It exposes the five `MemoryBackend` methods
 (`start`, `stop`, `recall`, `store`, `feedback`) plus internal hooks
 (`recall_scoped`, `consult`, `observe`, `record_cycle`,
