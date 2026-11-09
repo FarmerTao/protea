@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "status": "draft_data_unbound",
+  "harnesses": [
+    "opendde",
+    "pi"
+  ],
+  "tasks": [
+    "local_engineering",
+    "cdr_redesign"
+  ],
+  "seeds": [
+    46,
+    47,
+    48
+  ],
+  "arms": [
+    "no_memory",
+    "summary",
+    "protea_full"
+  ],
+  "candidate_budget": 120,
+  "max_rounds": 30,
+  "max_candidates_per_round": 4,
+  "wall_seconds": 86400,
+  "shared_memory_token_cap": 4096,
+  "proposed_total_llm_calls": 400,
+  "proposed_total_llm_tokens": 2000000,
+  "retries": 0,
+  "acceptance": {
+    "pilot_closeout": false,
+    "target_data_and_license": false,
+    "initial_artifact_pairing": false,
+    "independent_evaluator": false,
+    "budget_proxy": false,
+    "memory_interventions": false,
+    "dream_exposure": false,
+    "pi_same_tool_contract": false,
+    "leakage_split": false,
+    "calibrated_thresholds": false,
+    "expert_review": false
+  }
+}

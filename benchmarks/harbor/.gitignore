@@ -1,0 +1,9 @@
+.venv/
+assets/
+**/private/
+**/node_modules/
+runtime/esmfold2/
+environments/pi/node/
+vendor/
+validation/**/state/
+__pycache__/

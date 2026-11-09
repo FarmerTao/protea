@@ -71,7 +71,7 @@ def test_malformed_complete_output_is_rejected_without_internal_retry():
 def test_case_preserves_citations_and_does_not_create_a_fake_trajectory():
     value = {
         k: dict(text="Observed failure remains uncertain.", evidence_ids=["failed-case"])
-        for k in ("problem", "actions", "outcomes", "applicability", "limitations")
+        for k in tuple(CaseSummary.model_fields)
     }
     p = Provider(value)
     result, receipt = extract(p, AgentCaseExtractor, CaseSummary, '{"facts":{"failed-case":{}}}')

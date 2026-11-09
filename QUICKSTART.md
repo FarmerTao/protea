@@ -26,8 +26,9 @@ export PROTEA_USER_ID=researcher
 uv run python examples/client_usage.py --target target-name --query 'Recorded failures'
 ```
 
-`PROTEA_*` binds the standalone Python client. `PROTEA_*` configures local
-embedding and native-tool execution; they are different boundaries.
+`PROTEA_URL`, `PROTEA_PROJECT`, `PROTEA_AGENT_ID`, `PROTEA_USER_ID` and the token
+configuration are shared by the Python SDK and MCP. Other PROTEA_* variables
+configure local embedding and native-tool execution.
 
 ## Extract experiences with the host provider
 
@@ -78,7 +79,8 @@ The plugin manifest is `opendde-harness-plugin.toml`; its backend factory remain
 `protea.integrations.harness:make_backend`. The host owns evaluator
 protocol identity and binds the active model to the backend.
 
-For MCP, use `uv run python -m protea.mcp.server --help`. The server binds
-identity from configuration and exposes read/consult tools, not extraction
-commit operations. See [architecture](docs/ARCHITECTURE.md#interfaces) for the
-public boundaries and [operations](docs/LEARNING_RECOVERY.md) for failed jobs.
+For MCP, use `uv run python -m protea.mcp.server --help`. The default interface
+provides user memory and agent experience operations, including writes and scoped
+forgetting. Writes require the private writer credential and extraction model
+configuration; `PROTEA_MCP_PROFILE=read_only` exposes only reads. See the
+[MCP interface](docs/MCP_INTERFACE.md) for the full contract and migration.

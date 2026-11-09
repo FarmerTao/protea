@@ -37,8 +37,10 @@ def test_reopen_drains_long_calls_and_rejects_new_admissions(tmp_path, monkeypat
 
     monkeypatch.setattr(old, "close", close)
     monkeypatch.setattr(s.memories["agent"], "rebuild_structure_view", work)
-    server, token = serve(s)
-    client = ProteaClient(f"http://127.0.0.1:{server.server_port}", token, "p", "a")
+    server, token = serve(s, writer_token="w" * 40)
+    writer_key = tmp_path / "writer-token"
+    writer_key.write_text("w" * 40)
+    client = ProteaClient(f"http://127.0.0.1:{server.server_port}", token, "p", "a", writer_token_file=str(writer_key))
     try:
         with ThreadPoolExecutor(3) as pool:
             active = pool.submit(client.call, "rebuild_structure_view")
@@ -156,7 +158,7 @@ def test_rpc_conflict_code_and_other_errors(tmp_path, monkeypatch):
         ]:
             monkeypatch.setattr(s, "_call", lambda payload: (_ for _ in ()).throw(exc))
             with pytest.raises(RPCError) as error:
-                client.call("publish_interface_summaries")
+                client.call("memory_search", query="fixture")
             assert (error.value.status, error.value.code) == (status, code)
     finally:
         server.shutdown()

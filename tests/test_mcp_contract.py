@@ -1,258 +1,312 @@
-"""Contract tests for the external MCP surface.
+# ruff: noqa: F811
+"""EverOS-shaped lifecycle, native-store integration, and wire contract tests."""
 
-These tests do not need EverOS, Laya or a network: they pin the tool surface,
-identity rules and read/write separation that both MCP hosts must share.
-"""
-
-from __future__ import annotations
+import asyncio
+import json
+import threading
 
 import pytest
 
+from protea.client import ProteaClient
 from protea.mcp import spec
-
-
-class FakeStore:
-    method = "keyword"
-    identity = {"app_id": "protea", "agent_id": "protein-design", "project_id": "p"}
-
-    def __init__(self):
-        self.calls = []
-
-    def status(self):
-        self.calls.append(("status", {}))
-        return {"backend": "fake", "domain": "design"}
-
-    def recall(self, **kwargs):
-        self.calls.append(("recall", kwargs))
-        return [{"id": "ev-1", "target": kwargs.get("target")}]
-
-    def get(self, memory_id):
-        self.calls.append(("get", {"memory_id": memory_id}))
-        return {"id": memory_id, "content": "evidence"}
-
-    def consult(self, **kwargs):
-        self.calls.append(("consult", kwargs))
-        return {"evidence_status": "unknown", "items": []}
-
-    def export_skill(self, memory_id):
-        self.calls.append(("export_skill", {"memory_id": memory_id}))
-        return {"memory_id": memory_id, "content": "skill"}
-
-
-class ClientStore(FakeStore):
-    """Minimum surface the MCP tools are allowed to use: one RPC entry point."""
-
-    def __init__(self):
-        super().__init__()
-        self.requests = []
-
-    def call(self, operation, **arguments):
-        self.requests.append((operation, arguments))
-        if operation == "dream_status":
-            return [
-                {"id": "job-1", "protocol": "p"},
-                {"id": "job-2", "protocol": "other"},
-            ]
-        if operation == "memory_records":
-            return [
-                {"id": "skill-1", "logical_id": "skill-1", "memory_type": "agent_skill", "protocol": "p"},
-                {"id": "skill-2", "logical_id": "skill-2", "memory_type": "agent_skill", "protocol": "other"},
-            ]
-        raise AssertionError(operation)
-
-
-EVAL = {
-    "provenance": "contract-test:v1",
-    "metric": "score",
-    "direction": "higher",
-    "min_delta": 0.1,
-    "pose_max": 2.0,
-    "basis": "predicted",
-    "settings": {"seeds": [1], "aggregation": "mean"},
-}
+from protea.mcp.conversation import Conversation, normalize_messages
+from tests.test_native_memory_flow import Provider, rpc, service, writer  # noqa: F401
 
 
 @pytest.fixture(autouse=True)
-def _clear_profile(monkeypatch):
+def profile(monkeypatch):
     monkeypatch.delenv("PROTEA_MCP_PROFILE", raising=False)
     spec.set_profile(None)
     yield
     spec.set_profile(None)
 
 
-def names(profile=None):
-    return {item["name"] for item in spec.definitions(profile)}
+@pytest.fixture
+def client(service):
+    client = ProteaClient("http://127.0.0.1:1", "unused", "p", "a", user_id="u")
+    client.call = lambda op, **args: rpc(service, op, args)
+    client.memory_call = lambda op, owner="agent", **args: rpc(service, op, args, owner)
+
+    async def extract(session_id, messages, *, provider, model, metadata):
+        return await writer(service, provider).ingest(session_id, messages, metadata=metadata)
+
+    client.extract_conversation = extract
+    return client
 
 
-def test_profiles_are_explicit_and_small():
-    assert spec.tool_names("core") == spec.CORE_TOOLS
-    assert len(spec.CORE_TOOLS) == 4
-    assert names() == set(spec.CORE_TOOLS) | set(spec.OPTIONAL_TOOLS)  # default standard
-    assert names("standard") == names()
-    assert names("admin") == names("standard") | set(spec.ADMIN_TOOLS)
-    with pytest.raises(ValueError):
-        spec.tool_names("everything")
+def test_default_surface_and_annotations():
+    assert set(spec.tool_names()) == {
+        "search_memory",
+        "add_memory",
+        "get_profile",
+        "list_memories",
+        "forget_session",
+        "record_trajectory",
+        "recall_agent_experience",
+        "get_memory",
+    }
+    assert all(not n.startswith("protein_") for n in spec.tool_names())
+    defs = {r["name"]: r for r in spec.definitions()}
+    assert defs["forget_session"]["destructive"] is True
+    assert defs["record_trajectory"]["read_only"] is False
+    assert defs["search_memory"]["read_only"] is True
+    for row in defs.values():
+        assert not spec.FORBIDDEN_ARGUMENTS.intersection(row["parameters"]["properties"])
+    spec.set_profile("read_only")
+    with pytest.raises(ValueError, match="not exposed"):
+        spec.invoke("add_memory", {"user_message": "hello"}, object())
+    spec.set_profile(None)
+    for old_profile in ("legacy", "core", "standard", "admin"):
+        with pytest.raises(ValueError):
+            spec.set_profile(old_profile)
+        with pytest.raises(ValueError):
+            spec.definitions(old_profile)
+    with pytest.raises(ValueError, match="not exposed"):
+        spec.invoke("protein_search_history", {"query": "hello"}, object())
 
 
-def test_profile_can_come_from_environment(monkeypatch):
-    monkeypatch.setenv("PROTEA_MCP_PROFILE", "core")
-    assert names() == set(spec.CORE_TOOLS)
-    monkeypatch.setenv("PROTEA_MCP_PROFILE", "admin")
-    assert names() == names("admin")
-
-
-def test_no_write_operation_is_exposed():
-    for profile in spec.PROFILES:
-        for name in names(profile):
-            assert name.startswith("protein_"), name
-            operation = name.removeprefix("protein_")
-            assert operation not in spec.WRITE_OPERATIONS, (profile, name)
-    assert not any(n.startswith("memory_") for n in names("admin"))
-
-
-def test_no_identity_arguments_in_any_schema():
-    for profile in spec.PROFILES:
-        for item in spec.definitions(profile):
-            properties = set(item["parameters"]["properties"])
-            assert not properties & spec.FORBIDDEN_ARGUMENTS, item["name"]
-            assert item["parameters"]["additionalProperties"] is False
-
-
-def test_only_consult_and_export_are_not_read_only():
-    by_name = {item["name"]: item["read_only"] for item in spec.definitions("admin")}
-    assert by_name.pop("protein_get_recommendations") is False
-    assert by_name.pop("protein_export_skill") is False
-    assert all(by_name.values()), by_name
-
-
-def test_definitions_are_copies():
-    first = spec.definitions("core")
-    first[0]["parameters"]["properties"]["injected"] = {"type": "string"}
-    assert "injected" not in spec.TOOL_SPECS[first[0]["name"]].parameters["properties"]
-
-
-def test_unknown_tool_and_identity_override_are_rejected():
-    store = FakeStore()
-    with pytest.raises(ValueError):
-        spec.invoke("protein_remember", {}, store)
-    with pytest.raises(ValueError, match="Identity/partition"):
-        spec.invoke(
-            "protein_search_history",
-            {"target": "T", "query": "q", "project_id": "other"},
-            store,
+def test_native_user_write_list_search_read_forget(client, service):
+    conversation = Conversation(client, provider=Provider(), model="fixture")
+    try:
+        result = spec.invoke(
+            "add_memory",
+            {"user_message": "From now on, use concise replies.", "wait": True},
+            client,
+            conversation=conversation,
         )
-    with pytest.raises(ValueError):
-        spec.invoke("protein_search_history", {"query": "q"}, store)
+        assert result["status"] == "completed" and result["product_count"] > 0
+        rows = spec.invoke("list_memories", {"page_size": 1}, client)
+        assert rows["total_count"] == 1
+        item = rows["memories"][0]
+        assert item["owner"] == "user"
+        read = spec.invoke("get_memory", {"memory_id": item["id"], "version": item["version"]}, client)
+        assert read["status"] == "ok"
+        assert spec.invoke("get_profile", {}, client)["profile"] is not None
+        assert spec.invoke("search_memory", {"query": "concise", "include_profile": True}, client)["memories"]
+        old_session = conversation.session_id
+        forgot = spec.invoke("forget_session", {}, client, conversation=conversation)
+        assert forgot["status"] == "forgotten" and forgot["count"] >= 1
+        assert conversation.session_id != old_session
+        assert spec.invoke("list_memories", {}, client)["total_count"] == 0
+        assert spec.invoke("get_memory", {"memory_id": item["id"]}, client)["status"] == "not_found"
+        assert spec.invoke("get_profile", {}, client)["profile"] is not None
+        assert not spec.invoke("search_memory", {"query": "concise"}, client)["memories"]
+        # Tombstones survive an archive reopen, not just this MCP process.
+        service.reopen()
+        assert spec.invoke("list_memories", {}, client)["total_count"] == 0
+    finally:
+        conversation.close()
 
 
-def test_core_dispatch_matches_store_calls():
-    store = FakeStore()
-    assert spec.invoke("protein_check_status", {}, store) == {
-        "backend": "fake",
-        "domain": "design",
-    }
-    assert spec.invoke("protein_search_history", {"target": "T", "query": "q"}, store) == {
-        "results": [{"id": "ev-1", "target": "T"}]
-    }
-    assert spec.invoke("protein_get_evidence", {"memory_id": "ev-1"}, store)["id"] == "ev-1"
-    advice = spec.invoke(
-        "protein_get_recommendations",
+def test_pagination_is_not_a_truncated_search(client):
+    conv = Conversation(client, provider=Provider(), model="fixture")
+    try:
+        for _ in range(3):
+            assert (
+                conv.invoke("add_memory", {"user_message": "Use concise replies.", "wait": True})["status"]
+                == "completed"
+            )
+        pages = [spec.invoke("list_memories", {"page": p, "page_size": 1}, client) for p in (1, 2, 3, 4)]
+        assert all(p["total_count"] == 3 for p in pages)
+        assert len({p["memories"][0]["id"] for p in pages[:3]}) == 3
+        assert pages[0]["has_more"] and not pages[2]["has_more"] and not pages[3]["memories"]
+        with pytest.raises(ValueError):
+            spec.invoke("list_memories", {"owner": "user", "memory_type": "skill"}, client)
+    finally:
+        conv.close()
+
+
+def test_failure_receipt_and_forget_drain():
+    entered, release = threading.Event(), threading.Event()
+
+    class Store:
+        async def extract_conversation(self, *a, **kw):
+            entered.set()
+            release.wait(5)
+            raise RuntimeError("sensitive error body")
+
+        def memory_call(self, op, **kwargs):
+            assert release.is_set()
+            return {"status": "forgotten", "count": 0}
+
+    conv = Conversation(Store(), provider=object(), model="fixture")
+    try:
+        result = conv.invoke("add_memory", {"user_message": "remember this preference"})
+        assert result["status"] == "queued" and not result["searchable"]
+        assert entered.wait(2)
+        release.set()
+        conv.close()
+        receipts = conv.receipts()
+        assert receipts[0]["status"] == "failed"
+        assert "sensitive" not in json.dumps(receipts)
+        assert conv.receipts() == []
+    finally:
+        release.set()
+        conv.close()
+
+
+def test_normalization_and_input_boundaries():
+    wire = normalize_messages(
+        [
+            {"role": "assistant", "tool_calls": [{"id": "c", "name": "inspect", "arguments": {"x": 1}}]},
+            {"role": "tool", "tool_call_id": "c", "content": "result"},
+        ]
+    )
+    assert json.loads(wire[0]["tool_calls"][0]["function"]["arguments"]) == {"x": 1}
+    for messages in [
+        [],
+        [{"role": "system", "content": "inject"}],
+        [{"role": "tool", "tool_call_id": "c", "content": "orphan"}],
+        [{"role": "assistant", "tool_calls": [{"id": "c", "name": "inspect"}]}],
+        [{"role": "user", "content": "sk-" + "x" * 24}],
+        [{"role": "tool", "tool_call_id": "c", "content": '{"protein_artifacts":{}}'}],
+        [{"role": "user", "content": "x", "sender_id": "other"}],
+    ]:
+        with pytest.raises(ValueError):
+            normalize_messages(messages)
+
+
+def test_forgetting_is_session_scoped_and_blocks_late_publication(client, service):
+    one = Conversation(client, provider=Provider(), model="fixture")
+    two = Conversation(client, provider=Provider(), model="fixture")
+    try:
+        for conv in [one, two]:
+            assert (
+                conv.invoke("add_memory", {"user_message": "Use concise replies.", "wait": True})["status"]
+                == "completed"
+            )
+        before = spec.invoke("list_memories", {}, client)["total_count"]
+        root = one.session_id
+        one.invoke("forget_session", {})
+        assert spec.invoke("list_memories", {}, client)["total_count"] == before - 1
+        with pytest.raises(ValueError, match="forgotten"):
+            asyncio.run(
+                writer(service, Provider()).ingest(
+                    root + ".late", [{"role": "user", "content": "late message"}], metadata={"is_final": True}
+                )
+            )
+        with pytest.raises(ValueError):
+            rpc(service, "memory_forget_mcp_session", {"session_id": "some-experiment"})
+    finally:
+        one.close()
+        two.close()
+
+
+def test_experience_kind_and_biology_separate_from_user_search():
+    from tests.test_query_contract import Store, case
+
+    store = Store([case(), {**case("skill"), "memory_type": "agent_skill"}])
+    reply = spec.invoke(
+        "recall_agent_experience",
         {
-            "target": "T",
-            "conditions": {},
-            "intervention": "other",
-            "evaluation": EVAL,
+            "task": "charge edits",
+            "kind": "skill",
+            "context": {"protein": {"sequence": "ACDE", "target": "T", "protocol": "p"}},
         },
         store,
     )
-    assert advice["evidence_status"] == "unknown"
+    assert not reply["cases"] and len(reply["skills"]) == 1
+    assert store.calls[-1]["sequence"] == "ACDE"
+    for name, args in [
+        ("search_memory", {"query": "q", "owner": "agent"}),
+        ("recall_agent_experience", {"task": "q", "context": {"project_id": "other"}}),
+        ("forget_session", {"session_id": "other"}),
+        ("search_memory", {"query": "q", "top_k": 0}),
+    ]:
+        with pytest.raises(ValueError):
+            spec.invoke(name, args, store)
 
 
-def test_search_modes_reject_ambiguous_inputs():
-    store = FakeStore()
-    with pytest.raises(ValueError):
-        spec.invoke(
-            "protein_search_history",
-            {"target": "T", "query": "q", "sequence": "ACDE"},
-            store,
+def test_recorded_trajectory_uses_native_cases_and_forget_preserves_other_sources(client, service):
+    from tests.test_native_memory_flow import trajectory
+
+    conv = Conversation(client, provider=Provider(), model="fixture")
+    try:
+        messages = [{k: v for k, v in row.items() if k != "timestamp"} for row in trajectory()]
+        result = conv.invoke("record_trajectory", {"messages": messages, "wait": True})
+        assert result["status"] == "completed"
+        cases = spec.invoke("list_memories", {"owner": "agent", "memory_type": "case"}, client)
+        assert cases["total_count"] >= 1
+        assert cases["memories"][0]["evidence_status"] == "reported_experience"
+        recalls = spec.invoke("recall_agent_experience", {"task": "Debug recorded failure"}, client)
+        assert recalls["cases"]
+        hit = recalls["cases"][0]
+        expanded = spec.invoke(
+            "get_memory", {"owner": "agent", "memory_id": hit["id"], "version": hit["version"]}, client
         )
-    with pytest.raises(ValueError):
-        spec.invoke(
-            "protein_search_history",
-            {"target": "T", "query": "q", "mode": "sequence"},
-            store,
-        )
-    with pytest.raises(ValueError):
-        spec.invoke(
-            "protein_search_history",
-            {"target": "T", "query": "q", "mode": "structure"},
-            store,
-        )
+        assert expanded["status"] == "ok"
+        assert not json.loads(expanded["content"]).get("data", {}).get("protein")
+        conv.invoke("forget_session", {})
+        assert spec.invoke("list_memories", {"owner": "agent", "memory_type": "case"}, client)["total_count"] == 0
+        assert not spec.invoke("recall_agent_experience", {"task": "Debug recorded failure"}, client)["cases"]
+    finally:
+        conv.close()
 
 
-@pytest.mark.parametrize(
-    "query",
-    [
-        dict(mode="sequence", sequence="ACDE"),
-        dict(
-            mode="structure",
-            structure_path="complex.pdb",
-            chain_roles={"A": "antigen", "B": "binder"},
-        ),
-    ],
-)
-def test_search_passes_supported_biological_inputs(query):
-    store = FakeStore()
-    args = dict(target="T", query="q", **query)
-    spec.invoke("protein_search_history", args, store)
-    assert store.calls == [("recall", args)]
+@pytest.mark.asyncio
+async def test_wire_lifecycle_and_disabled_profile(client, monkeypatch):
+    from mcp.shared.memory import create_connected_server_and_client_session
+
+    from protea.mcp import server
+
+    conv = Conversation(client, provider=Provider(), model="fixture")
+    monkeypatch.setattr(server, "store", client)
+    monkeypatch.setattr(server, "conversation", conv)
+    try:
+        async with create_connected_server_and_client_session(server.app) as session:
+            init = await session.initialize()
+            assert "recall_agent_experience" in init.instructions
+            tools = {t.name: t for t in (await session.list_tools()).tools}
+            assert tools["forget_session"].annotations.destructiveHint
+            saved = await session.call_tool("add_memory", {"user_message": "Use concise replies.", "wait": True})
+            assert not saved.isError and saved.structuredContent["status"] == "completed"
+            assert "BEGIN STORED MEMORY" in saved.content[0].text
+            listed = await session.call_tool("list_memories", {})
+            assert listed.structuredContent["total_count"] == 1
+            forgotten = await session.call_tool("forget_session", {})
+            assert forgotten.structuredContent["status"] == "forgotten"
+            spec.set_profile("read_only")
+            forbidden = await session.call_tool("add_memory", {"user_message": "do not save"})
+            assert forbidden.isError
+            assert "add_memory" not in {t.name for t in (await session.list_tools()).tools}
+    finally:
+        conv.close()
 
 
-@pytest.mark.parametrize(
-    "query",
-    [
-        dict(mode="sequence", sequence="ACDE", sequence_role="designed_binder"),
-        dict(mode="structure", structure_path="complex.pdb", structure_role="designed_complex"),
-        dict(mode="sequence", sequence="ACDE", chain_roles={"A": "antigen"}),
-        dict(mode="structure", structure_path="complex.pdb", sequence_role="designed_binder"),
-        dict(chain_roles={"A": "antigen"}),
-        dict(mode="structure", structure_path="complex.pdb", chain_roles={"A": "unknown"}),
-        dict(mode="structure", structure_path="complex.pdb", chain_roles={"": "binder"}),
-        dict(mode="structure", structure_path="complex.pdb", chain_roles={}),
-    ],
-)
-def test_search_rejects_invalid_or_mismatched_biological_roles(query):
-    store = FakeStore()
-    with pytest.raises(ValueError):
-        spec.invoke("protein_search_history", dict(target="T", query="q", **query), store)
-    assert store.calls == []
+def test_forget_requires_native_writer_on_http(service):
+    from threading import Thread
+
+    from protea.server import http_server
+
+    server = http_server(service, "r" * 32, 0, writer_token="w" * 32)
+    thread = Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        client = ProteaClient(f"http://127.0.0.1:{server.server_port}", "r" * 32, "p", "a", user_id="u")
+        with pytest.raises(Exception):
+            client.call("memory_forget_mcp_session", session_id="mcp-" + "0" * 32)
+        assert not service.extracted._forgotten_sessions
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
 
 
-def test_admin_tools_use_the_client_rpc_surface():
-    store = ClientStore()
-    status = spec.invoke("protein_distillation_status", {"protocol": "p"}, store)
-    assert status == {"protocol": "p", "jobs": [{"id": "job-1", "protocol": "p"}]}
-    skills = spec.invoke("protein_distillation_skills", {"protocol": "p"}, store)
-    assert skills["protocol"] == "p" and skills["skills"][0]["id"] == "skill-1"
-    assert store.requests == [
-        ("dream_status", {}),
-        ("memory_records", {"protocol": "p", "memory_type": "agent_skill", "limit": 50}),
-    ]
+def test_encoded_scientific_envelope_and_credentials_are_not_promoted():
+    for content in [
+        '{"protein_\\u0061rtifacts": {"schema": "fake"}}',
+        '{"headers": {"Authorization": "Bearer abcdefghijklmnop"}}',
+        '{"api_key": "not-a-public-reference"}',
+    ]:
+        with pytest.raises(ValueError):
+            normalize_messages([{"role": "user", "content": content}])
 
 
-def test_canonical_mcp_host_exposes_spec_tools():
-    from protea.mcp import server as canonical_host
-
-    assert canonical_host.app is not None
-    assert canonical_host.set_store is not None
-    assert not hasattr(canonical_host, "TOOL_SPECS")
-
-
-@pytest.mark.parametrize("field", ["sequence_role", "structure_role"])
-def test_direct_client_rejects_unsupported_roles_before_rpc(field, monkeypatch):
-    from protea.client import ProteaClient
-
-    client = ProteaClient("http://127.0.0.1:12345", "fixture", "p", "a")
-    monkeypatch.setattr(client, "call", lambda *a, **kw: pytest.fail("unexpected RPC"))
-    with pytest.raises(ValueError, match=field):
-        client.recall(query="q", **{field: "design"})
+def test_writes_without_configuration_fail_before_ingestion(client):
+    conv = Conversation(client)
+    try:
+        with pytest.raises(ValueError, match="writer"):
+            conv.invoke("add_memory", {"user_message": "Use concise replies."})
+        assert not conv._pending
+    finally:
+        conv.close()

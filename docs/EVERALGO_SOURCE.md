@@ -65,7 +65,7 @@ the actual session boundary may call `finalize_session` earlier.
 | --- | --- |
 | Harness | `bind_provider`, `store`, `extract_conversation`, `finalize_session`, `recall`, `memory_profile`, `reflect_user_memory` |
 | Python client | `extract_conversation`, `search_memory`, `get_memory`, `memory_profile`, `memory_call`, `recall`, `consult`, `get`, `export_skill`, `status`, `reopen` |
-| Optional MCP read tools | `protein_search_memory`, `protein_get_memory_profile`, `protein_get_memory` |
+| Optional MCP read tools | `search_memory`, `get_profile`, `list_memories`, `get_memory` |
 | Authenticated orchestration RPC | `memory_begin`, `memory_commit`, `memory_fail`, `memory_jobs`, `memory_session`, `memory_sessions` |
 | Authenticated read RPC | `memory_search`, `memory_records`, `memory_get`, `memory_profile` |
 

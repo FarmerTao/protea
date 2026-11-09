@@ -4,7 +4,9 @@ import json
 import pytest
 
 from protea.memory.structured_skills import render_candidates, verify_rendered
-from tests.test_mv2_dream import Agent, execute, rpc, service, tree  # noqa: F401
+from tests.test_mv2_dream import execute, rpc, service, tree  # noqa: F401
+from tests.test_replay_discrimination import BranchAgent as Agent
+from tests.test_replay_discrimination import winning_inputs
 
 
 def proposal():
@@ -92,12 +94,13 @@ def test_only_exact_target_names_are_exempt_from_numeric_prose_guard():
 def test_publisher_reconstructs_facts_even_with_rebound_semantic_audit(service):  # noqa: F811
     from protea.memory.evidence_audit import audit
 
-    q = rpc(service, "dream_submit", dict(development=[tree()], budget=3))
+    dev, val = winning_inputs()
+    q = rpc(service, "dream_submit", dict(development=dev, validation=val, budget=7))
     outcome = execute(rpc(service, "dream_claim"), Agent())
     report = outcome["report"]
     # Simulate a permissive semantic reviewer approving changed observation prose.
     report["selected"]["skills"][0]["counterexamples"] = ["Invented observation"]
-    report["evidence_audit"] = audit(report["selected"]["skills"], "trial", [tree()], Agent())
+    report["evidence_audit"] = audit(report["selected"]["skills"], report["selection"]["reason"], dev, Agent())
     assert rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=outcome))["status"] == "failed"
     assert service.extracted.records("agent", memory_type="agent_skill", protocol="p") == []
 

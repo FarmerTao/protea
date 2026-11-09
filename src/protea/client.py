@@ -30,7 +30,48 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 # A read/tool bearer must never be sufficient to impersonate native extraction.
-NATIVE_WRITE_OPS = frozenset({"memory_begin", "memory_commit"})
+NATIVE_WRITE_OPS = frozenset(
+    {
+        "memory_begin",
+        "memory_commit",
+        "memory_fail",
+        "memory_prepare_protein",
+        "memory_forget_mcp_session",
+        "dream_submit",
+        "dream_claim",
+        "dream_finish",
+        "dream_recover",
+        "dream_abandon",
+        "trajectory_open",
+        "trajectory_record",
+        "trajectory_close",
+        "trajectory_submit",
+        "trajectory_schedule",
+        "trajectory_tick",
+        "observation_record",
+        "rebuild_structure_view",
+        "reopen",
+    }
+)
+READ_OPS = frozenset(
+    {
+        "status",
+        "memory_search",
+        "memory_list",
+        "memory_records",
+        "memory_get",
+        "memory_profile",
+        "memory_jobs",
+        "memory_session",
+        "memory_sessions",
+        "dream_delivery_status",
+        "dream_status",
+        "dream_current",
+        "dream_verify",
+        "trajectory_tree",
+        "observation_get",
+    }
+)
 
 
 def native_writer_path(token_file: str | Path) -> Path:
@@ -64,16 +105,26 @@ class ProteaClient:
 
     @classmethod
     def from_env(cls) -> "ProteaClient":
-        missing = [k for k in ("PROTEA_TOKEN_FILE", "PROTEA_PROJECT", "PROTEA_AGENT_ID") if not os.environ.get(k)]
+        missing = [k for k in ("PROTEA_PROJECT", "PROTEA_AGENT_ID") if not os.environ.get(k)]
         if missing:
             raise ValueError("Set " + ", ".join(missing))
+        token_path = os.environ.get("PROTEA_TOKEN_FILE")
+        token = os.environ.get("PROTEA_API_KEY", "").strip() or (
+            Path(token_path).expanduser().read_text().strip() if token_path else ""
+        )
+        if not token:
+            raise ValueError("Set nonempty PROTEA_TOKEN_FILE or PROTEA_API_KEY")
+        writer = os.environ.get("PROTEA_WRITER_TOKEN_FILE")
+        if writer is None and token_path:
+            writer = str(native_writer_path(token_path))
         return cls(
             os.environ.get("PROTEA_URL", "http://127.0.0.1:18805"),
-            Path(os.environ["PROTEA_TOKEN_FILE"]).read_text().strip(),
+            token,
             os.environ["PROTEA_PROJECT"],
             os.environ["PROTEA_AGENT_ID"],
             user_id=os.environ.get("PROTEA_USER_ID"),
-            writer_token_file=native_writer_path(os.environ["PROTEA_TOKEN_FILE"]),
+            writer_token_file=writer,
+            timeout=float(os.environ.get("PROTEA_TIMEOUT", "360")),
         )
 
     def call(self, operation: str, **arguments) -> dict:
@@ -149,7 +200,18 @@ class ProteaClient:
             protocol=kwargs.get("protocol"),
             conditions=kwargs.get("conditions"),
             include_skills=kwargs.get("include_skills", False),
+            case_filters=kwargs.get("case_filters"),
         )
+
+    def search_history(self, **arguments) -> dict:
+        from .query import search_history
+
+        return search_history(self, **arguments)
+
+    def get_evidence(self, **arguments) -> dict:
+        from .query import get_evidence
+
+        return get_evidence(self, **arguments)
 
     def get(self, memory_id: str) -> dict:
         return self.memory_call("memory_get", memory_id=memory_id)

@@ -262,7 +262,7 @@ def snapshot(memory, supplied, *, target, protocol):
                     chains[chain] = "".join(ProteinSequence.convert_letter_3to1(n) for n in names)
                 roles = raw.get("chain_roles") or {}
                 if not isinstance(roles, dict) or any(
-                    c not in chains or r not in {"binder", "target", "antigen", "protein"} for c, r in roles.items()
+                    c not in chains or r not in {"binder", "target", "protein"} for c, r in roles.items()
                 ):
                     raise ValueError("Structure chain roles do not match parsed chains")
                 row.update(
@@ -296,7 +296,7 @@ def snapshot(memory, supplied, *, target, protocol):
                             )
                         )
                 binder = [c for c, r in roles.items() if r == "binder"]
-                targets = [c for c, r in roles.items() if r in {"target", "antigen"}]
+                targets = [c for c, r in roles.items() if r in {"target"}]
                 if binder and targets:
                     geometry = extract_interface_interactions(
                         archived, atoms=atoms, binder_chains=binder, target_chains=targets

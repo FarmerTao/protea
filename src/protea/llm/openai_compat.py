@@ -88,6 +88,7 @@ class OpenAICompatClient:
         response_format_mode: How the reply format is requested: ``json_schema`` sends the strict schema of the
             call's ``response_format``, ``json_object`` sends JSON mode, and ``prompt_only`` sends nothing and relies
             on the prompt. The reply is JSON in every case.
+        event_hooks: Optional httpx request/response observers for host-owned receipts; headers may contain secrets.
         invalid_reply_retries: Extra attempts after a reply that fails validation; a reported refusal or a
             generation cut short (``length``, ``content_filter``) is never retried.
         transport_retries: Extra attempts after a connection error, a timeout, HTTP 408, 409, 429 or 5xx, a reply
@@ -110,6 +111,7 @@ class OpenAICompatClient:
         response_format_mode: Literal["json_schema", "json_object", "prompt_only"] = "json_schema",
         invalid_reply_retries: int = 1,
         transport_retries: int = 2,
+        event_hooks: dict | None = None,
     ) -> None:
         if invalid_reply_retries < 0 or transport_retries < 0:
             raise ValueError(
@@ -123,7 +125,7 @@ class OpenAICompatClient:
         self._invalid_reply_retries = invalid_reply_retries
         self._transport_retries = transport_retries
         self._http = httpx.AsyncClient(
-            base_url=base_url, headers={"Authorization": f"Bearer {api_key}"}, timeout=timeout
+            base_url=base_url, headers={"Authorization": f"Bearer {api_key}"}, timeout=timeout, event_hooks=event_hooks
         )
 
     async def aclose(self) -> None:

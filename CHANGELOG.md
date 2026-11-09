@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — release hardening
+
+- Require private writer credentials for every mutating RPC, including failure accounting.
+- Enforce protein-skill applicability in MCP generic recall; keep explicit browsing separate.
+- Keep read responses responsive during synchronous extraction and session forgetting.
+- Cache active forgotten-session filtering and paginated listings with publication invalidation.
+- Use the common model transport and PROTEA_* SDK/MCP configuration; migrate old PROTEIN_* MCP settings.
+- Restore Dream audit tests with held-out discriminating fixtures; tied replay still cannot publish skills.
+- Include integration resources in wheels and verify them during distribution checks.
+
 ## Unreleased
 
 - Rename distribution, import package, CLI, plugin branding and project-owned

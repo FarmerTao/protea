@@ -1,0 +1,57 @@
+seed: 46
+design:
+  n_cycles: 30
+  num_sequences: 4
+  reflection_interval: 3
+  num_mutations: 1-5
+  router_skill_probabilities:
+    cdr-point-mutation: 0.65
+    cdr-full-redesign: 0.15
+    antibody-inverse-folding: 0.1
+    esm2-guided-mutation: 0.1
+  cycle_retry_limit: 0
+  skip_failed_cycles: false
+  esm_device: cuda:0
+fold:
+  persistent_worker_timeout_seconds: 3600
+  model: opendde
+  seeds:
+  - 973520
+  use_msa: false
+  enable_msa_search: false
+target:
+  name: IL6_EPI05
+  chains:
+    A:
+      sequence: VPPGEDSKDVAAPHRQPLTSSERIDKQIRYILDGISALRKETCNKSNMCESSKEALAENNLNLPKMAEKDGCFQSGFNEETCLVKIITGLLEFEVYLEYLQNRFESSEEQARAVQMSTKVLIQFLQKKAKNLDAITTPDPTTNASLLTKLQAQNQWLQDMTTHLILRSFKEFLQSSLRALRQM
+      hotspots:
+      - 17
+      - 18
+      - 21
+      - 22
+      - 24
+      - 25
+      - 26
+      - 28
+      - 29
+      - 111
+      - 112
+      - 115
+      - 116
+      - 118
+      - 119
+      - 122
+      - 123
+      - 180
+initial_binders:
+- name: vhh_tpp3444_scaffold
+  chains:
+    D:
+      sequence: EVQLVESGGGLVQPGGSLRLSCAASGRAHSDYAMAWFRQAPGQEREFVAGIGWSGGDTLYADSVRGRFTNSRDNSKNTLYLQMNSLRAEDTAVYYCAARQGQYIYSSMRSDSYDYWGQGTLVTVSS
+      cdr_regions: 25:34,49:58,98:114
+      fixed_residues: 0:24,35:48,59:97,115:125
+      chain_type: VHH
+compute:
+  url: http://127.0.0.1:8080
+llm:
+  max_tokens: 16384

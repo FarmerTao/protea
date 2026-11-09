@@ -1,82 +1,139 @@
-"""Exercise the real NativeAgent boundary in timeout-bounded subprocesses."""
+"""Dream's real EverAlgo HTTP boundary, without Harness or paid requests."""
 
-import subprocess
-import sys
-import textwrap
-
-
-def test_first_call_concurrent_replays_and_error_receipts(tmp_path):
-    script = """
-import asyncio, json
+import asyncio
+import json
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import patch
+
+import httpx
+import pytest
+
+from protea.llm.openai_compat import LLMError
 from protea.memory.trajectory_dream import NativeAgent
 
-class Provider:
-    def __init__(self):
-        self.fail = False
-        self.active = 0
-        self.max_active = 0
-    async def chat(self, **kwargs):
-        self.active += 1
-        self.max_active = max(self.max_active, self.active)
-        try:
-            await asyncio.sleep(0.02)
-            if self.fail:
-                raise TimeoutError('fixture timeout')
-            return SimpleNamespace(content='{"decision":"dream","reason":"recorded evidence"}',
-                tool_calls=[], finish_reason='stop', usage=None, truncated=False)
-        finally:
-            self.active -= 1
 
-provider = Provider()
-agent = NativeAgent(Path(sys.argv[1]) / 'provider.jsonl')
-agent.runtime_config = 'fixture-config'
-config = SimpleNamespace(agents=SimpleNamespace(defaults=SimpleNamespace(model='fixture')))
-try:
-    import opendde_harness.cli._helpers
-except ModuleNotFoundError:
-    import types
-    root_mod = types.ModuleType('opendde_harness')
-    cli_mod = types.ModuleType('opendde_harness.cli')
-    helpers = types.ModuleType('opendde_harness.cli._helpers')
-    helpers.load_runtime_config = None
-    helpers.make_provider = None
-    root_mod.cli = cli_mod
-    cli_mod._helpers = helpers
-    sys.modules['opendde_harness'] = root_mod
-    sys.modules['opendde_harness.cli'] = cli_mod
-    sys.modules['opendde_harness.cli._helpers'] = helpers
-with patch('opendde_harness.cli._helpers.load_runtime_config', return_value=config), \
-     patch('opendde_harness.cli._helpers.make_provider', return_value=provider) as factory:
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        results = list(pool.map(lambda _: agent.ask('dream_trigger', {}, {}), range(4)))
-    assert all(r['decision'] == 'dream' for r in results)
-    assert factory.call_count == 1
-    assert provider.max_active == 1
-    provider.fail = True
-    try:
-        agent.ask('dream_trigger', {}, {})
-    except TimeoutError:
-        pass
-    else:
-        raise AssertionError('timeout not propagated')
-    provider.fail = False
-    assert agent.ask('dream_trigger', {}, {})['decision'] == 'dream'
-rows = [json.loads(x) for x in agent.receipt_path.read_text().splitlines()]
-assert len([r for r in rows if r['event'] == 'request']) == 6
-assert len([r for r in rows if r['event'] == 'response']) == 5
-assert len([r for r in rows if r['event'] == 'error']) == 1
-agent.loop.close()
-print('native-provider-boundary-ok')
-"""
-    result = subprocess.run(
-        [sys.executable, "-c", "import sys\n" + textwrap.dedent(script), str(tmp_path)],
-        capture_output=True,
-        text=True,
-        timeout=20,
+def configured(tmp_path, monkeypatch, handler):
+    config = tmp_path / "llm.json"
+    config.write_text(
+        json.dumps(dict(model="fixture", base_url="https://fixture.test/v1/", api_key_env="DREAM_TEST_KEY"))
     )
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "native-provider-boundary-ok" in result.stdout
+    monkeypatch.setenv("DREAM_TEST_KEY", "secret-not-in-receipts")
+    original = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: original(**kw, transport=httpx.MockTransport(handler)))
+    return NativeAgent(tmp_path / "receipts.jsonl", llm_config=config)
+
+
+def test_direct_http_all_phases_usage_and_concurrent_calls(tmp_path, monkeypatch):
+    requests = []
+
+    async def handler(request):
+        body = json.loads(request.content)
+        requests.append(body)
+        assert request.url.path == "/v1/chat/completions"
+        assert body["response_format"] == {"type": "json_object"}
+        await asyncio.sleep(0.01)
+        value = {"candidates": []} if "candidates" in body["messages"][0]["content"] else {}
+        return httpx.Response(
+            200,
+            json={
+                "model": "fixture",
+                "usage": {"total_tokens": 12},
+                "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(value)}}],
+            },
+        )
+
+    agent = configured(tmp_path, monkeypatch, handler)
+    try:
+        assert agent.ask("propose", {}, {"candidates": []}) == {"candidates": []}
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            results = list(
+                pool.map(
+                    lambda p: agent.ask(
+                        p, {"eligible_ids": ["incumbent"]}, {"candidate_id": "incumbent"} if p == "select" else {}
+                    ),
+                    ["evidence_audit", "select", "test"],
+                )
+            )
+        assert results == [{}, {}, {}]
+        assert len(requests) == 4
+        rows = [json.loads(line) for line in agent.receipt_path.read_text().splitlines()]
+        assert len([r for r in rows if r["event"] == "response"]) == 4
+        assert sum(r["usage"]["total_tokens"] for r in rows if r["event"] == "http_response") == 48
+        assert "secret-not-in-receipts" not in agent.receipt_path.read_text()
+    finally:
+        agent.close()
+    assert agent.client._http.is_closed and agent.loop.is_closed()
+    agent.close()
+    with pytest.raises(RuntimeError, match="closed"):
+        agent.ask("test", {}, {})
+
+
+@pytest.mark.parametrize("failure", ["timeout", "503", "length", "refusal", "invalid"])
+def test_uncertain_and_invalid_calls_are_not_resent(tmp_path, monkeypatch, failure):
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        if failure == "timeout":
+            raise httpx.ReadTimeout("unknown outcome")
+        if failure == "503":
+            return httpx.Response(503, json={"error": "busy"})
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "finish_reason": "length" if failure == "length" else "stop",
+                        "message": {
+                            "content": "not json" if failure == "invalid" else "{}",
+                            "refusal": "refused" if failure == "refusal" else None,
+                        },
+                    }
+                ]
+            },
+        )
+
+    agent = configured(tmp_path, monkeypatch, handler)
+    try:
+        with pytest.raises(LLMError):
+            agent.ask("test", {}, {})
+        assert len(calls) == 1
+        rows = [json.loads(line) for line in agent.receipt_path.read_text().splitlines()]
+        assert rows[-1]["event"] == "error"
+    finally:
+        agent.close()
+
+
+def test_close_drains_background_tasks_before_closing_loop(tmp_path):
+    class Client:
+        cancelled = False
+        closed = False
+
+        async def background(self):
+            try:
+                await asyncio.sleep(3600)
+            finally:
+                self.cancelled = True
+
+        async def achat(self, *args, **kwargs):
+            asyncio.create_task(self.background())
+            await asyncio.sleep(0)
+            return "{}"
+
+        async def aclose(self):
+            self.closed = True
+
+    client = Client()
+    agent = NativeAgent(tmp_path / "receipts.jsonl", client=client)
+    agent.ask("test", {}, {})
+    agent.close()
+    assert client.closed and client.cancelled and agent.loop.is_closed()
+
+
+def test_missing_independent_config_fails_without_harness_fallback(tmp_path, monkeypatch):
+    monkeypatch.delenv("PROTEA_DREAM_LLM_CONFIG", raising=False)
+    agent = NativeAgent(tmp_path / "receipts.jsonl")
+    try:
+        with pytest.raises(ValueError, match="PROTEA_DREAM_LLM_CONFIG"):
+            agent.ask("test", {}, {})
+    finally:
+        agent.close()

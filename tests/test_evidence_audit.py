@@ -4,7 +4,9 @@ import pytest
 
 from protea.memory.evidence_audit import arithmetic_issues, audit, verify_audit
 from protea.memory.mv2_dream import execute
-from tests.test_mv2_dream import Agent, rpc, service, tree  # noqa: F401
+from tests.test_mv2_dream import rpc, service, tree  # noqa: F401
+from tests.test_replay_discrimination import BranchAgent as Agent
+from tests.test_replay_discrimination import winning_inputs
 
 
 def skill(text):
@@ -43,7 +45,8 @@ def test_direction_and_negation():
 
 
 def test_missing_or_altered_audit_cannot_publish(service):  # noqa: F811
-    q = rpc(service, "dream_submit", dict(development=[tree()], budget=3))
+    dev, val = winning_inputs()
+    q = rpc(service, "dream_submit", dict(development=dev, validation=val, budget=7))
     outcome = execute(rpc(service, "dream_claim"), Agent())
     del outcome["report"]["evidence_audit"]
     assert rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=outcome))["status"] == "failed"
@@ -84,7 +87,8 @@ def test_rejected_prose_retains_incumbent_and_records_reason(service):  # noqa: 
                 value["reviews"][0].update(verdict="reject", reason="Unjustified claim")
             return value
 
-    q = rpc(service, "dream_submit", dict(development=[tree()], budget=3))
+    dev, val = winning_inputs()
+    q = rpc(service, "dream_submit", dict(development=dev, validation=val, budget=7))
     outcome = execute(rpc(service, "dream_claim"), Reject())
     report = outcome["report"]
     assert report["selected"]["id"] == "incumbent"

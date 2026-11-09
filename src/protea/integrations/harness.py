@@ -111,6 +111,8 @@ def normalize_harness_candidate(raw, *, objective_key="loss", minimize=True):
 
 
 class HarnessBackend:
+    from protea.query import QUERY_GUIDANCE as query_instructions
+
     requires_llm_provider = True
 
     def __init__(self, ctx):
@@ -203,6 +205,25 @@ class HarnessBackend:
             )
             for h in hits
         ]
+
+    async def search_history(self, **arguments):
+        from ..query import search_history
+        from .query_policy import RPCQueryStore
+
+        return await asyncio.to_thread(search_history, RPCQueryStore(self._rpc), **arguments)
+
+    async def get_evidence(self, **arguments):
+        from ..query import get_evidence
+        from .query_policy import RPCQueryStore
+
+        return await asyncio.to_thread(get_evidence, RPCQueryStore(self._rpc), **arguments)
+
+    async def design_evidence(self, *, context, state, max_chars=12000):
+        from .query_policy import RPCQueryStore, design_evidence
+
+        return await asyncio.to_thread(
+            design_evidence, RPCQueryStore(self._rpc), context=context, state=state, max_chars=max_chars
+        )
 
     async def recall_scoped(
         self,
@@ -534,7 +555,7 @@ def make_tool(ctx, operation):
                     "structure_path": {"type": "string"},
                     "chain_roles": {
                         "type": "object",
-                        "additionalProperties": {"type": "string", "enum": ["antigen", "binder"]},
+                        "additionalProperties": {"type": "string", "enum": ["target", "binder"]},
                     },
                     "target": {"type": "string"},
                     "protocol": {"type": "string"},

@@ -1,0 +1,60 @@
+{
+  "schema": "protea-harbor-plan-v1",
+  "status": "PREPARED_NOT_LAUNCHED",
+  "target": "IL6_EPI05",
+  "seeds": [
+    47,
+    48,
+    49
+  ],
+  "arms": {
+    "none": {
+      "cases": false,
+      "native_skills": false,
+      "dream": false
+    },
+    "cases": {
+      "cases": true,
+      "native_skills": false,
+      "dream": false
+    },
+    "cases_skills": {
+      "cases": true,
+      "native_skills": true,
+      "dream": false
+    },
+    "full": {
+      "cases": true,
+      "native_skills": true,
+      "dream": true
+    }
+  },
+  "max_cycles": 10,
+  "candidates_per_cycle": 4,
+  "soft_stop_seconds": 6300,
+  "hard_deadline_seconds": 7200,
+  "model": "deepseek/deepseek-v4-flash",
+  "fold_seed": 973520,
+  "duplicate_sequences": "allowed; IDs unique",
+  "initial_memory": "empty, isolated per trial",
+  "initial_parent": "one independently scored parent per seed shared by all four arms",
+  "primary": "paired best gate-passing objective minus shared initial objective at common completed round; lower better",
+  "secondary": [
+    "objective-vs-evaluation-count",
+    "wall-time-to-target",
+    "unique_sequences",
+    "gate_pass_rate",
+    "case_skill_exposure",
+    "failures",
+    "provider usage and cost including extraction and Dream"
+  ],
+  "retry": "no automatic scientific retries; every attempt retained",
+  "timeout": "censored, never success",
+  "hypothesis": "memory may improve efficiency; no assumed positive result",
+  "runtime_ready": false,
+  "harnesses": [
+    "opendde",
+    "pi_agent"
+  ],
+  "trial_count": 24
+}

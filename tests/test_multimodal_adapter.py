@@ -32,7 +32,7 @@ async def _scoped_recall_and_tool_route():
     args = dict(
         sequence="AAAA",
         structure_path="/parent.cif",
-        chain_roles={"D": "binder", "A": "antigen"},
+        chain_roles={"D": "binder", "A": "target"},
         target="IL6",
         protocol="evaluation",
     )

@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+**/node_modules/
+**/assets/
+**/vendor/
+**/wheels/
+**/jobs/
+**/archive/
+**/private/
+**/token
+**/.env

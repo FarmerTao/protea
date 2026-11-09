@@ -1,0 +1,29 @@
+{
+  "ready": false,
+  "blockers": [
+    "campaign is not frozen",
+    "acceptance missing: pilot_closeout",
+    "acceptance missing: target_data_and_license",
+    "acceptance missing: initial_artifact_pairing",
+    "acceptance missing: independent_evaluator",
+    "acceptance missing: budget_proxy",
+    "acceptance missing: memory_interventions",
+    "acceptance missing: dream_exposure",
+    "acceptance missing: pi_same_tool_contract",
+    "acceptance missing: leakage_split",
+    "acceptance missing: calibrated_thresholds",
+    "acceptance missing: expert_review",
+    "unbound target: T01",
+    "missing artifacts: T01",
+    "unbound target: T02",
+    "missing artifacts: T02",
+    "unbound target: T03",
+    "missing artifacts: T03",
+    "unbound target: T04",
+    "missing artifacts: T04",
+    "unbound target: T05",
+    "missing artifacts: T05",
+    "unbound target: T06",
+    "missing artifacts: T06"
+  ]
+}

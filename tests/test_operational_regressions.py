@@ -33,12 +33,12 @@ def rpc(s, operation, args=None, owner="agent"):
     )
 
 
-def serve(s):
+def serve(s, *, writer_token=None):
     token = "t" * 40
     from protea.storage.mv2 import MV2Archive
 
     MV2Archive.__init__  # noqa: B018 - documents that the service owns the archive
-    server = http_server(s, token, 0)
+    server = http_server(s, token, 0, writer_token=writer_token)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     return server, token
@@ -106,9 +106,9 @@ def test_recall_forwards_sequence_and_structure_modes(tmp_path):
     server, token = serve(s)
     try:
         client = ProteaClient(f"http://127.0.0.1:{server.server_port}", token, "p", "a")
-        client.recall(query="q", mode="structure", structure_path="/x.cif", chain_roles={"A": "antigen"})
+        client.recall(query="q", mode="structure", structure_path="/x.cif", chain_roles={"A": "target"})
         client.recall(query="q", mode="sequence", sequence="ACDE")
-        assert seen[0]["structure_path"] == "/x.cif" and seen[0]["chain_roles"] == {"A": "antigen"}
+        assert seen[0]["structure_path"] == "/x.cif" and seen[0]["chain_roles"] == {"A": "target"}
         assert seen[0]["sequence"] is None
         assert seen[1]["sequence"] == "ACDE" and seen[1]["structure_path"] is None
     finally:

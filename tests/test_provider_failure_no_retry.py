@@ -1,6 +1,4 @@
 import json
-from dataclasses import dataclass
-from types import SimpleNamespace
 
 import pytest
 
@@ -23,35 +21,20 @@ def test_provider_boundary_exceptions_are_not_validation_corrections(failure):
 
 
 def test_native_error_response_is_recorded_once(tmp_path):
-    @dataclass(frozen=True)
-    class ErrorClassification:
-        category: str = "service_unavailable"
-        retryable: bool = True
-
-    class Provider:
+    class Client:
         calls = 0
 
-        async def chat(self, **kwargs):
+        async def achat(self, *args, **kwargs):
             self.calls += 1
-            return SimpleNamespace(
-                content="503 busy",
-                tool_calls=[],
-                finish_reason="error",
-                usage=None,
-                error_classification=ErrorClassification(),
-                pi_message={"errorMessage": "503 busy"},
-            )
+            raise TimeoutError("unknown outcome")
 
-    agent = NativeAgent(tmp_path / "receipt.jsonl")
-    agent.runtime_config = "fixture"
-    agent.provider = Provider()
-    agent.model = "fixture"
+    client = Client()
+    agent = NativeAgent(tmp_path / "receipt.jsonl", client=client)
     try:
-        with pytest.raises(RuntimeError, match="Incomplete"):
-            ask_validated(agent, "dream_trigger", {}, {}, lambda value: None)
-        assert agent.provider.calls == 1
+        with pytest.raises(TimeoutError):
+            ask_validated(agent, "test", {}, {}, lambda value: None)
+        assert client.calls == 1
         rows = [json.loads(x) for x in agent.receipt_path.read_text().splitlines()]
-        assert [r["event"] for r in rows] == ["request", "response", "error"]
-        assert rows[1]["error_classification"]["category"] == "service_unavailable"
+        assert [r["event"] for r in rows] == ["request", "error"]
     finally:
-        agent.loop.close()
+        agent.close()

@@ -23,6 +23,8 @@ class ProteinProvider(Provider):
                     problem="Explore the supplied protein candidates.",
                     actions="Generate and evaluate the recorded variants.",
                     outcomes="The available observations do not establish biological benefit.",
+                    structural_insight="Structural mechanism is unknown from these observations.",
+                    design_advice="Try a matched single-edit control before attributing benefit.",
                     applicability="Use the recorded target and evaluation conditions.",
                     limitations="Similarity alone does not establish transfer.",
                 ).items()
@@ -366,10 +368,19 @@ def test_record_cycle_publishes_one_canonical_case_and_keeps_raw_evidence(servic
 def test_real_host_recall_places_canonical_case_and_skill_into_design_prompt(service, tmp_path, monkeypatch):
     pytest.importorskip("opendde_harness.plugin.protein_design.agents.phases")
     from opendde_harness.plugin.protein_design.agents.phases import ProteinDesignPhases
-    from opendde_harness.plugin.protein_design.core.contracts import AnalyzeAgentOutput, Candidate, WorkflowConfig
-    from opendde_harness.plugin.protein_design.core.design_cases import _binder_type, build_design_case_v2
+    from opendde_harness.plugin.protein_design.core.contracts import (
+        AnalyzeAgentOutput,
+        Candidate,
+        WorkflowConfig,
+    )
+    from opendde_harness.plugin.protein_design.core.design_cases import (
+        _binder_type,
+        build_design_case_v2,
+    )
     from opendde_harness.plugin.protein_design.core.memory import DesignMemory
-    from opendde_harness.plugin.protein_design.core.runtime import evaluation_protocol_id
+    from opendde_harness.plugin.protein_design.core.runtime import (
+        evaluation_protocol_id,
+    )
 
     config = WorkflowConfig(target="T", binder_chains={"D": "ACDE"}, target_chain_ids=["A"])
     conditions = dict(
@@ -471,19 +482,29 @@ def test_conditions_are_filtered_before_text_top_k(service, monkeypatch):
 
 def test_dream_published_skill_requires_source_binding_and_query_conditions(service, monkeypatch, request):
     from protea.memory.mv2_dream import execute
-    from tests.test_mv2_dream import Agent, tree
+    from tests.test_replay_discrimination import BranchAgent as Agent
+    from tests.test_replay_discrimination import informative_tree
 
     ingest(service, [sequence_candidate(sequence="AAAC")], session="dev", conditions={"fixed": [1]})
-    dev = tree("dev@c4", "dev")
+    dev = informative_tree("dev")
+    dev["nodes"][0]["observation"] = {"sequence": "AAAC"}
     dev.update(scope="p", target="T")
-    queued = rpc(service, "dream_submit", dict(development=[dev], budget=3))
+    queued = rpc(
+        service,
+        "dream_submit",
+        dict(
+            development=[dev],
+            validation=[dict(informative_tree(f"held{i}"), scope="p", target="T") for i in range(5)],
+            budget=7,
+        ),
+    )
     claim = rpc(service, "dream_claim")
 
     class BoundAgent(Agent):
         def ask(self, phase, payload, contract):
             result = super().ask(phase, payload, contract)
             if phase == "propose":
-                result["candidates"][0]["skills"][0]["evidence_ids"] = ["dev@c4:a"]
+                result["candidates"][0]["skills"][0]["evidence_ids"] = ["dev@final:a"]
             return result
 
     rpc(service, "dream_finish", dict(job_id=queued["job_id"], outcome=execute(claim, BoundAgent())))
@@ -503,7 +524,6 @@ def test_dream_published_skill_requires_source_binding_and_query_conditions(serv
     from threading import Thread
 
     from protea.client import ProteaClient
-    from protea.mcp.spec import invoke
     from protea.server import http_server
 
     token = "test-token" * 4
@@ -519,7 +539,7 @@ def test_dream_published_skill_requires_source_binding_and_query_conditions(serv
     request.addfinalizer(close_server)
     client = ProteaClient(f"http://127.0.0.1:{server.server_port}", token, "p", "a")
     dream = next(h for h in hits if h["match_type"] == "dream_source_case_binding")
-    rows = invoke("protein_distillation_skills", {"protocol": "p"}, client)["skills"]
+    rows = client.call("memory_records", memory_type="agent_skill", protocol="p", limit=50)
     assert len(rows) == 2
     assert {r["logical_id"] for r in rows} == {h["case_id"] for h in hits if h["memory_type"] == "agent_skill"}
     assert client.get(dream["case_id"])["source"] == "dream"

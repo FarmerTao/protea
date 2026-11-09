@@ -39,25 +39,44 @@ def candidate_rows(case_id, protein):
 
 def render_case(row):
     data = row["data"]
-    parts = [
-        f"Case {row['logical_id']} ({data.get('case_kind', 'general')})",
-        "Goal: " + data["task_intent"],
-        "Approach: " + data.get("approach", ""),
-        "Insight: " + data.get("key_insight", ""),
-    ]
-    if data.get("narrative"):
-        for key in ("outcomes", "applicability", "limitations"):
-            item = data["narrative"][key]
-            parts.append(key + ": " + item["text"] + " [candidates: " + ", ".join(item["evidence_ids"]) + "]")
+    parts = [f"Case {row['logical_id']} ({data.get('case_kind', 'general')})"]
     if data.get("protein"):
+        # Full measurements, coordinates and scope remain in the retrievable record.
+        # Local citation aliases retain statement-level provenance without repeating IDs.
+        narrative = data["narrative"]
+        references = {}
+        labels = {
+            "problem": "Goal",
+            "actions": "Change",
+            "outcomes": "Observed",
+            "structural_insight": "Structural insight",
+            "design_advice": "Design advice",
+            "applicability": "Applies when",
+            "limitations": "Limits",
+        }
+        for key, label in labels.items():
+            item = narrative[key]
+            refs = []
+            for ident in dict.fromkeys(item["evidence_ids"]):
+                references.setdefault(ident, len(references) + 1)
+                refs.append(str(references[ident]))
+            parts.append(label + ": " + item["text"] + " [" + ",".join(refs) + "]")
         p = data["protein"]
+        parts.append("Scope: " + canonical(dict(target=p.get("target"), protocol=p.get("protocol"))))
+        parts.append("Evidence: " + "; ".join(f"[{n}] {ident}" for ident, n in references.items()))
         parts.append(
-            "Protein scope: "
-            + canonical(dict(target=p.get("target"), protocol=p.get("protocol"), conditions=p.get("conditions", {})))
+            "Full conditions, coordinates and measurements: retrieve case "
+            + row["logical_id"]
+            + ". Historical evidence; design advice is a hypothesis, not validated biological benefit."
         )
-        parts.append("Candidate references: " + ", ".join(c["candidate_id"] for c in p["candidates"]))
-        parts.append("Cluster references: " + ", ".join(c["id"] for c in p.get("clusters", [])))
-        parts.append("Historical evidence only. Similarity does not establish transfer or biological benefit.")
+    else:
+        parts.extend(
+            [
+                "Goal: " + data["task_intent"],
+                "Approach: " + data.get("approach", ""),
+                "Insight: " + data.get("key_insight", ""),
+            ]
+        )
     text = "\n".join(parts)
     if len(text.encode()) > MAX_SKILL_RENDER_BYTES:
         # Never publish a clipped assertion or a clipped caveat as if complete.
@@ -99,7 +118,7 @@ class UnifiedCases:
             "agent",
             self.extracted.identities["agent"],
             "memory",
-            where=lambda r: r["id"] in active and r["memory_type"] == "agent_case",
+            where=lambda r: r["id"] in active and r["memory_type"] == "agent_case" and not r.get("retired"),
         )
 
     def prepare(self, *, job_id, cell_id, items):
@@ -148,7 +167,7 @@ class UnifiedCases:
             for r in rows
             if r.get("structure_path")
             and len(r["chain_roles"]) == 2
-            and set(r["chain_roles"].values()) in ({"binder", "target"}, {"binder", "antigen"})
+            and set(r["chain_roles"].values()) == {"binder", "target"}
         ]
         if eligible and protein.get("target") and protein.get("protocol"):
             from ..retrieval.interface_clustering import cluster_records
@@ -215,6 +234,8 @@ class UnifiedCases:
         native_only=False,
         include_skills=False,
         include_record=True,
+        case_filters=None,
+        generic_only=False,
     ):
         """One retrieval entry: text over the requested products, plus protein lanes when biology is given.
 
@@ -227,6 +248,11 @@ class UnifiedCases:
             raise ValueError("owner must be user or agent")
         if not (text or sequence or structure_path):
             raise ValueError("text, sequence or structure_path required")
+        from .query_filters import accepts, matching_candidates, validate_filters
+
+        validate_filters(case_filters)
+        if case_filters and memory_type not in (None, "agent_case"):
+            raise ValueError("case_filters require cases")
         biology = bool(sequence or structure_path)
         if biology and owner != "agent":
             raise ValueError("Sequence and structure lanes are agent-scoped")
@@ -243,7 +269,8 @@ class UnifiedCases:
             cases = {
                 r["logical_id"]: r
                 for r in self.records()
-                if (target is None or r.get("target") == target)
+                if accepts(r, case_filters)
+                and (target is None or r.get("target") == target)
                 and (protocol is None or r.get("protocol") == protocol)
                 and (not exact_scope or (r.get("target"), r.get("protocol")) == (target, protocol))
                 and (not native_only or r.get("source") != "dream")
@@ -261,6 +288,8 @@ class UnifiedCases:
                 conditions=conditions,
                 exact_scope=exact_scope,
                 native_only=native_only,
+                case_filters=case_filters,
+                generic_only=generic_only,
             )
             rankings.append([dict(h, case_id=h["record"]["logical_id"]) for h in hits])
         if biology:
@@ -269,6 +298,7 @@ class UnifiedCases:
                 for r in cases.values()
                 if r["data"].get("protein")
                 for c in candidate_rows(r["logical_id"], r["data"]["protein"])
+                if not case_filters or c["candidate_id"] in matching_candidates(r, case_filters)
             ]
             by_candidate = {r["id"]: r for r in rows}
             view = CandidateView(self.memory, rows)

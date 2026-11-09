@@ -1,0 +1,17 @@
+{
+  "harness": "opendde",
+  "enabled": false,
+  "implementation_status": "integration_pending",
+  "model": "deepseek/deepseek-v4-flash",
+  "shared_tools": [
+    "sequence_design",
+    "structure_predict",
+    "structure_score",
+    "case_recall",
+    "skill_recall"
+  ],
+  "tool_contract": "../runtime/TOOL_CONTRACT.md",
+  "isolation": "one workspace, memory service, trace namespace per trial",
+  "source_revision": null,
+  "launch_command": null
+}

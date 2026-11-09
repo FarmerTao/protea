@@ -1,7 +1,9 @@
 from copy import deepcopy
 
 from protea.memory.mv2_dream import execute
-from tests.test_mv2_dream import Agent, rpc, service, tree  # noqa: F401
+from tests.test_mv2_dream import rpc, service  # noqa: F401
+from tests.test_replay_discrimination import BranchAgent as Agent
+from tests.test_replay_discrimination import informative_tree
 
 
 class Retain(Agent):
@@ -14,9 +16,18 @@ class Retain(Agent):
 def test_retained_skill_uses_original_audit_and_fails_on_tampering(service, monkeypatch):  # noqa: F811
     ids = []
     for index, agent in enumerate((Agent(), Retain(), Retain())):
-        q = rpc(service, "dream_submit", dict(development=[tree(name=f"run@c{index + 1}")], budget=3))
+        q = rpc(
+            service,
+            "dream_submit",
+            dict(
+                development=[informative_tree(f"run{index}")],
+                validation=[informative_tree(f"held{j}") for j in range(5)],
+                budget=7,
+            ),
+        )
         ids.append(q["job_id"])
         outcome = execute(rpc(service, "dream_claim"), agent)
+        assert outcome["report"]["selected"]["skills"], "Fixture must exercise a real skill revision"
         assert rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=outcome))["status"] == "completed"
         verification = rpc(service, "dream_verify", dict(job_id=q["job_id"]))
         assert verification["ok"], verification

@@ -1,0 +1,13 @@
+{
+  "status": "not_ready",
+  "launch_authorized_after_checks": true,
+  "environment_preflight": "passed",
+  "scientific_experiments_launched": 0,
+  "missing": [
+    "scientific Harbor adapters and tool bridge",
+    "enforced budgets and trusted result collection",
+    "memory intervention and injection integration",
+    "shared initial evaluation and per-tool-stack metrics",
+    "end-to-end launch and timeout acceptance"
+  ]
+}

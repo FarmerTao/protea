@@ -1,0 +1,197 @@
+{
+  "launch_enabled": false,
+  "trials": [
+    {
+      "task": "tasks/il6-epi05-s47-none",
+      "seed": 47,
+      "arm": "none",
+      "status": "NOT_STARTED",
+      "harness": "opendde",
+      "trial_id": "opendde-il6-epi05-s47-none"
+    },
+    {
+      "task": "tasks/il6-epi05-s47-cases",
+      "seed": 47,
+      "arm": "cases",
+      "status": "NOT_STARTED",
+      "harness": "opendde",
+      "trial_id": "opendde-il6-epi05-s47-cases"
+    },
+    {
+      "task": "tasks/il6-epi05-s47-cases-skills",
+      "seed": 47,
+      "arm": "cases_skills",
+      "status": "NOT_STARTED",
+      "harness": "opendde",
+      "trial_id": "opendde-il6-epi05-s47-cases-skills"
+    },
+    {
+      "task": "tasks/il6-epi05-s47-full",
+      "seed": 47,
+      "arm": "full",
+      "status": "NOT_STARTED",
+      "harness": "opendde",
+      "trial_id": "opendde-il6-epi05-s47-full"
+    },
+    {
+      "task": "tasks/il6-epi05-s48-none",
+      "seed": 48,
+      "arm": "none",
+      "status": "NOT_STARTED",
+      "harness": "opendde",
+      "trial_id": "opendde-il6-epi05-s48-none"
+    },
+    {
+      "task": "tasks/il6-epi05-s48-cases",
+      "seed": 48,
+      "arm": "cases",
+      "status": "NOT_STARTED",
+      "harness": "opendde",
+      "trial_id": "opendde-il6-epi05-s48-cases"
+    },
+    {
+      "task": "tasks/il6-epi05-s48-cases-skills",
+      "seed": 48,
+      "arm": "cases_skills",
+      "status": "NOT_STARTED",
+      "harness": "opendde",
+      "trial_id": "opendde-il6-epi05-s48-cases-skills"
+    },
+    {
+      "task": "tasks/il6-epi05-s48-full",
+      "seed": 48,
+      "arm": "full",
+      "status": "NOT_STARTED",
+      "harness": "opendde",
+      "trial_id": "opendde-il6-epi05-s48-full"
+    },
+    {
+      "task": "tasks/il6-epi05-s49-none",
+      "seed": 49,
+      "arm": "none",
+      "status": "NOT_STARTED",
+      "harness": "opendde",
+      "trial_id": "opendde-il6-epi05-s49-none"
+    },
+    {
+      "task": "tasks/il6-epi05-s49-cases",
+      "seed": 49,
+      "arm": "cases",
+      "status": "NOT_STARTED",
+      "harness": "opendde",
+      "trial_id": "opendde-il6-epi05-s49-cases"
+    },
+    {
+      "task": "tasks/il6-epi05-s49-cases-skills",
+      "seed": 49,
+      "arm": "cases_skills",
+      "status": "NOT_STARTED",
+      "harness": "opendde",
+      "trial_id": "opendde-il6-epi05-s49-cases-skills"
+    },
+    {
+      "task": "tasks/il6-epi05-s49-full",
+      "seed": 49,
+      "arm": "full",
+      "status": "NOT_STARTED",
+      "harness": "opendde",
+      "trial_id": "opendde-il6-epi05-s49-full"
+    },
+    {
+      "task": "tasks/il6-epi05-s47-none",
+      "seed": 47,
+      "arm": "none",
+      "status": "NOT_STARTED",
+      "harness": "pi_agent",
+      "trial_id": "pi_agent-il6-epi05-s47-none"
+    },
+    {
+      "task": "tasks/il6-epi05-s47-cases",
+      "seed": 47,
+      "arm": "cases",
+      "status": "NOT_STARTED",
+      "harness": "pi_agent",
+      "trial_id": "pi_agent-il6-epi05-s47-cases"
+    },
+    {
+      "task": "tasks/il6-epi05-s47-cases-skills",
+      "seed": 47,
+      "arm": "cases_skills",
+      "status": "NOT_STARTED",
+      "harness": "pi_agent",
+      "trial_id": "pi_agent-il6-epi05-s47-cases-skills"
+    },
+    {
+      "task": "tasks/il6-epi05-s47-full",
+      "seed": 47,
+      "arm": "full",
+      "status": "NOT_STARTED",
+      "harness": "pi_agent",
+      "trial_id": "pi_agent-il6-epi05-s47-full"
+    },
+    {
+      "task": "tasks/il6-epi05-s48-none",
+      "seed": 48,
+      "arm": "none",
+      "status": "NOT_STARTED",
+      "harness": "pi_agent",
+      "trial_id": "pi_agent-il6-epi05-s48-none"
+    },
+    {
+      "task": "tasks/il6-epi05-s48-cases",
+      "seed": 48,
+      "arm": "cases",
+      "status": "NOT_STARTED",
+      "harness": "pi_agent",
+      "trial_id": "pi_agent-il6-epi05-s48-cases"
+    },
+    {
+      "task": "tasks/il6-epi05-s48-cases-skills",
+      "seed": 48,
+      "arm": "cases_skills",
+      "status": "NOT_STARTED",
+      "harness": "pi_agent",
+      "trial_id": "pi_agent-il6-epi05-s48-cases-skills"
+    },
+    {
+      "task": "tasks/il6-epi05-s48-full",
+      "seed": 48,
+      "arm": "full",
+      "status": "NOT_STARTED",
+      "harness": "pi_agent",
+      "trial_id": "pi_agent-il6-epi05-s48-full"
+    },
+    {
+      "task": "tasks/il6-epi05-s49-none",
+      "seed": 49,
+      "arm": "none",
+      "status": "NOT_STARTED",
+      "harness": "pi_agent",
+      "trial_id": "pi_agent-il6-epi05-s49-none"
+    },
+    {
+      "task": "tasks/il6-epi05-s49-cases",
+      "seed": 49,
+      "arm": "cases",
+      "status": "NOT_STARTED",
+      "harness": "pi_agent",
+      "trial_id": "pi_agent-il6-epi05-s49-cases"
+    },
+    {
+      "task": "tasks/il6-epi05-s49-cases-skills",
+      "seed": 49,
+      "arm": "cases_skills",
+      "status": "NOT_STARTED",
+      "harness": "pi_agent",
+      "trial_id": "pi_agent-il6-epi05-s49-cases-skills"
+    },
+    {
+      "task": "tasks/il6-epi05-s49-full",
+      "seed": 49,
+      "arm": "full",
+      "status": "NOT_STARTED",
+      "harness": "pi_agent",
+      "trial_id": "pi_agent-il6-epi05-s49-full"
+    }
+  ]
+}

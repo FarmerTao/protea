@@ -226,8 +226,9 @@ def test_mcp_token_configuration(monkeypatch, tmp_path, kind):
     from protea.mcp import server
 
     monkeypatch.setattr(server, "store", None)
-    monkeypatch.setenv("PROTEIN_BASE_URL", "http://localhost:1234")
-    monkeypatch.setenv("PROTEIN_SCOPE", "project")
+    monkeypatch.setenv("PROTEA_URL", "http://localhost:1234")
+    monkeypatch.setenv("PROTEA_PROJECT", "project")
+    monkeypatch.setenv("PROTEA_AGENT_ID", "agent")
     monkeypatch.delenv("PROTEA_API_KEY", raising=False)
     monkeypatch.delenv("PROTEA_TOKEN_FILE", raising=False)
     if kind == "empty_key":
@@ -241,7 +242,7 @@ def test_mcp_token_configuration(monkeypatch, tmp_path, kind):
     if kind in {"key", "file"}:
         assert server.init_store().token == "secret"
     else:
-        with pytest.raises(RuntimeError, match="PROTEA_API_KEY or PROTEA_TOKEN_FILE"):
+        with pytest.raises(ValueError, match="PROTEA_TOKEN_FILE or PROTEA_API_KEY"):
             server.init_store()
 
 

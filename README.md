@@ -35,6 +35,8 @@ Host conversation and tool results
 - **Learning:** source-bound skills and Dream's verified, budgeted historical replay.
 - **Integration:** loopback HTTP, a Python client, MCP and OpenDDE Harness.
 
+See [query modes and plugin integration](docs/QUERY_MODES.md) for agent-controlled MCP tools, fixed per-cycle Harness retrieval, and experiment event recording.
+
 ## Install from source
 
 The supported Python version is **3.12**. Native storage is built from the bundled
@@ -174,3 +176,7 @@ contracts and failure handling; it does not establish a memory-quality advantage
 
 The tea-and-protein logo was generated for Protea with an AI image tool. The source
 asset is in `docs/assets/`; it is illustrative and carries no scientific meaning.
+
+## Benchmarks
+
+Harbor evaluation configurations, adapters and Docker recipes are in [benchmarks/](benchmarks/README.md).

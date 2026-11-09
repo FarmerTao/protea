@@ -716,6 +716,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config")
     parser.add_argument("--state", required=True)
+    parser.add_argument("--llm-config", help="Independent Dream LLM JSON; defaults to PROTEA_DREAM_LLM_CONFIG")
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--abandon-outcome", metavar="JOB_ID")
     parser.add_argument("--reason")
@@ -740,6 +741,12 @@ def main():
     )
     root = Path(args.state)
     root.mkdir(parents=True, exist_ok=True)
+    # Validate independent model settings before claiming any paid work.
+    probe = NativeAgent(root / "preflight.jsonl", llm_config=args.llm_config)
+    try:
+        probe.client = probe._make_client()
+    finally:
+        probe.close()
     with (root / "worker.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         deliver_saved(backend, root)
@@ -756,10 +763,10 @@ def main():
                 folder.mkdir(exist_ok=True)
                 agent = NativeAgent(
                     folder / "provider.jsonl",
+                    llm_config=args.llm_config,
                     max_calls=job["max_calls"],
                     max_tokens=int(cfg.plugins.config["protea"].get("dream_max_tokens", 4000)),
                 )
-                agent.runtime_config = args.config
                 # A stalled provider or queue call used to hang the worker with only a
                 # request receipt on disk; capture stacks before the process gives up.
                 try:
@@ -776,7 +783,10 @@ def main():
                     # Persist before closing the agent: cleanup failure must not lose paid results.
                     saved = save_outcome(folder, claim, outcome)
                 finally:
-                    agent.loop.close()
+                    try:
+                        agent.close()
+                    except Exception as exc:
+                        write_json(folder / "cleanup-error.json", dict(error_type=type(exc).__name__, error=str(exc)))
                 receipt = retry_rpc(backend, "dream_finish", dict(job_id=job["id"], outcome=outcome))
                 write_json(folder / "delivered.json", dict(saved_sha256=digest(saved), receipt=receipt))
                 print(json.dumps(receipt), flush=True)

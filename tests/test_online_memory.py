@@ -1,6 +1,5 @@
 import asyncio
 import json
-from types import SimpleNamespace
 
 import pytest
 
@@ -37,43 +36,33 @@ def test_incomplete_protein_event_waits_for_matching_result(service):
     assert len(rpc(service, "memory_records", dict(memory_type="agent_case"))) == 1
 
 
-def test_all_dream_phases_use_provider_compatible_transport(tmp_path, monkeypatch):
-    _helpers = pytest.importorskip("opendde_harness.cli._helpers")
-
+def test_all_dream_phases_use_llmclient(tmp_path):
     from protea.memory.trajectory_dream import NativeAgent
 
-    class Provider:
+    class Client:
         def __init__(self):
             self.calls = []
 
-        async def chat(self, **kwargs):
+        async def achat(self, messages, **kwargs):
             self.calls.append(kwargs)
-            return SimpleNamespace(content="{}", tool_calls=[], finish_reason="stop", usage={}, truncated=False)
+            return "{}"
 
-    provider = Provider()
-    config = SimpleNamespace(agents=SimpleNamespace(defaults=SimpleNamespace(model="deepseek/test")))
-    monkeypatch.setattr(_helpers, "load_runtime_config", lambda *args: config)
-    monkeypatch.setattr(_helpers, "make_provider", lambda *args: provider)
-    agent = NativeAgent(tmp_path / "calls.jsonl", max_tokens=16384)
-    agent.runtime_config = "fixture"
+    client = Client()
+    agent = NativeAgent(tmp_path / "calls.jsonl", client=client, max_tokens=16384)
     try:
-        for phase, payload, contract in [
-            ("replay_action", {"available_parents": ["root"]}, {"action": "continue", "parent_id": "root"}),
-            ("evidence_audit", {}, {}),
-            ("select", {"eligible_ids": ["incumbent"]}, {"candidate_id": "incumbent"}),
-        ]:
-            assert agent.ask(phase, payload, contract) == {}
+        for phase, contract in (
+            ("replay_action", {"action": "continue", "parent_id": "root"}),
+            ("evidence_audit", {}),
+            ("select", {"candidate_id": "incumbent"}),
+        ):
+            assert agent.ask(phase, {"available_parents": ["root"], "eligible_ids": ["incumbent"]}, contract) == {}
+        assert len(client.calls) == 3
+        assert all(c["max_tokens"] == 16384 for c in client.calls)
     finally:
-        agent.loop.close()
-    assert len(provider.calls) == 3
-    assert all(not c.get("tools") and "tool_choice" not in c and c["max_tokens"] == 16384 for c in provider.calls)
-    rows = [json.loads(line) for line in (tmp_path / "calls.jsonl").read_text().splitlines()]
-    assert len([r for r in rows if r["event"] == "request"]) == 3
-    assert len([r for r in rows if r["event"] == "response"]) == 3
+        agent.close()
 
 
 def test_summary_schema_excludes_cluster_ids_and_oversized_text():
-    import pytest
     from pydantic import ValidationError
 
     from protea.memory.agent.evidence_replies import case_summary_schema

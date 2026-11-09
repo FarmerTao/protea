@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import sys
 import time
 from types import SimpleNamespace
 
@@ -128,35 +127,18 @@ def test_3_stall_watchdog_dumps_exact_stack(tmp_path):
     assert inflight["flight_info"]["request_id"] == "req-42"
 
 
-def test_4a_native_agent_initializes_without_deadlock(tmp_path, host_stub, monkeypatch):
-    """Gate 4a: the first provider call acquires no lock twice (regression: R7 stall)."""
-    receipt_file = tmp_path / "provider.jsonl"
-    agent = NativeAgent(receipt_file, max_calls=5)
-    agent.runtime_config = str(tmp_path / "dummy.yaml")
+def test_4a_native_agent_initializes_without_deadlock(tmp_path):
+    class Client:
+        async def achat(self, *args, **kwargs):
+            return '{"decision":"dream","reason":"smoke"}'
 
-    class FakeProvider:
-        async def chat(self, **kwargs):
-            return SimpleNamespace(
-                model="mock-dream",
-                content='{"decision": "dream", "reason": "smoke"}',
-                tool_calls=[],
-                finish_reason="stop",
-                truncated=False,
-                usage={"total_tokens": 12},
-            )
-
-    helpers = sys.modules["opendde_harness.cli._helpers"]
-    monkeypatch.setattr(
-        helpers,
-        "load_runtime_config",
-        lambda p, _: SimpleNamespace(agents=SimpleNamespace(defaults=SimpleNamespace(model="m"))),
-    )
-    monkeypatch.setattr(helpers, "make_provider", lambda r: FakeProvider())
-
-    with StallWatchdog(tmp_path, stage="NATIVE_AGENT_INIT", timeout=2.0):
-        res = agent.ask("dream_trigger", {"hello": "world"}, {"decision": "str", "reason": "str"})
-    assert res["decision"] == "dream"
-    agent.loop.close()
+    agent = NativeAgent(tmp_path / "provider.jsonl", client=Client(), max_calls=5)
+    try:
+        with StallWatchdog(tmp_path, stage="NATIVE_AGENT_INIT", timeout=2.0):
+            res = agent.ask("dream_trigger", {}, {"decision": "str", "reason": "str"})
+        assert res["decision"] == "dream"
+    finally:
+        agent.close()
 
 
 def test_4b_checkpoint_smoke_loop(service, tmp_path):  # noqa: F811

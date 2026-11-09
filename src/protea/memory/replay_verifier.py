@@ -299,6 +299,33 @@ def verify_report(report, *, development, validation, incumbent, budget, replay_
         if seen != expected:
             fail("replay_coverage", len(expected), len(seen), missing=sorted(map(list, expected - seen))[:10])
         eligible.add("incumbent")  # retaining existing text never depends on a replay win
+        from .replay_evaluation import BASELINES, assess, baseline_replay
+
+        baselines = report.get("baselines", [])
+        expected_baselines = {
+            (name, split, t)
+            for name in (*BASELINES, "no_skill")
+            for split, ids_ in [("development", dev_ids), ("validation", val_ids)]
+            for t in ids_
+        }
+        baseline_seen = set()
+        for r in baselines:
+            key = (r.get("baseline"), r.get("split"), r.get("trajectory_id"))
+            if key not in expected_baselines or key in baseline_seen:
+                fail("baseline_coverage", "unique expected baseline", key)
+                continue
+            baseline_seen.add(key)
+            bad.extend(verify_replay(trees[key[2]], r, [], budget))
+            if key[0] != "no_skill":
+                expected_baseline = baseline_replay(normalize_for_replay(trees[key[2]]), key[0], budget)
+                if r.get("trace") != expected_baseline["trace"]:
+                    fail("baseline_policy", key[0], "different recorded decisions")
+        if baseline_seen != expected_baselines:
+            fail("baseline_coverage", len(expected_baselines), len(baseline_seen))
+        evaluation = assess(replays, baselines, validation, [c["id"] for c in candidates[1:]])
+        if report.get("evaluation") != evaluation:
+            fail("promotion_evaluation", evaluation, report.get("evaluation"))
+        eligible &= {"incumbent"} | {k for k, v in evaluation.items() if v["status"] == "supported"}
         if chosen not in eligible:
             fail("selected_eligible", sorted(eligible), chosen)
     else:

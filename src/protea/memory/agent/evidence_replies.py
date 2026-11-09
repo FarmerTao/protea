@@ -12,12 +12,22 @@ class CitedText(StrictOutputModel):
     evidence_ids: list[str] = Field(min_length=1)
 
 
+class CaseContext(CitedText):
+    text: str = Field(min_length=1, max_length=150)
+
+
+class CaseObservation(CitedText):
+    text: str = Field(min_length=1, max_length=250)
+
+
 class CaseSummary(StrictOutputModel):
-    problem: CitedText
-    actions: CitedText
-    outcomes: CitedText
-    applicability: CitedText
-    limitations: CitedText
+    problem: CaseContext
+    actions: CaseContext
+    outcomes: CaseObservation
+    structural_insight: CitedText
+    design_advice: CitedText
+    applicability: CaseContext
+    limitations: CaseObservation
 
 
 class SkillProposal(StrictOutputModel):
@@ -54,9 +64,12 @@ def case_summary_schema(candidate_ids):
     candidate_ids = tuple(sorted(set(candidate_ids)))
     if not candidate_ids:
         raise ValueError("Protein case requires candidate evidence")
-    cited = create_model(
-        "CandidateCitedText", __base__=CitedText, evidence_ids=(list[Literal[candidate_ids]], Field(min_length=1))
-    )
-    return create_model(
-        "CaseSummary", __base__=CaseSummary, **{name: (cited, ...) for name in CaseSummary.model_fields}
-    )
+    fields = {}
+    for name, field in CaseSummary.model_fields.items():
+        cited = create_model(
+            "CandidateCitedText_" + name,
+            __base__=field.annotation,
+            evidence_ids=(list[Literal[candidate_ids]], Field(min_length=1)),
+        )
+        fields[name] = (cited, ...)
+    return create_model("CaseSummary", __base__=CaseSummary, **fields)

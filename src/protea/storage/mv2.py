@@ -166,6 +166,16 @@ class MV2Archive:
                 selected = selected[:limit]
             return [json.loads(canonical(row)) for row in selected]
 
+    def record_ids(self, owner_type, owner_id, kind, *, where=None, order_key=None, reverse=False):
+        """Build a lightweight ordered index without copying record payloads."""
+        scope = self.scope(owner_type, owner_id)
+        with self._lock:
+            rows = self._by_kind.get((*scope, safe_id(kind)), {})
+            selected = [v["record"] for _, v in sorted(rows.items()) if where is None or where(v["record"])]
+            if order_key is not None:
+                selected.sort(key=order_key, reverse=reverse)
+            return tuple(row["id"] for row in selected)
+
     def _check_write(self, key, envelope):
         if self._memory is None:
             raise RuntimeError("Archive is closed")

@@ -34,7 +34,7 @@ def test_native_id_can_be_disambiguated_by_type(service):
         row = dict(id=f"r{i}", logical_id="same", memory_type=kind, generation=1, content="example", data={})
         service.extracted.publish("agent", row)
         refs.append(dict(id=row["id"], logical_id="same", memory_type=kind, owner="agent"))
-    service.extracted._put("commit", "c", dict(generation=1, records=refs))
+    service.extracted._put("commit", "c", dict(generation=1, session_id="fixture", records=refs))
     with pytest.raises(ValueError, match="memory_type"):
         service.extracted.get("agent", memory_id="same")
     assert service.extracted.get("agent", memory_id="same", memory_type="agent_skill")["id"] == "r1"

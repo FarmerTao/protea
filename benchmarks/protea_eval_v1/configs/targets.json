@@ -1,0 +1,50 @@
+[
+  {
+    "id": "T01",
+    "status": "unbound",
+    "selection_stratum": "exposed_polar",
+    "source_url": null,
+    "artifacts": [],
+    "note": "Selection slot, not an instantiated biological target"
+  },
+  {
+    "id": "T02",
+    "status": "unbound",
+    "selection_stratum": "exposed_polar",
+    "source_url": null,
+    "artifacts": [],
+    "note": "Selection slot, not an instantiated biological target"
+  },
+  {
+    "id": "T03",
+    "status": "unbound",
+    "selection_stratum": "broad_mixed",
+    "source_url": null,
+    "artifacts": [],
+    "note": "Selection slot, not an instantiated biological target"
+  },
+  {
+    "id": "T04",
+    "status": "unbound",
+    "selection_stratum": "broad_mixed",
+    "source_url": null,
+    "artifacts": [],
+    "note": "Selection slot, not an instantiated biological target"
+  },
+  {
+    "id": "T05",
+    "status": "unbound",
+    "selection_stratum": "concave",
+    "source_url": null,
+    "artifacts": [],
+    "note": "Selection slot, not an instantiated biological target"
+  },
+  {
+    "id": "T06",
+    "status": "unbound",
+    "selection_stratum": "concave",
+    "source_url": null,
+    "artifacts": [],
+    "note": "Selection slot, not an instantiated biological target"
+  }
+]

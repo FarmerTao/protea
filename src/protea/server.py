@@ -16,6 +16,7 @@ from pathlib import Path
 from .core import ProteaMemory
 from .errors import StaleObservations
 from .memory.text_embeddings import TextEmbeddings
+from .storage.blobs import fsync_directory
 from .storage.mv2 import ArchiveWriteUncertain, MV2Archive, safe_id
 
 
@@ -165,6 +166,8 @@ class LocalService:
             return dict(path=str(memory.rebuild_structure_view()))
         with self.lock:
             if isinstance(op, str) and op.startswith("memory_"):
+                if op == "memory_list":
+                    return self.extracted.list_page(owner, **args)
                 if op == "memory_records":
                     return self.extracted.records(owner, **args)
                 if op == "memory_get":
@@ -177,6 +180,7 @@ class LocalService:
                     raise ValueError("Extraction orchestration is host/agent scoped")
                 operations = {
                     "memory_begin": self.extracted.begin,
+                    "memory_forget_mcp_session": self.extracted.forget_mcp_session,
                     "memory_commit": self.extracted.commit,
                     "memory_fail": self.extracted.fail,
                     "memory_jobs": self.extracted.jobs,
@@ -308,7 +312,7 @@ class LocalService:
 
 
 def http_server(service, token, port, *, writer_token=None):
-    from .client import NATIVE_WRITE_OPS
+    from .client import NATIVE_WRITE_OPS, READ_OPS
 
     if writer_token is not None and (len(writer_token) < 32 or hmac.compare_digest(writer_token, token)):
         raise ValueError("Native writer requires a distinct private credential")
@@ -365,6 +369,8 @@ def http_server(service, token, port, *, writer_token=None):
                 if not 0 < size <= 16_000_000:
                     raise ValueError("Invalid body size")
                 payload = json.loads(self.rfile.read(size))
+                if payload.get("operation") not in NATIVE_WRITE_OPS | READ_OPS:
+                    raise ValueError("Unknown RPC operation")
                 if (payload.get("operation") in NATIVE_WRITE_OPS) != writer:
                     return self.reply(403, {"error": "Incorrect credential for this RPC operation"})
                 result = service.call(payload)
@@ -426,6 +432,8 @@ def main():
                 pass
     if writer_path.stat().st_mode & 0o077:
         raise ValueError("Native writer credential must be private to the service account")
+    # Also sync a reused link: an earlier startup may have failed at this barrier.
+    fsync_directory(writer_path.parent)
     server = http_server(service, token, args.port, writer_token=writer_path.read_text().strip())
     try:
         server.serve_forever()

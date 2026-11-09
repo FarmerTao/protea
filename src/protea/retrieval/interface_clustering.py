@@ -56,6 +56,8 @@ def parse_clusters(text, inputs):
 
 
 def cluster_records(memory, member_ids, *, interface_min=0.5, timeout=300):
+    if type(timeout) not in (int, float) or not math.isfinite(timeout) or not 1 <= timeout <= 3600:
+        raise ValueError("timeout must be a finite number between 1 and 3600 seconds")
     if (
         not isinstance(member_ids, list)
         or not member_ids
@@ -114,7 +116,7 @@ def _cluster_run(memory, rows, executable, version, interface_min, timeout, run,
         # This adapter currently maps dimer observations unambiguously. Never treat
         # one of several possible interfaces in a larger complex as the whole case.
         binder = [c for c, v in roles.items() if v == "binder"]
-        target = [c for c, v in roles.items() if v in {"target", "antigen"}]
+        target = [c for c, v in roles.items() if v in {"target"}]
         if len(roles) != 2 or len(binder) != 1 or len(target) != 1 or any("_" in c for c in roles):
             raise ValueError(
                 "Current native case adapter requires explicit two-chain binder/target roles without underscores"

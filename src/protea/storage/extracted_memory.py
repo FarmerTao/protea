@@ -95,6 +95,8 @@ class ExtractedMemoryStore:
         self._index_lock = threading.RLock()
         self._commit_cache = None
         self._active_cache = {}
+        self._page_cache = {}
+        self._forgotten_sessions = {r["session_id"] for r in self._rows("mcp_forget")}
 
         # Only completed result markers make staged products visible.
         self._dream_heads = {}
@@ -156,6 +158,7 @@ class ExtractedMemoryStore:
 
     def activate_dream(self, key, ids):
         self._dream_heads = {**self._dream_heads, key: frozenset(ids)}
+        self._page_cache.clear()
 
     def _get(self, kind, ident):
         return self.archive.get("agent", self.identities["agent"], "memory_" + kind, ident)
@@ -174,7 +177,8 @@ class ExtractedMemoryStore:
 
     def _active(self, owner):
         native = self._native_active(owner)
-        return native.union(*self._dream_heads.values()) if owner == "agent" else native
+        active = native.union(*self._dream_heads.values()) if owner == "agent" else native
+        return active
 
     def _native_active(self, owner):
         with self._index_lock:
@@ -185,10 +189,71 @@ class ExtractedMemoryStore:
             for batch in self.commits():
                 for row in batch["records"]:
                     if row["owner"] == owner:
-                        versions[(row["memory_type"], row["logical_id"])] = row["id"]
-            active = set(versions.values())
+                        versions[(row["memory_type"], row["logical_id"])] = (
+                            row["id"],
+                            self._session_forgotten(batch["session_id"]),
+                        )
+            active = {
+                ident
+                for (kind, _), (ident, forgotten) in versions.items()
+                if not forgotten or kind in {"user_profile", "agent_profile", "agent_skill"}
+            }
             self._active_cache[owner] = active
             return active
+
+    def _session_forgotten(self, session_id):
+        return session_id.split(".", 1)[0] in self._forgotten_sessions
+
+    def forget_mcp_session(self, *, session_id):
+        # Host-bound random MCP root only; never a global delete or a Harness session.
+        import re
+
+        if not isinstance(session_id, str) or not re.fullmatch(r"mcp-[0-9a-f]{32}", session_id):
+            raise ValueError("Expected a generated MCP session root")
+        count = sum(
+            1
+            for owner in self.identities
+            for r in self.active_records(owner)
+            if (r.get("session_id") == session_id or r.get("session_id", "").startswith(session_id + "."))
+            and r["memory_type"] not in {"user_profile", "agent_profile", "agent_skill"}
+        )
+        self._put("mcp_forget", session_id, dict(session_id=session_id, timestamp_ms=int(time.time() * 1000)))
+        self._forgotten_sessions.add(session_id)
+        self._active_cache.clear()
+        self._page_cache.clear()
+        return dict(
+            status="forgotten",
+            count=count,
+            mode="retrieval_tombstone",
+            retained=["profiles", "skills", "raw_audit_records"],
+        )
+
+    def list_page(self, owner, *, memory_type=None, page=1, page_size=20):
+        if type(page) is not int or page < 1 or type(page_size) is not int or not 1 <= page_size <= 100:
+            raise ValueError("Invalid pagination")
+        key = (owner, memory_type)
+        if key not in self._page_cache:
+            self._page_cache[key] = self.archive.record_ids(
+                owner,
+                self.identities[owner],
+                "memory",
+                where=self._eligible(owner, memory_type=memory_type),
+                order_key=lambda r: (r["generation"], r["id"]),
+                reverse=True,
+            )
+        rows = self._page_cache[key]
+        offset = (page - 1) * page_size
+        return dict(
+            memories=[
+                self.archive.get(owner, self.identities[owner], "memory", ident)
+                for ident in rows[offset : offset + page_size]
+            ],
+            total_count=len(rows),
+            page=page,
+            page_size=page_size,
+            has_more=offset + page_size < len(rows),
+            order="publication_desc",
+        )
 
     def records(self, owner, *, memory_type=None, limit=RECORDS_LIMIT_DEFAULT, include_retired=False, protocol=None):
         if type(limit) is not int or not RECORDS_LIMIT_MIN <= limit <= RECORDS_LIMIT_MAX:
@@ -252,6 +317,8 @@ class ExtractedMemoryStore:
         exact_scope=False,
         conditions=None,
         native_only=False,
+        case_filters=None,
+        generic_only=False,
     ):
         if not isinstance(query, str) or not query.strip() or len(query) > 16000:
             raise ValueError("Nonempty bounded query required")
@@ -259,13 +326,24 @@ class ExtractedMemoryStore:
             raise ValueError(f"top_k must be in {SEARCH_TOP_K_MIN}..{SEARCH_TOP_K_MAX}")
         if memory_type is not None and memory_type not in PRODUCTS:
             raise ValueError("Unknown memory_type")
+        from ..memory.query_filters import accepts, validate_filters
+
+        validate_filters(case_filters)
         active = self._active(owner)
 
         def eligible(row):
             return (
                 row["id"] in active
+                and accepts(row, case_filters)
                 and (not native_only or row.get("source") != "dream")
                 and not row.get("retired")
+                and (
+                    not generic_only
+                    or not (
+                        row.get("source") == "dream"
+                        or row.get("data", {}).get("applicability", {}).get("domain") == "protein_design"
+                    )
+                )
                 and (memory_type is None or row["memory_type"] == memory_type)
                 and (conditions is None or (row["data"].get("protein") or {}).get("conditions") == conditions)
                 and (not exact_scope or (row.get("target"), row.get("protocol")) == (target, protocol))
@@ -299,13 +377,23 @@ class ExtractedMemoryStore:
         for batch in self.commits():
             if batch.get("action") == "ingest":
                 latest[batch["session_id"]] = batch
-        return [dict(session_id=key, tail_items=len(row["tail"])) for key, row in latest.items() if row.get("tail")]
+        return [
+            dict(session_id=key, tail_items=len(row["tail"]))
+            for key, row in latest.items()
+            if row.get("tail") and not self._session_forgotten(key)
+        ]
 
     def state(self, *, session_id=None):
         profile = self.records("user", memory_type="user_profile", limit=1)
         agent = self.records("agent", memory_type="agent_profile", limit=1)
         batches = self.commits()
-        session = [b for b in batches if b["session_id"] == session_id and b.get("action") == "ingest"]
+        session = [
+            b
+            for b in batches
+            if b["session_id"] == session_id
+            and b.get("action") == "ingest"
+            and not self._session_forgotten(b["session_id"])
+        ]
         return dict(
             version=VERSION,
             identities=self.identities,
@@ -320,6 +408,8 @@ class ExtractedMemoryStore:
         if not isinstance(request, dict) or request.get("version") != VERSION:
             raise ValueError("Native extraction version required")
         session_id = safe_id(request["session_id"])
+        if self._session_forgotten(session_id):
+            raise ValueError("MCP session was forgotten")
         if len(canonical(request).encode()) > MODEL_REQUEST_MAX_BYTES:
             raise ValueError(f"Extraction input exceeds {MODEL_REQUEST_MAX_BYTES} bytes; no silent truncation")
         ident = "ingest-" + digest(request)[:32]
@@ -333,6 +423,13 @@ class ExtractedMemoryStore:
                 result=result,
             )
         for job in self._rows("job"):
+            prior = job.get("request", {})
+            if (
+                (request.get("immutable_event") or prior.get("immutable_event"))
+                and request.get("source_id")
+                and (request["session_id"], request["source_id"]) == (prior.get("session_id"), prior.get("source_id"))
+            ):
+                raise ValueError("Immutable experiment event changed on retry")
             if not self._get("commit", job["id"]) and not self._get("failure", job["id"]):
                 raise RuntimeError(
                     "An extraction is running or interrupted: "
@@ -351,6 +448,8 @@ class ExtractedMemoryStore:
         job = self._get("job", job_id)
         if not job:
             raise ValueError("Extraction was not claimed")
+        if self._session_forgotten(job["request"]["session_id"]):
+            raise ValueError("MCP session was forgotten; cannot publish late results")
         old = self._get("commit", job_id)
         if old:
             if old["result_digest"] != digest(
@@ -496,6 +595,7 @@ class ExtractedMemoryStore:
             # Publish the new generation to the derived caches before returning.
             self._commit_cache = None
             self._active_cache.clear()
+            self._page_cache.clear()
         return result
 
     def fail(self, *, job_id, error, receipts):

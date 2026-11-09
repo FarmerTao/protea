@@ -123,7 +123,7 @@ async def record_cycle(self, *, task_id, cycle, config, parent, candidates, skil
         if structure and Path(structure).is_file():
             case["structure_path"] = structure
             case["chain_roles"] = {
-                **{c: "antigen" for c in config.target_chain_ids},
+                **{c: "target" for c in config.target_chain_ids},
                 **{c: "binder" for c in config.binder_chains},
             }
         # Observation identity does not depend on when this candidate became a parent.

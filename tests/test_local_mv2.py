@@ -132,12 +132,12 @@ def test_http_auth_scope_and_service_roundtrip(tmp_path):
     from protea.server import LocalService, http_server
 
     service = LocalService(tmp_path / "archive", project="p", user_id="u", agent_id="a", embedder=Fixture())
-    server = http_server(service, "x" * 32, 0)
+    server = http_server(service, "x" * 32, 0, writer_token="w" * 32)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     base = "http://127.0.0.1:" + str(server.server_port)
 
-    def call(payload, token="x" * 32):
+    def call(payload, token="w" * 32):
         request = urllib.request.Request(
             base + "/rpc",
             data=json.dumps(payload).encode(),

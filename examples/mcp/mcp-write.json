@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "protea": {
+      "command": "python",
+      "args": [
+        "-m",
+        "protea.mcp.server"
+      ],
+      "env": {
+        "PROTEA_URL": "${PROTEA_URL}",
+        "PROTEA_PROJECT": "${PROTEA_PROJECT}",
+        "PROTEA_AGENT_ID": "${PROTEA_AGENT_ID}",
+        "PROTEA_TOKEN_FILE": "${PROTEA_TOKEN_FILE}",
+        "PROTEA_USER_ID": "${PROTEA_USER_ID}",
+        "PROTEA_WRITER_TOKEN_FILE": "${PROTEA_WRITER_TOKEN_FILE}",
+        "PROTEA_MCP_LLM_CONFIG": "${PROTEA_MCP_LLM_CONFIG}"
+      }
+    }
+  }
+}

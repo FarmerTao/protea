@@ -28,6 +28,14 @@ def verify(directory):
         }
     if any(name.startswith("protea/storage/mv2/") for name in wheel):
         raise SystemExit("Native build sources must be in the sdist, not the Python wheel")
+    for name in (
+        "protea/data/plugins/claude-code/.claude-plugin/plugin.json",
+        "protea/data/plugins/claude-code/.mcp.json",
+        "protea/data/opendde-harness-plugin.toml",
+        "protea/data/examples/mcp/mcp.json",
+    ):
+        if name not in wheel:
+            raise SystemExit(f"Missing installed integration resource: {name}")
     for name, digest in manifest.items():
         for files, key in ((wheel, name.removeprefix("src/")), (source, name)):
             if key not in files or hashlib.sha256(files[key]).hexdigest() != digest:

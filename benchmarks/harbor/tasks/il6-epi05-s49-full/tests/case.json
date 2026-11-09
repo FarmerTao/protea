@@ -1,0 +1,12 @@
+{
+  "seed": 49,
+  "arm": "full",
+  "target": "IL6_EPI05",
+  "max_cycles": 10,
+  "candidates_per_cycle": 4,
+  "features": {
+    "cases": true,
+    "native_skills": true,
+    "dream": true
+  }
+}

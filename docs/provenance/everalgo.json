@@ -90,7 +90,7 @@
       "upstream": "packages/everalgo-core/src/everalgo/llm/openai_compat.py",
       "local": "src/protea/llm/openai_compat.py",
       "upstream_sha256": "54e8fe9b14110b43e29cd9c450e886a63b9fef7c2f87effb86ac1427a9bf52ce",
-      "fork_sha256": "65c04fbe5bd3c1f6fda2d7ed4521cee9c030c258b86aef7bfce56812486a2751"
+      "fork_sha256": "c563838b54fcbcf7e85a0937a47947c562fbd85bb20b3529a9335b0857d3f815"
     },
     {
       "upstream": "packages/everalgo-core/src/everalgo/llm/py.typed",
@@ -355,7 +355,7 @@
       "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/case.py",
       "local": "src/protea/memory/agent/case.py",
       "upstream_sha256": "cd4acb14d99e80860338062234f2954294bd5c3826a4013586ee796e47a67d20",
-      "fork_sha256": "271826df138b25ee6d439cd85945f13a11e2990a8b9da9266942ff2969732b51"
+      "fork_sha256": "365962b5248f8ba209b4bc57e157ee82f2d07ff56c56aede41f0b45182a78ae4"
     },
     {
       "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/prompts/skill_maturity.py",
@@ -616,5 +616,6 @@
     "agent_memory/evidence_replies.py",
     "agent_memory/prompts/protein_evidence.py",
     "protein case payload uses verified evidence and recorded events only; raw trajectory remains archived"
-  ]
+  ],
+  "local_revision_note": "2026-11-09 release review: preserved verified-protein case extraction and terminal-response/no-retry behavior in the local fork; upstream commit and hashes unchanged. See LOCAL_CHANGES.md."
 }

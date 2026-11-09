@@ -170,6 +170,10 @@ class MemoryWriter:
             output_language=language,
             source_id=metadata.get("source_id", metadata.get("turn_id")),
         )
+        if metadata.get("immutable_event"):
+            if not request["is_final"] or not request["source_id"]:
+                raise ValueError("Immutable event ingestion requires a final event and source_id")
+            request["immutable_event"] = True
         # ``wire`` above already validated every message; claim time is used only for
         # messages that carry no timestamp of their own.
         return await self._run(request, self._ingest)

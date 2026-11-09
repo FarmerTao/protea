@@ -134,12 +134,11 @@ def test_full_replay_publish_reopen_and_no_sqlite(service, tmp_path):
     result = execute(claim, agent)
     assert len(result["report"]["replays"]) == 2
     assert all(r["new_fold_calls"] == 0 and r["new_mpnn_calls"] == 0 for r in result["report"]["replays"])
-    assert "replay_action" in agent.phases and "select" in agent.phases
+    assert "replay_action" in agent.phases and "select" not in agent.phases
     rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=result))
     skills = service.extracted.records("agent", memory_type="agent_skill", protocol="p")
-    assert skills[0]["data"]["lane"] == "dream" and skills[0]["data"]["revision"] == 1
-    assert not skills[0]["online_benefit_established"]
-    assert list(tmp_path.glob("agents/a/skills/*/SKILL.md"))
+    assert skills == []  # Development-only ties cannot publish a new skill.
+    assert not list(tmp_path.glob("agents/a/skills/*/SKILL.md"))
     assert service.extracted.records("agent", memory_type="agent_skill", protocol="other") == []
     service.close()
     other = LocalService(tmp_path, project="project", user_id="u", agent_id="a", embedder=Fixture())
@@ -390,8 +389,11 @@ def test_unavailable_checkpoint_has_durable_health_receipt(monkeypatch, tmp_path
 
 
 def test_staged_dream_skill_hidden_until_result_is_durable(service, monkeypatch):
-    queued = rpc(service, "dream_submit", dict(development=[tree()], budget=3))
-    saved = execute(rpc(service, "dream_claim"), Agent())
+    from tests.test_replay_discrimination import BranchAgent, winning_inputs
+
+    development, validation = winning_inputs()
+    queued = rpc(service, "dream_submit", dict(development=development, validation=validation, budget=7))
+    saved = execute(rpc(service, "dream_claim"), BranchAgent())
     args = dict(job_id=queued["job_id"], outcome=saved)
     put = service.dream.put
 

@@ -63,8 +63,13 @@ allow-direct-references = true
 packages = ["src/protea"]
 exclude = ["src/protea/storage/mv2/**", "protea/storage/mv2/**"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"plugins" = "protea/data/plugins"
+"opendde-harness-plugin.toml" = "protea/data/opendde-harness-plugin.toml"
+"examples/mcp" = "protea/data/examples/mcp"
+
 [tool.hatch.build.targets.sdist]
-include = ["/.github", "/src", "/tests", "/examples", "/scripts", "/docs", "/licenses", "/README.md", "/QUICKSTART.md", "/CONTRIBUTING.md", "/SECURITY.md", "/CHANGELOG.md", "/LICENSE", "/NOTICE", "/THIRD_PARTY_NOTICES.md", "/Makefile", "/.python-version", "/opendde-harness-plugin.toml", "/pyproject.toml", "/uv.lock"]
+include = ["/.github", "/plugins", "/src", "/tests", "/examples", "/scripts", "/docs", "/licenses", "/README.md", "/QUICKSTART.md", "/CONTRIBUTING.md", "/SECURITY.md", "/CHANGELOG.md", "/LICENSE", "/NOTICE", "/THIRD_PARTY_NOTICES.md", "/Makefile", "/.python-version", "/opendde-harness-plugin.toml", "/pyproject.toml", "/uv.lock"]
 exclude = ["**/*.a", "**/*.so", "**/*.dylib", "**/*.dll", "/src/protea/storage/mv2/third_party/onnxruntime-*/**", "**/.cargo/config.toml", "**/.cargo/config.toml.offline", "**/__pycache__", "**/*.pyc", "**/.venv*", "**/.pytest_cache", "**/.ruff_cache", "**/target", "**/cargo-vendor", "**/dist", "**/build", "/docs/archive", "/tests/archive", "/src/protea/storage/mv2/bindings/python/examples/dataset", "/src/protea/storage/mv2/bindings/python/amazon.pdf"]
 
 [tool.uv.sources]

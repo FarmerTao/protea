@@ -177,7 +177,25 @@ class AgentCaseExtractor:
             summary = await self.aextract_evidence(
                 system=(
                     "Extract ONE agent experience case from the verified protein products and recorded events. "
-                    "Explain goal, decisions, actions, observed outcomes, applicability and limitations. "
+                    "Write a compact protein design experience card, not a numerical experiment log. "
+                    "Spend most prose on structural_insight and design_advice (at most 500 characters each). "
+                    "problem/actions/applicability: at most 150 characters each; outcomes/limitations: at most 250. "
+                    "outcomes: summarize improvement or regression versus the immediate parent and gate pass/fail; "
+                    "keep only the decisive comparison, at most two metric values, rounded for readability. "
+                    "structural_insight: explain the observed region or short motif in terms of supported "
+                    "hydrophobic/aromatic packing, polar character, positive/negative charge, flexibility or exposure. "
+                    "Distinguish observations from mechanistic hypotheses explicitly. A residue's chemistry alone "
+                    "does not establish burial, a salt bridge, hydrogen bonding, binding or a beneficial mechanism. "
+                    "design_advice: give specific Keep / Try / Avoid guidance tied to that evidence, "
+                    "with a rationale and a discriminating next test. Preserve counterexamples and failed gates. "
+                    "Only name motifs or conserved anchors supported by supplied sequences or structural evidence; "
+                    "do not infer that an unchanged motif is beneficial, and mark unsupported mechanisms unknown. "
+                    "When structural evidence is absent, say so and suggest a test instead of inventing an insight. "
+                    "Prefer region names and short motifs to residue inventories. Retain exact chain/position and "
+                    "the supplied coordinate convention only where needed to identify a proposed edit; never "
+                    "silently convert one-based sequence coordinates into zero-based design coordinates. "
+                    "Do not repeat full sequences, fixed-position arrays, paths, candidate IDs or metric tables in prose. "
+                    "Candidate IDs belong in evidence_ids; cite only the candidates needed to support each statement. "
                     "Each field must cite candidate IDs from the evidence. Use only the supplied evidence; do not infer action motives from outcome labels. "
                     "Report objective change versus the immediate parent separately from gate status and admission. "
                     "A gate failure can accompany a lower loss. Use all evaluated variants for statements about all variants. "
@@ -203,7 +221,7 @@ class AgentCaseExtractor:
                 timestamp=memcell.timestamp,
                 task_intent=summary["problem"]["text"],
                 approach=summary["actions"]["text"],
-                key_insight=summary["outcomes"]["text"],
+                key_insight=summary["structural_insight"]["text"],
                 quality_score=0.5,
                 case_kind="protein_design",
                 narrative=summary,

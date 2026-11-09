@@ -1,0 +1,12 @@
+{
+  "host": "zkln-08",
+  "root": "/data/tyy/dev/protein_memory/benchmarks/harbor",
+  "harbor": "0.25.0",
+  "pi": {"package":"@earendil-works/pi-coding-agent", "version":"0.85.1", "node":"22.23.2"},
+  "opendde": {"image_id":"sha256:e8e9cf6f002d535145dff6cafc9aebb42506f566d4fcbfaf192f8b8f68ce604f", "torch":"2.7.1+cu126"},
+  "boltzgen": {"repository":"https://github.com/HannesStark/boltzgen", "revision":"6472b44e8072187e6eaa51271ae6838245206013", "version":"0.3.2", "build_weights":false},
+  "esmfold2": {"esm":"3.4.1.post1", "model_revision":"8fc3ff471022fdce52c77030685eb775de0c00a3", "esmc_revision":"af1602ba7406f521b11bf8f81d52af378cde09e4", "runtime":"separate Python 3.12, official pinned requirements"},
+  "admission": {"mode":"shared", "min_free_memory_mib":40960, "eviction":false},
+  "validation": ["native_harbor_docker_lifecycle", "seeded_cuda_kernel", "package_cli_and_imports", "pinned_weight_identity", "tool_end_to_end", "memory_write_recall_injection", "independent_verifier", "timeout_cleanup", "independent_doc_witness"],
+  "scientific_launch": "only after all applicable validation receipts pass; preserve unknown paid outcomes; no automatic paid retries"
+}

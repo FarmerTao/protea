@@ -1,0 +1,14 @@
+schema_version = "1.4"
+[task]
+name = "protea/opendde-30-control"
+version = "1.0.0"
+[agent]
+timeout_sec = 86400.0
+[verifier]
+timeout_sec = 120.0
+[environment]
+docker_image = "il6-mv2-preflight:prody-2.6.1"
+cpus = 1
+memory_mb = 2048
+gpus = 0
+allow_internet = true

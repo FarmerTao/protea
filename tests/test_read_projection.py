@@ -16,7 +16,7 @@ def populate(service):
         r.update(data={"nested": {"text": "x" * 1000}}, content="fixture", protocol="p")
         service.extracted.publish("agent", r)
         refs.append({k: r[k] for k in ("id", "logical_id", "memory_type")} | {"owner": "agent"})
-    service.extracted._put("commit", "test", {"generation": 1, "records": refs})
+    service.extracted._put("commit", "test", {"generation": 1, "session_id": "fixture", "records": refs})
     return rows
 
 

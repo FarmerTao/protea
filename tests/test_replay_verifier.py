@@ -113,7 +113,7 @@ def test_full_report_passes_and_selection_tamper_caught(service):  # noqa: F811
     kw = dict(development=claim["development"], validation=[], incumbent=[], budget=3)
     assert verify_report(report, **kw)["ok"]
     forged = wire(report)
-    forged["selected"]["skills"][0]["title"] = "edited after selection"
+    forged["selected"]["skills"] = [{"title": "edited after selection"}]
     assert "selected_matches_candidate" in checks(verify_report(forged, **kw)["violations"])
     missing = wire(report)
     missing["replays"].pop()

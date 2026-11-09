@@ -1,0 +1,17 @@
+{
+  "README.md": "74b81ee5e8cc4cc0af91d68929ca1902201ecbe69c4cd20a7d6e08851fdd9f5a",
+  "MANIFEST.md": "b2d730b8471c8413c8453a65666da61742470310667415e7880c3902ab18d859",
+  "runtime/plan.py": "ed919c00784a0fba08ec183e802b0154b07d53eccb73c8a858a54ba2d09bfb42",
+  "runtime/evaluate.py": "6275fdd1b1e1034569ebcc1419c43e58c96f38efe81b9344b8c23ab7b9781978",
+  "tests/test_protocol.py": "e2b009ff06860afb4a48a0df00cd6b82dc9729836889bdfc7cbe9086b3531533",
+  "protocol/SOURCES.md": "4d27eb40c6f895fc2968f57c8e53e5d5df9760207e7ae4264b54831d3c093bdd",
+  "protocol/HARBOR.md": "1d36f77a1010111651cf19b545fe61163e224f3d3a24e2e472f17b65e4964716",
+  "configs/campaign.json": "e2014b18a54526f3770a69878a4245dba8eb8ec4f3d10555eb8b3dc2cb2f23e6",
+  "configs/targets.json": "6db0e6a080869fd990efeecd6c758b9918f973022562d7819f09e77baa1f1192",
+  "configs/planned_trials.csv": "19c54b182fea5b232b6d255b14b31ed496bc8ee768c2991404c464e1170ac944",
+  "templates/CONTRACT.md": "cd7b87b3ca383c2a6a23c25c6f3cdaf4f86f8d74cf8a6fc1102abe4e19f5878d",
+  "refine-logs/EXPERIMENT_TRACKER.md": "fc30a732f47f0a765a6df33e8b55c3bfb7b90d8e2cf4aa1a05cd884108ee38dc",
+  "refine-logs/EXPERIMENT_TRACKER_20261108_183657.md": "fc30a732f47f0a765a6df33e8b55c3bfb7b90d8e2cf4aa1a05cd884108ee38dc",
+  "refine-logs/EXPERIMENT_PLAN_20261108_183657.md": "8b3c7a48e0072d51f4cf446ecee0b510c6343af29b87198e2f1f0a42bd5a5e4d",
+  "refine-logs/EXPERIMENT_PLAN.md": "8b3c7a48e0072d51f4cf446ecee0b510c6343af29b87198e2f1f0a42bd5a5e4d"
+}

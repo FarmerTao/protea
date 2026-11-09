@@ -1,4 +1,4 @@
-"""Biological chain-role extraction and antigen-binder interface verification."""
+"""Biological chain-role extraction and target-binder interface verification."""
 
 from __future__ import annotations
 
@@ -30,10 +30,10 @@ def _chains(value) -> list[str]:
 
 
 def extract_chain_roles(item: dict, namespace: str = "auth_asym_id") -> tuple[dict[str, str] | None, str | None]:
-    """Extract chain->role mapping ('antigen' | 'binder') from a role_manifest or chain_roles dict.
+    """Extract chain->role mapping ('target' | 'binder') from a role_manifest or chain_roles dict.
 
     Supports both full H34 role_manifest objects (with structure_sha256 / annotation_sha256 /
-    auth_asym_id / label_asym_id) and simple {'A': 'antigen', 'B': 'binder'} mappings.
+    auth_asym_id / label_asym_id) and simple {'A': 'target', 'B': 'binder'} mappings.
     """
     if not isinstance(item, dict):
         return None, "missing_role_item"
@@ -41,7 +41,7 @@ def extract_chain_roles(item: dict, namespace: str = "auth_asym_id") -> tuple[di
     if isinstance(direct, dict) and direct:
         roles = {}
         for chain, role in direct.items():
-            if not isinstance(chain, str) or not chain or role not in {"antigen", "binder"}:
+            if not isinstance(chain, str) or not chain or role not in {"target", "binder"}:
                 return None, "invalid_chain_role"
             roles[chain] = role
         return roles, None
@@ -74,11 +74,11 @@ def extract_chain_roles(item: dict, namespace: str = "auth_asym_id") -> tuple[di
     roles = {}
     for key, chain in chains.items():
         if isinstance(chain, str):
-            if chain not in {"antigen", "binder"} or not isinstance(key, str) or not key:
+            if chain not in {"target", "binder"} or not isinstance(key, str) or not key:
                 return None, "invalid_chain_role"
             roles[key] = chain
             continue
-        if not isinstance(chain, dict) or chain.get("role") not in {"antigen", "binder"}:
+        if not isinstance(chain, dict) or chain.get("role") not in {"target", "binder"}:
             return None, "invalid_chain_role"
         if "entity_id" in chain and not chain.get("entity_id"):
             return None, "invalid_chain_role"
@@ -105,11 +105,11 @@ def verify_interface_assignments(
     *,
     default_namespace: str = "auth_asym_id",
 ) -> tuple[dict | None, list[dict]]:
-    """Verify Foldseek interface assignments against antigen/binder chain roles.
+    """Verify Foldseek interface assignments against target/binder chain roles.
 
     Ensures both query and target interfaces span exactly two distinct chains
-    ({'antigen', 'binder'}) and that the aligned chains preserve biological roles
-    (antigen <-> antigen and binder <-> binder).
+    ({'target', 'binder'}) and that the aligned chains preserve biological roles
+    (target <-> target and binder <-> binder).
     """
     valid, rejected, seen = [], [], set()
     for assignment in assignments:
@@ -128,8 +128,8 @@ def verify_interface_assignments(
             reason = "interface_requires_two_distinct_chains"
         elif any(chain not in qr for chain in qc) or any(chain not in tr for chain in tc):
             reason = "unknown_chain"
-        elif {qr[c] for c in qc} != {"antigen", "binder"} or {tr[c] for c in tc} != {"antigen", "binder"}:
-            reason = "not_antigen_binder_interface"
+        elif {qr[c] for c in qc} != {"target", "binder"} or {tr[c] for c in tc} != {"target", "binder"}:
+            reason = "not_target_binder_interface"
         elif any(qr[first] != tr[second] for first, second in zip(qc, tc)):
             reason = "role_mismatch"
         elif not isinstance(assignment.get("assignment_id"), str) or not assignment["assignment_id"]:

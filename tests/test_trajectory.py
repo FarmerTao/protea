@@ -154,6 +154,18 @@ def test_session_feeds_dream_and_skill_version_round_trip(service):  # noqa: F81
     done = rpc(service, "dream_finish", dict(job_id=queued["job_id"], outcome=outcome))
     assert done["status"] == "completed"
     protocol = protocol_id(OBJECTIVE)
+    assert service.extracted.records("agent", memory_type="agent_skill", protocol=protocol) == []
+    from tests.test_replay_discrimination import BranchAgent, winning_inputs
+
+    dev, val = winning_inputs()
+    for t in dev + val:
+        t.update(protocol=protocol)
+    promoted = rpc(service, "dream_submit", dict(development=dev, validation=val, budget=7))
+    promoted_outcome = execute(rpc(service, "dream_claim"), BranchAgent())
+    assert promoted_outcome["report"]["selected"]["skills"]
+    assert (
+        rpc(service, "dream_finish", dict(job_id=promoted["job_id"], outcome=promoted_outcome))["status"] == "completed"
+    )
     skill = service.extracted.records("agent", memory_type="agent_skill", protocol=protocol)[0]["data"]
     assert len(skill["skill_sha256"]) == 64
     # The agent echoes the version it applied; the next tree carries it per node.
@@ -180,13 +192,17 @@ def test_session_feeds_dream_and_skill_version_round_trip(service):  # noqa: F81
     assert node["action"]["applied_skills"] == applied
 
 
-def test_loopback_client(service):  # noqa: F811
+def test_loopback_client(service, tmp_path):  # noqa: F811
     token = "t" * 40
-    server = http_server(service, token, 0)
+    writer_key = tmp_path / "writer"
+    writer_key.write_text("w" * 40)
+    server = http_server(service, token, 0, writer_token="w" * 40)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        client = ProteaClient("http://127.0.0.1:%d" % server.server_port, token, "project", "a")
+        client = ProteaClient(
+            "http://127.0.0.1:%d" % server.server_port, token, "project", "a", writer_token_file=writer_key
+        )
         assert (
             client.call(
                 "trajectory_open",
