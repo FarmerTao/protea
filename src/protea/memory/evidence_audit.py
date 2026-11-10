@@ -12,7 +12,7 @@ import re
 from protea.observations import observed_change
 from protea.storage.serialization import HASH_SCHEME
 
-from .trajectory_dream import ask_validated, evidence_facts, normalize_for_replay, sha256
+from .evidence_utils import ask_validated, evidence_facts, normalize_for_replay, sha256
 
 
 def statements(skills, reason):

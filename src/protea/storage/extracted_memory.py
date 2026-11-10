@@ -98,67 +98,9 @@ class ExtractedMemoryStore:
         self._page_cache = {}
         self._forgotten_sessions = {r["session_id"] for r in self._rows("mcp_forget")}
 
-        # Only completed result markers make staged products visible.
-        self._dream_heads = {}
-        latest = {}
-        for result in self.archive.records("agent", identities["agent"], "dream_result"):
-            if result.get("status") == "completed" and result["revision"] > latest.get(result["key"], {}).get(
-                "revision", 0
-            ):
-                latest[result["key"]] = result
-        for key, result in latest.items():
-            self.activate_dream(key, result["product_ids"])
-
     def publish(self, owner, row):
         """Write an immutable product. Only its producer's commit marker activates it."""
         self.archive.put(owner, self.identities[owner], "memory", row["id"], row, text=row["content"])
-
-    def stage_dream(self, result):
-        from ..memory.structured_skills import render_skill
-
-        ids = []
-        for skill in result["skills"]:
-            logical = digest([result["key"], skill["id"]])[:32]
-            bound = result["skill_applicability"][skill["id"]]
-            content = render_skill(skill)
-            data = dict(
-                skill,
-                id=logical,
-                name=skill["title"],
-                content=content,
-                replay_skill_id=skill["id"],
-                source_case_ids=bound.get("source_case_ids", []),
-                applicability=bound,
-                source_trajectory_refs=skill["evidence_ids"],
-                skill_sha256=digest(skill),
-                status="advisory",
-                revision=result["revision"],
-                lane="dream",
-                evidence_type="conditional_recorded_tree_replay",
-            )
-            ident = "memory-" + digest([result["id"], "agent_skill", logical])[:32]
-            row = dict(
-                id=ident,
-                logical_id=logical,
-                memory_type="agent_skill",
-                data=data,
-                namespace=dict(owner_type="agent", owner_id=self.identities["agent"]),
-                generation=result["revision"],
-                job_id=result["id"],
-                target=result["target"],
-                protocol=result["protocol"],
-                source="dream",
-                content=content,
-                retired=False,
-                online_benefit_established=False,
-            )
-            self.publish("agent", row)
-            ids.append(ident)
-        return ids
-
-    def activate_dream(self, key, ids):
-        self._dream_heads = {**self._dream_heads, key: frozenset(ids)}
-        self._page_cache.clear()
 
     def _get(self, kind, ident):
         return self.archive.get("agent", self.identities["agent"], "memory_" + kind, ident)
@@ -176,9 +118,7 @@ class ExtractedMemoryStore:
             return self._commit_cache
 
     def _active(self, owner):
-        native = self._native_active(owner)
-        active = native.union(*self._dream_heads.values()) if owner == "agent" else native
-        return active
+        return self._native_active(owner)
 
     def _native_active(self, owner):
         with self._index_lock:
@@ -335,14 +275,10 @@ class ExtractedMemoryStore:
             return (
                 row["id"] in active
                 and accepts(row, case_filters)
-                and (not native_only or row.get("source") != "dream")
                 and not row.get("retired")
                 and (
                     not generic_only
-                    or not (
-                        row.get("source") == "dream"
-                        or row.get("data", {}).get("applicability", {}).get("domain") == "protein_design"
-                    )
+                    or not (row.get("data", {}).get("applicability", {}).get("domain") == "protein_design")
                 )
                 and (memory_type is None or row["memory_type"] == memory_type)
                 and (conditions is None or (row["data"].get("protein") or {}).get("conditions") == conditions)

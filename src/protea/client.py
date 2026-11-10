@@ -2,12 +2,10 @@
 
 Python:
     c = ProteaClient.from_env()
-    s = c.call("trajectory_open", target="IL6", objective={...}, root={"sequence": "..."}, root_utility=3.1)
-    c.call("trajectory_record", session_id=s["session_id"], tool="mpnn", inputs=[{"sequence": "..."}],
-           output={"sequence": "..."}, utility=2.4, cost=12.0)
+    cases = c.recall(query="Recorded failures and limitations", target="target-name")
 
 Shell (arguments as one JSON object on stdin or --json):
-    echo '{"session_id": "...", ...}' | python -m protea.client trajectory_record
+    echo '{"query": "...", ...}' | python -m protea.client memory_search
 
 Environment: PROTEA_URL (default http://127.0.0.1:18805), PROTEA_TOKEN_FILE, PROTEA_PROJECT,
 PROTEA_AGENT_ID. Only loopback URLs are accepted; data never leaves the machine.
@@ -37,17 +35,6 @@ NATIVE_WRITE_OPS = frozenset(
         "memory_fail",
         "memory_prepare_protein",
         "memory_forget_mcp_session",
-        "dream_submit",
-        "dream_claim",
-        "dream_finish",
-        "dream_recover",
-        "dream_abandon",
-        "trajectory_open",
-        "trajectory_record",
-        "trajectory_close",
-        "trajectory_submit",
-        "trajectory_schedule",
-        "trajectory_tick",
         "observation_record",
         "rebuild_structure_view",
         "reopen",
@@ -64,11 +51,6 @@ READ_OPS = frozenset(
         "memory_jobs",
         "memory_session",
         "memory_sessions",
-        "dream_delivery_status",
-        "dream_status",
-        "dream_current",
-        "dream_verify",
-        "trajectory_tree",
         "observation_get",
     }
 )

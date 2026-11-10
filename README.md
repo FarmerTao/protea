@@ -32,7 +32,7 @@ Host conversation and tool results
   Biotite for structure parsing. Within a verified interface family, recorded design
   scope and skill declarations can form semantic subclusters using the EverAlgo
   cosine clusterer and the configured BGE model.
-- **Learning:** source-bound skills and Dream's verified, budgeted historical replay.
+- **Learning:** source-bound skills from conversation extraction.
 - **Integration:** loopback HTTP, a Python client, MCP and OpenDDE Harness.
 
 See [query modes and plugin integration](docs/QUERY_MODES.md) for agent-controlled MCP tools, fixed per-cycle Harness retrieval, and experiment event recording.

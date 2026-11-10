@@ -13,9 +13,6 @@ from protea.client import loopback_url, native_writer_path
 from protea.observations import finite as _finite
 from protea.storage.mv2 import digest
 from protea.utils.constants import (
-    DREAM_DEFAULT_BUDGET,
-    DREAM_DEFAULT_CANDIDATES,
-    DREAM_DEFAULT_MAX_CALLS,
     SEARCH_TOP_K_MAX,
     SEARCH_TOP_K_MIN,
 )
@@ -401,117 +398,16 @@ class HarnessBackend:
         )
 
     async def record_trajectory(self, *, task_id, config, records):
-        """Persist recorded design lineage directly to MV2, independent of local databases."""
-        if not records:
-            raise ValueError("No recorded trajectory root")
-        roots = [row for row in records if not row.get("parent_id")]
-        if len(roots) != 1 or not _finite(roots[0].get("objective")):
-            raise ValueError("Trajectory requires exactly one scored initial root")
-        root = roots[0]
-        if not root.get("sequence"):
-            raise ValueError("Trajectory root sequence is missing")
-        objective = evaluation_objective(config)
-        await asyncio.to_thread(
-            self._rpc,
-            "trajectory_open",
-            dict(
-                session_id=task_id,
-                target=config.target,
-                objective=objective,
-                protocol=protocol_id(config),
-                root={"sequence": root["sequence"]},
-                root_utility=root["objective"],
-                root_observation=dict(candidate_id=root["candidate_id"], structure_path=root.get("structure_path")),
-            ),
-        )
-        # The mapping is rebuilt from idempotent MV2 receipts after a process restart.
-        parents = {root["candidate_id"]: "root"}
-        for row in records:
-            if row is root:
-                continue
-            parent = parents.get(row.get("parent_id"))
-            if parent is None:
-                raise ValueError("Trajectory parent is missing or out of order")
-            completed = _finite(row.get("objective"))
-            action = _action_for(row)
-            receipt = await asyncio.to_thread(
-                self._rpc,
-                "trajectory_record",
-                dict(
-                    session_id=task_id,
-                    step_key=row["candidate_id"],
-                    tool="protein_design_candidate",
-                    parent_id=parent,
-                    output={"sequence": row["sequence"]} if row.get("sequence") else {},
-                    status="completed" if completed else "failed",
-                    utility=row["objective"] if completed else None,
-                    cost=1.0,
-                    params=action,
-                    observation=dict(
-                        candidate_id=row["candidate_id"],
-                        cycle=row.get("cycle"),
-                        structure_path=row.get("structure_path"),
-                        gate_passed=row.get("gate_passed"),
-                        gate_reason=row.get("gate_reason"),
-                    ),
-                ),
-            )
-            parents[row["candidate_id"]] = receipt["node_id"]
-        config.metadata["mv2_trajectory"] = dict(session_id=task_id, steps=len(records) - 1)
-        return config.metadata["mv2_trajectory"]
+        """Trajectory recording removed: Dream path has been deleted."""
+        raise NotImplementedError("Trajectory recording removed with Dream system")
 
     async def checkpoint_distillation(self, *, task_id, cycle, config, task_dir, snapshot, is_final=False, **kwargs):
-        policy = self.settings.get("evolution", {})
-        if not policy.get("enabled", False):
-            return None
-        checkpoint_id = task_id + ("@final" if is_final else "@c" + str(cycle))
-
-        def record(result):
-            receipt = dict(checkpoint_id=checkpoint_id, cycle=cycle, **result)
-            root = Path(task_dir)
-            with (root / "protea-mv2-dream-checkpoints.jsonl").open("a") as stream:
-                stream.write(json.dumps(receipt) + "\n")
-            temporary = root / "protea-mv2-dream-status.json.tmp"
-            temporary.write_text(json.dumps(receipt))
-            temporary.replace(root / "protea-mv2-dream-status.json")
-            return receipt
-
-        ref = (getattr(config, "metadata", None) or {}).get("mv2_trajectory")
-        if not ref or ref.get("session_id") != task_id:
-            return record({"status": "unavailable", "reason": "MV2 trajectory was not recorded"})
-        try:
-            if is_final:
-                await asyncio.to_thread(self._rpc, "trajectory_close", dict(session_id=task_id))
-            result = await asyncio.to_thread(
-                self._rpc,
-                "trajectory_schedule",
-                dict(
-                    session_id=task_id,
-                    expected_steps=ref["steps"],
-                    min_new_steps=policy.get("min_new_steps", 40),
-                    interval_seconds=policy.get("interval_seconds", 1800),
-                    budget=int(policy.get("checkpoint_budget", DREAM_DEFAULT_BUDGET)),
-                    candidates=int(policy.get("checkpoint_candidates", DREAM_DEFAULT_CANDIDATES)),
-                    max_calls=int(policy.get("checkpoint_max_calls", DREAM_DEFAULT_MAX_CALLS)),
-                ),
-            )
-        except Exception as exc:
-            record({"status": "failed", "operation": "trajectory_schedule", "error": str(exc)})
-            raise
-        return record(result)
+        """Dream checkpoint removed: Dream path has been deleted."""
+        return None
 
     async def record_task_distillation(self, *, snapshot, config, task_dir):
-        return await self.checkpoint_distillation(
-            task_id=snapshot.task_id,
-            cycle=snapshot.cycle,
-            snapshot=snapshot,
-            config=config,
-            task_dir=task_dir,
-            is_final=True,
-        )
-
-    async def dream_status(self):
-        return await asyncio.to_thread(self._rpc, "dream_status")
+        """Dream distillation removed: Dream path has been deleted."""
+        return None
 
 
 def make_backend(ctx):

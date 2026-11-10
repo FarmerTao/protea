@@ -59,12 +59,6 @@ class LocalService:
             )
             for owner, ident in self.identities.items()
         }
-        from .memory.mv2_dream import DreamStore
-
-        self.dream = DreamStore(self.archive, project, agent_id)
-        from .memory.trajectory import TrajectoryStore
-
-        self.trajectory = TrajectoryStore(self.archive, project, agent_id, self.dream)
         from .storage.extracted_memory import ExtractedMemoryStore
 
         try:
@@ -75,8 +69,6 @@ class LocalService:
         from .memory.unified_cases import UnifiedCases
 
         self.unified_cases = UnifiedCases(self.memories["agent"], self.extracted)
-        self.dream.case_products = self.unified_cases
-        self.dream.products = self.extracted
         self.lock = threading.RLock()
         for memory in self.memories.values():
             memory.write_lock = self.lock
@@ -135,7 +127,7 @@ class LocalService:
             with self.operation():
                 return self._call(payload)
         except ArchiveWriteUncertain:
-            if payload.get("operation") not in {"memory_commit", "memory_fail", "dream_finish"}:
+            if payload.get("operation") not in {"memory_commit", "memory_fail"}:
                 raise
         # These three operations reconcile by immutable job ID. Replay only the
         # supplied storage payload, after releasing the active request pin.
@@ -190,49 +182,13 @@ class LocalService:
                 if op not in operations:
                     raise ValueError("Unknown native memory operation")
                 return operations[op](**args)
-            if isinstance(op, str) and op.startswith("dream_"):
-                if owner != "agent":
-                    raise ValueError("Dream is agent-scoped")
-                operations = {
-                    "dream_submit": self.dream.submit,
-                    "dream_claim": self.dream.claim,
-                    "dream_finish": self.dream.finish,
-                    "dream_delivery_status": self.dream.delivery_status,
-                    "dream_recover": self.dream.recover,
-                    "dream_abandon": self.dream.abandon,
-                    "dream_status": self.dream.status,
-                    "dream_current": self.dream.current,
-                    "dream_verify": self.dream.verify,
-                }
-                if op not in operations:
-                    raise ValueError("Unknown Dream operation")
-                return operations[op](**args)
-            if isinstance(op, str) and op.startswith("trajectory_"):
-                # Tool-boundary recording for any agent; trees feed the same Dream queue.
-                if owner != "agent":
-                    raise ValueError("Attempts are agent-scoped")
-                operations = {
-                    "trajectory_open": self.trajectory.open,
-                    "trajectory_record": self.trajectory.record,
-                    "trajectory_close": self.trajectory.close,
-                    "trajectory_tree": self.trajectory.tree,
-                    "trajectory_submit": self.trajectory.submit,
-                    "trajectory_schedule": self.trajectory.schedule,
-                    "trajectory_tick": self.trajectory.tick,
-                }
-                if op not in operations:
-                    raise ValueError("Unknown trajectory operation")
-                return operations[op](**args)
             if op == "status":
                 stats = memory.stats()
                 from .storage.extracted_memory import PRODUCTS, VERSION
 
                 counts = {kind: self.extracted.count(owner, memory_type=kind) for kind in PRODUCTS}
-                dream_skills = self.extracted.count(owner, memory_type="agent_skill", source="dream")
                 stats["total_skills"] = counts["agent_skill"]
                 stats["total_cases"] = counts["agent_case"]
-                stats["dream_skill_count"] = dream_skills
-                counts["agent_skill"] -= dream_skills
                 stats["native_memory"] = dict(
                     version=VERSION,
                     products={kind: counts[kind] for kind, (track, _) in PRODUCTS.items() if track == owner},
@@ -242,7 +198,6 @@ class LocalService:
                     stats["native_memory"]["budget_pending_count"] = sum(
                         len(job["budget_pending"]) for job in stats["native_memory"]["jobs"]
                     )
-                    stats["dream_jobs"] = self.dream.status()
                 return stats
             if op == "observation_record":
                 if owner != "agent":
@@ -271,8 +226,8 @@ class LocalService:
                     or marker.get("skill_format") != "unified-v1"
                 ):
                     raise ValueError("Archive project identity changed during recovery")
-                from .memory.mv2_dream import DreamStore
-                from .memory.trajectory import TrajectoryStore
+                from .memory.unified_cases import UnifiedCases
+                from .storage.extracted_memory import ExtractedMemoryStore
 
                 memories = {
                     owner: ProteaMemory(
@@ -282,14 +237,8 @@ class LocalService:
                 }
                 for memory in memories.values():
                     memory.write_lock = self.lock
-                dream = DreamStore(archive, self.project, self.identities["agent"])
-                trajectory = TrajectoryStore(archive, self.project, self.identities["agent"], dream)
-                from .memory.unified_cases import UnifiedCases
-                from .storage.extracted_memory import ExtractedMemoryStore
-
                 extracted = ExtractedMemoryStore(archive, self.identities)
                 unified = UnifiedCases(memories["agent"], extracted)
-                dream.case_products, dream.products = unified, extracted
                 stats = archive.stats()
             except BaseException:
                 # Keep the new instance reachable if its close fails, retaining
@@ -300,7 +249,7 @@ class LocalService:
                 except BaseException:
                     logging.getLogger(__name__).exception("Archive cleanup failed during recovery")
                 raise
-            self.archive, self.memories, self.dream, self.trajectory = archive, memories, dream, trajectory
+            self.archive, self.memories = archive, memories
             self.extracted, self.unified_cases = extracted, unified
             self._available = True
             return dict(status="reopened", write_blocked=stats.get("write_blocked"))

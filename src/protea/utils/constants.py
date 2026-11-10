@@ -85,26 +85,6 @@ MAX_SKILL_RENDER_BYTES = 6000
 # Limit relationships are checked by tests/test_shared_contracts.py, not at
 # import time: one edited number must never break ``import``.
 
-# ============================================================================
-# Dream Exploration Parameters
-# ============================================================================
-
-# These are per-job exploration limits, not a predicted bill. Raising them can
-# increase model calls and tokens; early stopping and evidence size determine actual
-# cost. Explicit caller budgets override defaults; persisted jobs/policies retain
-# their recorded settings. Do not infer a fixed cost multiplier from these values.
-# Dream replay session depth
-DREAM_DEFAULT_BUDGET = 20  # Nodes per replay session (was 4)
-DREAM_MAX_BUDGET = 100  # Upper limit for budget
-
-# Dream candidate generation
-DREAM_DEFAULT_CANDIDATES = 2  # Candidates per generation (was 1)
-DREAM_MAX_CANDIDATES = 4  # Upper limit for candidates
-
-# Dream model call limits
-DREAM_DEFAULT_MAX_CALLS = 200  # Total model calls per task (was 60)
-DREAM_MAX_CALLS = 2000  # Upper limit for max_calls
-
 # Skill confidence bounds
 SKILL_CONFIDENCE_FLOOR = 0.3
 SKILL_CONFIDENCE_CEILING = 0.95

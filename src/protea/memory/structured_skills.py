@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from .trajectory_dream import encoded, evidence_facts, validate_skills
+from .evidence_utils import encoded, evidence_facts, validate_skills
 
 POSITIVE_POLARITY_RE = re.compile(
     r"\b(?:improv(?:ed|es|ing|ement)|outperform(?:ed|s|ing)?|better\s+loss|reduced\s+loss|lowered\s+loss|paper\s+improvement|数值改善|纸面上?改善|改善了?)\b",

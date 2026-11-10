@@ -1,0 +1,1 @@
+{"name":"pi-protea","version":"0.1.0","private":true,"type":"module","description":"Protea MCP memory and protein design tools for Pi","keywords":["pi-package"],"pi":{"extensions":["./extensions/protea.mjs"]},"peerDependencies":{"@earendil-works/pi-coding-agent":"*"},"dependencies":{"@modelcontextprotocol/sdk":"1.32.2"}}
