@@ -231,6 +231,13 @@ class Conversation:
             result = future.result()
             # Native ingestion reports completion explicitly, including replayed
             # jobs. Do not turn running_or_interrupted into a successful save.
+            if not isinstance(result, dict) or result.get("status") != "completed":
+                return dict(
+                    write_id=ident,
+                    status="failed" if isinstance(result, dict) and result.get("status") == "failed" else "unresolved",
+                    extraction_id=result.get("id") if isinstance(result, dict) else None,
+                    notice="Extraction is not confirmed complete; reconcile before resubmitting.",
+                )
             pending = (result.get("diagnostics") or {}).get("budget_pending")
             return dict(
                 write_id=ident,

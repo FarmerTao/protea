@@ -310,3 +310,22 @@ def test_writes_without_configuration_fail_before_ingestion(client):
         assert not conv._pending
     finally:
         conv.close()
+
+
+@pytest.mark.parametrize("result", [{"status": "running_or_interrupted"}, {"status": "failed"}, {}, None])
+def test_receipt_never_promotes_unconfirmed_extraction(result):
+    from concurrent.futures import Future
+    future = Future()
+    future.set_result(result)
+    receipt = Conversation._receipt("write-test", future)
+    assert receipt["status"] in {"failed", "unresolved"}
+    assert "product_count" not in receipt
+
+
+def test_receipt_accepts_completed_zero_products():
+    from concurrent.futures import Future
+    future = Future()
+    future.set_result({"status": "completed", "records": []})
+    receipt = Conversation._receipt("write-test", future)
+    assert receipt["status"] == "completed"
+    assert receipt["product_count"] == 0

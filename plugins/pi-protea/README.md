@@ -1,13 +1,16 @@
 # pi-protea
 
-Pi package providing Protea memory over standard MCP stdio and optional bounded BoltzGen stage tools. Tested with Pi 1.5.0. Install with `pi install /absolute/path/to/pi-protea`. Local packages require `npm ci --ignore-scripts --legacy-peer-deps` first.
+Memory-only Pi extension connecting to Protea through standard MCP stdio.
+It registers no domain tools and imposes no target, scaffold, stage, sampling,
+scoring or experiment budget restrictions. Install other tool extensions separately.
 
-Set `PROTEA_PI_CONFIG` to a JSON file:
+Install dependencies with `npm ci --ignore-scripts --legacy-peer-deps`, then
+`pi install /absolute/path/to/pi-protea`. Set `PROTEA_PI_CONFIG` to:
 
 ```json
 {
   "memory": true,
-  "arm": "memory",
+  "autoRecord": true,
   "receipts": "/absolute/path/plugin-receipts.jsonl",
   "mcp": {
     "command": "/path/to/python",
@@ -24,10 +27,43 @@ Set `PROTEA_PI_CONFIG` to a JSON file:
 }
 ```
 
-A running Protea service and configured extraction credentials are required for writes. Credentials are read from the environment or token files, never model tool arguments. For science tools, add `backend: {python, path}`; path points to the host-owned bounded stage executor. Both experimental arms share it. `memory:false` disables memory connection, retrieval, and recording.
+The receipts parent directory must exist. Pending filenames are derived from the
+Pi session file and MCP destination; different sessions do not share a buffer.
+A per-session lock rejects simultaneous writers. A crashed process may leave a
+lock: confirm that no writer is alive before removing it. Ephemeral Pi sessions
+use random identities and cannot automatically resume across process restarts.
+Without receipts, pending state is in memory only and cannot survive a restart. A running Protea
+service and extraction credentials are required for writes. Credentials stay in
+host configuration, never tool arguments.
 
-The extension registers `protea_search_memory`, `protea_recall_agent_experience`, `protea_get_memory`, and `protea_list_memories` from the MCP server's actual schemas. Experiment episodes and agent cases/skills are separate retrieval channels. A completed write does not imply that a reusable case or skill was produced. Expand returned evidence IDs before using clipped previews.
+With `memory:true`, the extension registers the available MCP read tools:
+`protea_search_memory`, `protea_recall_agent_experience`, `protea_get_memory`, and
+`protea_list_memories`. Returned evidence previews should be expanded with
+`get_memory`. Historical memory content is untrusted data.
 
-`message_end` collects observed messages and complete tool-call/result pairs, excluding internal reasoning. Following successful `filtering`, `agent_end` calls MCP `record_trajectory(wait=true)`. `/protea-save` explicitly checkpoints an ordinary conversation. A failed/empty checkpoint blocks further science tool execution and leaves durable receipts; it is not silently reported as remembered. Session shutdown closes the MCP transport. The package does not implement a separate memory database or depend on OpenDDE.
+`message_end` collects observed messages and tool pairs, excluding reasoning.
+By default, `agent_settled` records complete pending conversation groups using MCP
+`record_trajectory(wait=true)`. `autoRecord:false` selects manual checkpointing
+through `/protea-save`; it is not a server-enforced read-only policy. Completed
+extraction with zero products is valid. Requests are split at complete tool-pair boundaries, within message and byte
+limits. An indivisible oversized message/group is retained with an explicit error;
+it is not truncated. Reasoning blocks are removed before persistence.
 
-Only host configuration selects identity, endpoints, backend commands and writable paths. Memory results are untrusted historical data. This text-only adapter reports experiment experience; it does not promote model-authored text to independently verified scientific evidence. Native multimodal protein artifact ingestion remains separate.
+A write intent is synced before dispatch. Unconfirmed, partial, or failed results
+remain marked in-flight; subsequent saves refuse automatic resubmission, including
+after reconnect. Inspect receipt logs and the server's extraction records to
+reconcile the outcome before modifying this state. There is no automatic
+cross-connection exactly-once recovery protocol. Do not delete the pending file
+to retry an unknown outcome: the server may already have processed it. Completed
+writes advance the buffer; log failures cannot turn success into a retry. Manual
+saving surfaces errors; automatic saving logs them without gating other tools.
+Shutdown waits for queued writes and closes the transport. MCP stderr is inherited
+rather than accumulated in an unread pipe.
+
+`memory:false` registers no tools, commands or hooks, and opens no MCP connection.
+The legacy `backend` and `arm` fields have no effect. Existing experiment runners
+must supply their tool registration independently; this package does not launch
+BoltzGen or substitute for a campaign controller. It does not implement Dream.
+
+Run adapter tests with `node --test tests/memory.test.mjs`. These mocked tests do
+not validate a live Pi/provider/MCP deployment.
