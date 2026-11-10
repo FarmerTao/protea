@@ -9,9 +9,6 @@ import pytest
 
 from protea.client import ProteaClient
 from protea.integrations.harness import HarnessBackend
-from protea.memory import trajectory_dream
-from protea.memory.mv2_dream import DreamStore
-from protea.memory.trajectory import TrajectoryStore
 from protea.memory.watchdog import StallWatchdog
 from protea.server import LocalService, http_server
 from tests.backend_fixtures import Fixture
@@ -146,16 +143,6 @@ def test_watchdog_never_replaces_a_real_error(tmp_path):
             raise ValueError("real failure")
 
 
-def test_removed_skill_stack_is_gone():
-    with pytest.raises(ImportError):
-        __import__("protea.validation.applicability_validator")
-    with pytest.raises(ImportError):
-        __import__("protea.storage.skill_with_evidence")
-    assert not hasattr(DreamStore, "add_skill")
-    assert not hasattr(TrajectoryStore, "add_skill")
-    assert not hasattr(trajectory_dream, "review_due")
-
-
 def test_removed_case_search_operation_is_gone(tmp_path):
     """Case retrieval is memory_search with memory_type="agent_case"; the old name must not answer."""
     s = service(tmp_path)
@@ -165,38 +152,3 @@ def test_removed_case_search_operation_is_gone(tmp_path):
             rpc(s, "memory_case_search", dict(query="x"))
     finally:
         s.close()
-
-
-def test_retry_rpc_bounds_repeated_failures():
-    """Ten failures in a row stop the worker; a permanent error still fails immediately."""
-    from protea.client import RPCError
-    from protea.memory.mv2_dream import MAX_REJECTED_RESPONSES, retry_rpc
-
-    class Failing:
-        calls = 0
-
-        def __init__(self, error):
-            self.error = error
-
-        def _rpc(self, operation, arguments=None):
-            self.calls += 1
-            raise self.error("still failing")
-
-    for error in (lambda _: RPCError("dream_finish", 503, "Previous commit outcome uncertain"), ConnectionRefusedError):
-        failing, delays = Failing(error), []
-        with pytest.raises(Exception):
-            retry_rpc(failing, "dream_finish", sleep=delays.append)
-        assert failing.calls == MAX_REJECTED_RESPONSES
-        assert delays == sorted(delays)
-
-    class Permanent:
-        calls = 0
-
-        def _rpc(self, operation, arguments=None):
-            self.calls += 1
-            raise RPCError(operation, 400, "bad request")
-
-    permanent = Permanent()
-    with pytest.raises(RPCError):
-        retry_rpc(permanent, "dream_finish", sleep=lambda _: pytest.fail("no delay"))
-    assert permanent.calls == 1

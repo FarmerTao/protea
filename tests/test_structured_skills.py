@@ -4,9 +4,7 @@ import json
 import pytest
 
 from protea.memory.structured_skills import render_candidates, verify_rendered
-from tests.test_mv2_dream import execute, rpc, service, tree  # noqa: F401
-from tests.test_replay_discrimination import BranchAgent as Agent
-from tests.test_replay_discrimination import winning_inputs
+from tests.evidence_fixtures import tree
 
 
 def proposal():
@@ -77,8 +75,8 @@ def test_failure_and_unknown_gate_are_not_success():
 
 
 def test_only_exact_target_names_are_exempt_from_numeric_prose_guard():
+    from protea.memory.evidence_utils import evidence_facts
     from protea.memory.structured_skills import render
-    from protea.memory.trajectory_dream import evidence_facts
 
     facts = evidence_facts([tree()])
     for f in facts.values():
@@ -89,20 +87,6 @@ def test_only_exact_target_names_are_exempt_from_numeric_prose_guard():
     p["test_steps"] = ["Compare 2.101 and 1.850 for IL6_EPI05"]
     with pytest.raises(ValueError, match="do not rewrite numbers"):
         render(p, facts)
-
-
-def test_publisher_reconstructs_facts_even_with_rebound_semantic_audit(service):  # noqa: F811
-    from protea.memory.evidence_audit import audit
-
-    dev, val = winning_inputs()
-    q = rpc(service, "dream_submit", dict(development=dev, validation=val, budget=7))
-    outcome = execute(rpc(service, "dream_claim"), Agent())
-    report = outcome["report"]
-    # Simulate a permissive semantic reviewer approving changed observation prose.
-    report["selected"]["skills"][0]["counterexamples"] = ["Invented observation"]
-    report["evidence_audit"] = audit(report["selected"]["skills"], report["selection"]["reason"], dev, Agent())
-    assert rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=outcome))["status"] == "failed"
-    assert service.extracted.records("agent", memory_type="agent_skill", protocol="p") == []
 
 
 def test_render_budget_feedback_includes_code_generated_evidence_cost():

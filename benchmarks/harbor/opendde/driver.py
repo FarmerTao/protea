@@ -54,8 +54,6 @@ def main():
  assert (R/'witness.json').exists(),'independent environment witness required'
  marker=d/'launch-attempt.json'
  with marker.open('x') as f:json.dump(dict(at=time.time(),harbor_parent=parent,driver_pid=os.getpid()),f)
- if arm=='memory':
-  service(d,'dream-worker',[PY,'-m','protea.memory.mv2_dream','--config',str(d/'config.json'),'--state',str(d/'dream')])
  env={**ENV,'OPENDDE_HARNESS_PROTEIN_DESIGN_ROOT':str(d/'tasks'),'OPENDDE_HARNESS_TRACING':'1','OPENDDE_HARNESS_TRACING_DIR':str(d/'traces')}
  # A timeout is an unknown launch outcome: never retry this command.
  result=subprocess.run([PY,CLI,'protein-design','start','--config',str(d/'design.yaml'),'--opendde-config',str(d/'config.json'),'--json'],env=env,cwd=R,capture_output=True,text=True,timeout=180)

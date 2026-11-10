@@ -279,31 +279,6 @@ def test_recorded_event_without_fabricated_user_turn_uses_same_extractor(service
     assert not rpc(service, "memory_records", owner="user")
 
 
-def test_dream_only_binds_development_products_and_keeps_conditions(service):
-    from protea.memory.protein_case import protein_scope
-    from tests.test_mv2_dream import tree
-
-    ingest(service, [sequence_candidate(sequence="AAAA")], session="dev", conditions={"fixed": [1]})
-    ingest(service, [sequence_candidate(sequence="CCCC")], session="validation", stamp=STAMP + 100)
-    rows = rpc(service, "memory_records", dict(memory_type="agent_case"))
-    dev_case = next(r for r in rows if r["session_id"] == "dev")
-    validation_case = next(r for r in rows if r["session_id"] == "validation")
-    dev, val = tree("dev@c4", "dev"), tree("validation@c4", "validation")
-    for t in (dev, val):
-        t.update(scope="p", target="T")
-    val["initial_observation"]["sequence"] = "CCCC"
-    rpc(service, "dream_submit", dict(development=[dev], validation=[val], budget=2))
-    claim = rpc(service, "dream_claim")
-    bindings = claim["protein_bindings"]
-    assert all(key.startswith("dev@c4:") for key in bindings)
-    assert bindings["dev@c4:root"]["source_case_ids"] == [dev_case["logical_id"]]
-    assert validation_case["logical_id"] not in json.dumps(bindings)
-    bound = protein_scope([bindings["dev@c4:root"]])
-    assert bound["conditions"] == [{"fixed": [1]}]
-    assert bound["source_case_versions"] == {dev_case["logical_id"]: dev_case["id"]}
-    assert bound["transfer_status"] == "hypothesis_requires_query_match"
-
-
 def test_commit_rejects_forged_protein_binding(service):
     w = writer(service, ProteinProvider())
     original = w.rpc
@@ -478,76 +453,6 @@ def test_conditions_are_filtered_before_text_top_k(service, monkeypatch):
     )
     assert len(hits) == 1
     assert seen[0]["conditions"] == {"fixed": [1]}
-
-
-def test_dream_published_skill_requires_source_binding_and_query_conditions(service, monkeypatch, request):
-    from protea.memory.mv2_dream import execute
-    from tests.test_replay_discrimination import BranchAgent as Agent
-    from tests.test_replay_discrimination import informative_tree
-
-    ingest(service, [sequence_candidate(sequence="AAAC")], session="dev", conditions={"fixed": [1]})
-    dev = informative_tree("dev")
-    dev["nodes"][0]["observation"] = {"sequence": "AAAC"}
-    dev.update(scope="p", target="T")
-    queued = rpc(
-        service,
-        "dream_submit",
-        dict(
-            development=[dev],
-            validation=[dict(informative_tree(f"held{i}"), scope="p", target="T") for i in range(5)],
-            budget=7,
-        ),
-    )
-    claim = rpc(service, "dream_claim")
-
-    class BoundAgent(Agent):
-        def ask(self, phase, payload, contract):
-            result = super().ask(phase, payload, contract)
-            if phase == "propose":
-                result["candidates"][0]["skills"][0]["evidence_ids"] = ["dev@final:a"]
-            return result
-
-    rpc(service, "dream_finish", dict(job_id=queued["job_id"], outcome=execute(claim, BoundAgent())))
-    monkeypatch.setattr(
-        "protea.retrieval.mmseqs.MMseqsSearch.search_details",
-        lambda self, query, seqs: [dict(id=i, bits=100, fident=1.0) for i, seq in seqs.items() if seq == query],
-    )
-    args = dict(
-        memory_type="agent_case",
-        sequence="AAAC",
-        target="T",
-        protocol="p",
-        conditions={"fixed": [1]},
-        include_skills=True,
-    )
-    hits = rpc(service, "memory_search", args)
-    from threading import Thread
-
-    from protea.client import ProteaClient
-    from protea.server import http_server
-
-    token = "test-token" * 4
-    server = http_server(service, token, 0)
-    thread = Thread(target=server.serve_forever)
-    thread.start()
-
-    def close_server():
-        server.shutdown()
-        thread.join()
-        server.server_close()
-
-    request.addfinalizer(close_server)
-    client = ProteaClient(f"http://127.0.0.1:{server.server_port}", token, "p", "a")
-    dream = next(h for h in hits if h["match_type"] == "dream_source_case_binding")
-    rows = client.call("memory_records", memory_type="agent_skill", protocol="p", limit=50)
-    assert len(rows) == 2
-    assert {r["logical_id"] for r in rows} == {h["case_id"] for h in hits if h["memory_type"] == "agent_skill"}
-    assert client.get(dream["case_id"])["source"] == "dream"
-    assert client.export_skill(dream["case_id"])["markdown"] == client.get(dream["case_id"])["data"]["content"]
-    assert client.status()["total_skills"] == 2
-    assert client.search_memory(owner="agent", query="protein", memory_type="agent_skill", top_k=10)
-    assert client.call("memory_records", memory_type="agent_skill", protocol="another") == []
-    assert not rpc(service, "memory_search", dict(args, conditions={"fixed": [2]}))
 
 
 def test_public_client_consult_and_export_use_canonical_records(service, tmp_path, monkeypatch):

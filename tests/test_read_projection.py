@@ -9,7 +9,7 @@ def populate(service):
         dict(id="old", logical_id="case", memory_type="agent_case", generation=0, retired=False, source="native"),
         dict(id="new", logical_id="case", memory_type="agent_case", generation=1, retired=False, source="native"),
         dict(id="retired", logical_id="skill", memory_type="agent_skill", generation=1, retired=True, source="native"),
-        dict(id="dream", logical_id="dream", memory_type="agent_skill", generation=1, retired=False, source="dream"),
+        dict(id="active", logical_id="active", memory_type="agent_skill", generation=1, retired=False, source="native"),
     ]
     refs = []
     for r in rows:
@@ -41,19 +41,19 @@ def test_projection_slices_before_copy_and_never_leaks_internal_dicts(service, m
     assert service.extracted.records("agent", limit=1) == expected[:1]
 
 
-def test_count_preserves_active_retired_dream_and_scope_semantics(service):
+def test_count_preserves_active_retired_native_and_scope_semantics(service):
     populate(service)
     for kind in ("agent_case", "agent_skill", "agent_profile"):
         assert service.extracted.count("agent", memory_type=kind) == len(
             service.extracted.active_records("agent", memory_type=kind)
         )
     assert service.extracted.count("agent", memory_type="agent_case") == 1
-    assert service.extracted.count("agent", memory_type="agent_skill", source="dream") == 1
+    assert service.extracted.count("agent", memory_type="agent_skill", source="native") == 1
     assert service.extracted.count("user") == 0
     status = rpc(service, "status")
     assert status["total_cases"] == 1 and status["total_skills"] == 1
-    assert status["dream_skill_count"] == 1
-    assert status["native_memory"]["products"]["agent_skill"] == 0
+    assert "dream_skill_count" not in status
+    assert status["native_memory"]["products"]["agent_skill"] == 1
     assert len(service.extracted.records("agent", include_retired=True)) == 3
     assert service.extracted.active_records("agent", protocol="other") == []
 

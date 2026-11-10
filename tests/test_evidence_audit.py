@@ -3,10 +3,7 @@ import copy
 import pytest
 
 from protea.memory.evidence_audit import arithmetic_issues, audit, verify_audit
-from protea.memory.mv2_dream import execute
-from tests.test_mv2_dream import rpc, service, tree  # noqa: F401
-from tests.test_replay_discrimination import BranchAgent as Agent
-from tests.test_replay_discrimination import winning_inputs
+from tests.evidence_fixtures import rpc, service, tree  # noqa: F401
 
 
 def skill(text):
@@ -44,13 +41,35 @@ def test_direction_and_negation():
     assert not arithmetic_issues([dict(id="s", text="Loss did not improve from 1.0 to 2.0.")], "lower")
 
 
-def test_missing_or_altered_audit_cannot_publish(service):  # noqa: F811
-    dev, val = winning_inputs()
-    q = rpc(service, "dream_submit", dict(development=dev, validation=val, budget=7))
-    outcome = execute(rpc(service, "dream_claim"), Agent())
-    del outcome["report"]["evidence_audit"]
-    assert rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=outcome))["status"] == "failed"
-    assert service.extracted.records("agent", memory_type="agent_skill", protocol="p") == []
+@pytest.mark.parametrize(
+    "text,count",
+    [
+        ("stall rounds from 1 to 2, population from 7 to 9, variant improved", 0),
+        ("Loss improved from 7 to 6 and population from 7 to 9.", 0),
+        ("Loss improved from 6 to 7 and population from 7 to 9.", 1),
+        ("Population improved from 7 to 9.", 0),
+        ("Population improved numerically from 7 to 9.", 0),
+        ("Loss from 6 to 7, but the variant improved.", 1),
+        ("Loss improved from 7 to 6 and score worsened from 8 to 9.", 0),
+    ],
+)
+def test_counter_transitions_are_not_objective_changes(text, count):
+    assert len(arithmetic_issues([dict(id="s", text=text)], "lower")) == count
+
+
+class Agent:
+    def ask(self, phase, payload, contract):
+        return {
+            "reviews": [
+                {
+                    "statement_id": row["id"],
+                    "verdict": "hypothesis",
+                    "reason": "Bounded advice",
+                    "evidence_ids": row["evidence_ids"],
+                }
+                for row in payload["statements"]
+            ]
+        }
 
 
 def test_binding_rejects_text_or_evidence_tampering():
@@ -79,36 +98,8 @@ def test_review_must_cover_every_statement():
         audit([skill("Compare parents")], "Trial", [tree()], Omit())
 
 
-def test_rejected_prose_retains_incumbent_and_records_reason(service):  # noqa: F811
-    class Reject(Agent):
-        def ask(self, phase, payload, contract):
-            value = super().ask(phase, payload, contract)
-            if phase == "evidence_audit":
-                value["reviews"][0].update(verdict="reject", reason="Unjustified claim")
-            return value
+def test_unknown_skill_evidence_is_rejected():
+    from protea.memory.evidence_utils import validate_skills
 
-    dev, val = winning_inputs()
-    q = rpc(service, "dream_submit", dict(development=dev, validation=val, budget=7))
-    outcome = execute(rpc(service, "dream_claim"), Reject())
-    report = outcome["report"]
-    assert report["selected"]["id"] == "incumbent"
-    assert report["rejected_candidate"]["selected"]["id"] == "trial"
-    assert not report["evidence_audit"]["passed"]
-    assert rpc(service, "dream_finish", dict(job_id=q["job_id"], outcome=outcome))["status"] == "completed"
-    assert service.extracted.records("agent", memory_type="agent_skill", protocol="p") == []
-
-
-@pytest.mark.parametrize(
-    "text,count",
-    [
-        ("stall rounds from 1 to 2, population from 7 to 9, variant improved", 0),
-        ("Loss improved from 7 to 6 and population from 7 to 9.", 0),
-        ("Loss improved from 6 to 7 and population from 7 to 9.", 1),
-        ("Population improved from 7 to 9.", 0),
-        ("Population improved numerically from 7 to 9.", 0),
-        ("Loss from 6 to 7, but the variant improved.", 1),
-        ("Loss improved from 7 to 6 and score worsened from 8 to 9.", 0),
-    ],
-)
-def test_counter_transitions_are_not_objective_changes(text, count):
-    assert len(arithmetic_issues([dict(id="s", text=text)], "lower")) == count
+    with pytest.raises(ValueError, match="unknown source evidence"):
+        validate_skills([skill("Bounded advice")], set())

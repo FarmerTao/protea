@@ -11,41 +11,21 @@ import pytest
 from protea import observations
 from protea.client import ProteaClient, RetryPolicy, RPCError, call, retry_call, retry_call_async
 from protea.integrations import harness
-from protea.memory import evidence_audit, replay_verifier, trajectory_dream
-from protea.memory.mv2_dream import _job_state
+from protea.memory import evidence_audit, evidence_utils
 from protea.storage.mv2 import digest
-from protea.storage.serialization import HASH_SCHEME, canonical
-from tests.test_mv2_dream import tree
+from protea.storage.serialization import canonical
 
 
 def test_hashes_match_across_archive_replay_and_audit():
     value = {"unicode": "蛋白质", "nested": [1, True, {"b": 2, "a": 1}]}
     expected = hashlib.sha256(canonical(value).encode()).hexdigest()
-    assert trajectory_dream.encoded(value) == canonical(value)
-    assert trajectory_dream.sha256(value) == digest(value) == expected
+    assert evidence_utils.encoded(value) == canonical(value)
+    assert evidence_utils.sha256(value) == digest(value) == expected
     for invalid in [float("inf"), float("nan")]:
         with pytest.raises(ValueError):
             digest(invalid)
         with pytest.raises(ValueError):
-            trajectory_dream.sha256(invalid)
-
-
-def test_replay_rejects_unknown_or_unversioned_hash_scheme():
-    t = trajectory_dream.normalize_for_replay(tree())
-
-    def choose(skills, view):
-        return dict(action="continue", parent_id=view["available_parents"][0])
-
-    report = trajectory_dream.replay(t, [], choose, budget=2)
-    assert report["hash_scheme"] == HASH_SCHEME
-    assert replay_verifier.verify_replay(t, report, [], 2) == []
-    for scheme in [None, "spaced-json-sha256-v0"]:
-        altered = dict(report)
-        if scheme is None:
-            del altered["hash_scheme"]
-        else:
-            altered["hash_scheme"] = scheme
-        assert replay_verifier.verify_replay(t, altered, [], 2)[0]["check"] == "hash_scheme"
+            evidence_utils.sha256(invalid)
 
 
 def test_audit_rejects_unversioned_binding_before_publication():
@@ -57,7 +37,7 @@ def test_shared_measurements_reject_bool_and_nonfinite():
     for value in [True, False, None, "2", float("nan"), float("inf")]:
         assert not observations.finite(value)
         assert not harness._finite(value)
-        assert not trajectory_dream.number(value)
+        assert not observations.finite(value)
     assert not observations.finite(10**1000)
     assert observations.finite(10**100)
     assert observations.sequence_edits("AAAA", "AACA") == ["A3C"]
@@ -125,15 +105,6 @@ def test_retry_policies_never_retry_application_rejection():
 
     assert retry_call(transient, policy=RetryPolicy(attempts=4), sleep=delays.append) == "delivered"
     assert delays == [1, 2, 4]
-
-
-def test_abandonment_and_terminal_wait_have_consistent_precedence():
-    assert _job_state(result="failed", claimed=True) == "failed"
-    assert _job_state(result="failed", claimed=True, abandoned=True) == "abandoned"
-    assert _job_state(result="wait", claimed=True, interrupted=True) == "wait"
-    assert _job_state(result="completed", interrupted=True) == "completed"
-    assert _job_state(claimed=True) == "running_or_interrupted"
-    assert _job_state() == "queued"
 
 
 def test_case_evaluator_identity_cannot_disagree_with_outcome():
@@ -244,12 +215,3 @@ def test_mcp_token_configuration(monkeypatch, tmp_path, kind):
     else:
         with pytest.raises(ValueError, match="PROTEA_TOKEN_FILE or PROTEA_API_KEY"):
             server.init_store()
-
-
-def test_trajectory_inline_limit_is_enforced():
-    from protea.memory.trajectory import small
-    from protea.utils.constants import TRAJECTORY_SMALL_PAYLOAD_MAX_BYTES as limit
-
-    assert small("x" * (limit - 2), "value") == "x" * (limit - 2)
-    with pytest.raises(ValueError, match="exceeds"):
-        small("x" * (limit - 1), "value")
