@@ -340,13 +340,12 @@ def main():
     parser.add_argument("--project", required=True)
     parser.add_argument("--user-id", required=True)
     parser.add_argument("--agent-id", required=True)
-    parser.add_argument("--model-dir", required=True)
+    parser.add_argument("--model-dir", help="Verified local embedding model; omitted: automatically download/cache BGE")
     parser.add_argument("--token-file", required=True)
     parser.add_argument("--port", type=int, default=18805)
     parser.add_argument("--artifact-root", action="append", default=[])
     args = parser.parse_args()
     os.environ["MEMVID_TELEMETRY"] = "0"
-    os.environ["HF_HUB_OFFLINE"] = "1"
     token = Path(args.token_file).read_text().strip()
     os.chmod(args.token_file, 0o600)
     if len(token) < 32:

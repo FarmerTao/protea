@@ -2,6 +2,16 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 
+export function memoryReadError(tool, response) {
+  const info = response.structuredContent || {};
+  if (info.error_code === 'MEMORY_OWNER_TYPE_MISMATCH') {
+    return new Error(`${tool}: MEMORY_OWNER_TYPE_MISMATCH. owner=agent accepts case, skill, profile (default case); owner=user accepts episode, atomic_fact, foresight, reflection, profile (default episode). Correct the arguments and retry.`);
+  }
+  // Never echo arbitrary server text, stored content, credentials or traceback bodies.
+  const type = typeof info.error_type === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(info.error_type) ? info.error_type : 'UnknownError';
+  return new Error(`${tool}: Protea MCP read failed (${type}); check arguments and service configuration. This response alone does not establish a connection failure.`);
+}
+
 export function normalize(messages) {
   const rows = [];
   for (const m of messages) {
@@ -96,7 +106,7 @@ export async function registerMemory(pi, cfg, client) {
       execute: async (id, args) => {
         const response = await client.callTool({name: tool.name, arguments: args}, undefined, {timeout: 180000});
         log({kind: 'recall', tool: tool.name});
-        if (response.isError) throw Error('Protea MCP read failed');
+        if (response.isError) throw memoryReadError(tool.name, response);
         return {content: response.content, details: response.structuredContent || {}};
       }});
   }

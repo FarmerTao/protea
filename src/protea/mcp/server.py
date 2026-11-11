@@ -89,14 +89,20 @@ async def call_tool(name: str, arguments: dict) -> types.CallToolResult:
         )
     except Exception as exc:
         # Never echo credentials, response bodies or evidence content into prompts.
+        from .operations import MemoryOwnerTypeError
+
         errors = {"status": "failed", "error_type": type(exc).__name__}
+        if isinstance(exc, MemoryOwnerTypeError):
+            errors.update(error_code=exc.code, message=exc.public_message)
         if conversation is not None:
             errors["write_receipts"] = await asyncio.to_thread(conversation.receipts)
         return types.CallToolResult(
             content=[
                 types.TextContent(
                     type="text",
-                    text=f"{name} failed ({type(exc).__name__}); check arguments and service configuration.",
+                    text=errors.get(
+                        "message", f"{name} failed ({type(exc).__name__}); check arguments and service configuration."
+                    ),
                 )
             ],
             structuredContent=errors,

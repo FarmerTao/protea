@@ -70,14 +70,14 @@ TOOL_SPECS = {
     "get_profile": ToolSpec("Read the synthesized user profile. This is not an event search.", obj({})),
     "list_memories": ToolSpec(
         "Browse native memories newest first by publication order, with pagination. Defaults to user episodes. "
-        "Agent cases/skills are available through owner=agent. Profiles map to the selected owner.",
+        "For owner=agent the default is case; use skill explicitly for skills. Profiles map to the selected owner.",
         obj(
             {
                 "owner": OWNER,
                 "memory_type": {
                     "type": "string",
                     "enum": ["episode", "profile", "atomic_fact", "foresight", "reflection", "case", "skill"],
-                    "default": "episode",
+                    "description": "Omit for owner-dependent default: user=episode, agent=case. Explicit types must match owner.",
                 },
                 "page": {"type": "integer", "minimum": 1, "default": 1},
                 "page_size": {"type": "integer", "minimum": 1, "maximum": 100, "default": 20},

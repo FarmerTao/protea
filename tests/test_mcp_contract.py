@@ -315,6 +315,7 @@ def test_writes_without_configuration_fail_before_ingestion(client):
 @pytest.mark.parametrize("result", [{"status": "running_or_interrupted"}, {"status": "failed"}, {}, None])
 def test_receipt_never_promotes_unconfirmed_extraction(result):
     from concurrent.futures import Future
+
     future = Future()
     future.set_result(result)
     receipt = Conversation._receipt("write-test", future)
@@ -324,8 +325,62 @@ def test_receipt_never_promotes_unconfirmed_extraction(result):
 
 def test_receipt_accepts_completed_zero_products():
     from concurrent.futures import Future
+
     future = Future()
     future.set_result({"status": "completed", "records": []})
     receipt = Conversation._receipt("write-test", future)
     assert receipt["status"] == "completed"
     assert receipt["product_count"] == 0
+
+
+@pytest.mark.parametrize(
+    "args,owner,kind",
+    [
+        ({}, "user", "episode"),
+        ({"owner": "agent"}, "agent", "agent_case"),
+        ({"owner": "agent", "memory_type": "skill"}, "agent", "agent_skill"),
+        ({"owner": "agent", "memory_type": "profile"}, "agent", "agent_profile"),
+    ],
+)
+def test_list_owner_defaults(args, owner, kind):
+    class Store:
+        def memory_call(self, operation, **kwargs):
+            assert operation == "memory_list"
+            assert kwargs["owner"] == owner
+            assert kwargs["memory_type"] == kind
+            return {"memories": [], "total_count": 0}
+
+    assert spec.invoke("list_memories", args, Store())["memories"] == []
+    assert "default" not in spec.TOOL_SPECS["list_memories"].parameters["properties"]["memory_type"]
+
+
+@pytest.mark.asyncio
+async def test_owner_error_is_actionable_without_leaking_server_errors(monkeypatch):
+    from protea.mcp import server
+    from protea.mcp.operations import MemoryOwnerTypeError
+
+    monkeypatch.setattr(server, "conversation", None)
+
+    async def invalid(*args):
+        raise MemoryOwnerTypeError("private exception details")
+
+    monkeypatch.setattr(server, "invoke", invalid)
+    result = await server.call_tool("list_memories", {"owner": "agent", "memory_type": "episode"})
+    assert result.isError
+    assert result.structuredContent["error_code"] == "MEMORY_OWNER_TYPE_MISMATCH"
+    assert "owner=agent" in result.content[0].text
+    assert "private" not in result.model_dump_json()
+
+    async def secret(*args):
+        raise RuntimeError("private credential")
+
+    monkeypatch.setattr(server, "invoke", secret)
+    result = await server.call_tool("list_memories", {})
+    assert "private" not in result.model_dump_json()
+
+
+def test_explicit_owner_type_mismatch_is_not_silently_rewritten():
+    from protea.mcp.operations import MemoryOwnerTypeError
+
+    with pytest.raises(MemoryOwnerTypeError):
+        spec.invoke("list_memories", {"owner": "agent", "memory_type": "episode"}, object())

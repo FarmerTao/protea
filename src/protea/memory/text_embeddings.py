@@ -5,10 +5,13 @@ No Laya requests or lexical/hash fallbacks. Model failures remain visible.
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import math
 import os
+import shutil
+import tempfile
 import threading
 from importlib.metadata import version
 from pathlib import Path
@@ -41,7 +44,7 @@ class TextEmbeddings:
 
     def __init__(self, *, cache_dir=None, model_dir=None):
         self.cache_dir = cache_dir
-        self.model_dir = model_dir or os.environ.get("PROTEA_EMBEDDING_DIR")
+        self.model_dir = model_dir or os.environ.get("PROTEA_EMBEDDING_DIR") or self._provision(cache_dir)
         self._model = None
         self._load_lock = threading.Lock()
         if self.model_dir:
@@ -58,13 +61,58 @@ class TextEmbeddings:
             fingerprint = hashlib.sha256(canonical(manifest).encode()).hexdigest()
             self.model_name = self.model_name + "@" + fingerprint
 
+    @classmethod
+    def _download(cls, cache):
+        from fastembed.text.onnx_embedding import OnnxTextEmbedding
+
+        offline = any(os.getenv(k, "").lower() in {"1", "true", "yes"} for k in ("HF_HUB_OFFLINE", "PROTEA_OFFLINE"))
+        return OnnxTextEmbedding.download_model(
+            OnnxTextEmbedding._get_model_description(cls.base_model),
+            str(cache / "downloads"),
+            local_files_only=offline,
+        )
+
+    @classmethod
+    def _provision(cls, cache_dir):
+        cache = (
+            Path(cache_dir or os.getenv("PROTEA_EMBEDDING_CACHE") or Path.home() / ".cache" / "protea" / "embeddings")
+            .expanduser()
+            .resolve()
+        )
+        cache.mkdir(parents=True, exist_ok=True)
+        target = cache / "bge-small-en-v1.5"
+        with (cache / ".install.lock").open("a") as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            if target.exists():
+                return target  # Constructor verifies every file; never replace a corrupt pinned model.
+            try:
+                source = cls._download(cache)
+                with tempfile.TemporaryDirectory(dir=cache, prefix=".install-") as temporary:
+                    staged = Path(temporary) / "model"
+                    shutil.copytree(
+                        source, staged, ignore=shutil.ignore_patterns(".cache", ".git", "*.lock", "manifest.json")
+                    )
+                    files = {
+                        str(p.relative_to(staged)): hashlib.sha256(p.read_bytes()).hexdigest()
+                        for p in staged.rglob("*")
+                        if p.is_file() and p.name != "manifest.json"
+                    }
+                    if not {"model_optimized.onnx", "tokenizer.json", "config.json"} <= set(files):
+                        raise ValueError("Downloaded embedding model is incomplete")
+                    (staged / "manifest.json").write_text(
+                        json.dumps({"model": cls.base_model, "files": files}, sort_keys=True)
+                    )
+                    staged.rename(target)
+            except Exception as exc:
+                raise RuntimeError(
+                    "Embedding model setup failed. Check network/cache permissions or supply a verified "
+                    "PROTEA_EMBEDDING_DIR. For offline use, populate the cache first."
+                ) from exc
+        return target
+
     def _load(self):
         with self._load_lock:
             if self._model is None:
-                if not self.model_dir:
-                    raise RuntimeError(
-                        "Set PROTEA_EMBEDDING_DIR to a verified local model directory; automatic downloads are disabled"
-                    )
                 from fastembed import TextEmbedding
 
                 self._model = TextEmbedding(

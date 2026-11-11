@@ -5,6 +5,17 @@ from __future__ import annotations
 from protea.query import encode, get_evidence, record_version, search_history
 
 
+class MemoryOwnerTypeError(ValueError):
+    """Public argument error containing only validated enum choices."""
+
+    code = "MEMORY_OWNER_TYPE_MISMATCH"
+    public_message = (
+        "memory_type does not belong to selected owner. "
+        "For owner=agent use case, skill or profile (default: case); "
+        "for owner=user use episode, atomic_fact, foresight, reflection or profile (default: episode)."
+    )
+
+
 def top_k(args):
     value = args.get("top_k", -1)
     return 3 if value == -1 else value
@@ -37,7 +48,8 @@ def read_operation(name, args, store):
     if name == "get_profile":
         return dict(profile=store.memory_profile(owner="user"))
     if name == "list_memories":
-        owner, kind = args.get("owner", "user"), args.get("memory_type", "episode")
+        owner = args.get("owner", "user")
+        kind = args.get("memory_type", "case" if owner == "agent" else "episode")
         kind = {
             "profile": "user_profile" if owner == "user" else "agent_profile",
             "case": "agent_case",
@@ -48,7 +60,7 @@ def read_operation(name, args, store):
             "agent": {"agent_case", "agent_skill", "agent_profile"},
         }
         if kind not in allowed[owner]:
-            raise ValueError("memory_type does not belong to selected owner")
+            raise MemoryOwnerTypeError(MemoryOwnerTypeError.public_message)
         result = store.memory_call(
             "memory_list", owner=owner, memory_type=kind, page=args.get("page", 1), page_size=args.get("page_size", 20)
         )
