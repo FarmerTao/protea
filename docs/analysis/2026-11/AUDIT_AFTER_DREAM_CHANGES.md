@@ -1,6 +1,5 @@
 > Historical audit snapshot. Its dead-module and old-path findings were not present
-> when checked on 2026-11-08. Default propagation was subsequently fixed; see
-> [current Dream scheduling](../../DREAM_SCHEDULING.md). Do not use this report as current instructions.
+> when checked on 2026-11-08. Default propagation was subsequently fixed. Do not use this report as current instructions.
 
 # Audit Report: Post-Dream Configuration Changes
 

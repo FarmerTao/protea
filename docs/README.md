@@ -8,7 +8,6 @@
 - [EverAlgo source integration](EVERALGO_SOURCE.md)
 - [Shared contracts](SHARED_CONTRACTS.md)
 - [Blob storage](BLOB_STORAGE.md)
-- [Dream scheduling](DREAM_SCHEDULING.md)
 - [Failure recovery](LEARNING_RECOVERY.md)
 - [Native builds](NATIVE_BUILD.md)
 - [Contributing](../CONTRIBUTING.md)
