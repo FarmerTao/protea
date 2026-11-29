@@ -15,7 +15,7 @@ dependencies = [
     "asgiref>=3.8,<4",
     "tiktoken>=0.9,<1",
     "jsonschema>=4,<5",
-    "protea-mv2==2.0.160+protea.2",
+    "protea-mv2==2.0.160+protea.3",
 ]
 
 [project.scripts]

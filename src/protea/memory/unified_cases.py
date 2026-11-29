@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+import logging
+
 from ..retrieval.candidates import CandidateView
 from ..storage.extracted_memory import prompt_content
 from ..storage.mv2 import digest
 from ..storage.serialization import canonical
-from ..utils.constants import MAX_SKILL_RENDER_BYTES, SEARCH_TOP_K_DEFAULT, SEARCH_TOP_K_MAX, SEARCH_TOP_K_MIN
+from ..utils.constants import (
+    MAX_SKILL_RENDER_BYTES,
+    RECORDS_LIMIT_MAX,
+    SEARCH_TOP_K_DEFAULT,
+    SEARCH_TOP_K_MAX,
+    SEARCH_TOP_K_MIN,
+)
 from .protein_case import manifests, snapshot
 
 
@@ -248,7 +256,7 @@ class UnifiedCases:
             raise ValueError("owner must be user or agent")
         if not (text or sequence or structure_path):
             raise ValueError("text, sequence or structure_path required")
-        from .query_filters import accepts, matching_candidates, validate_filters
+        from .query_filters import accepts, conditions_match, matching_candidates, validate_filters
 
         validate_filters(case_filters)
         if case_filters and memory_type not in (None, "agent_case"):
@@ -274,7 +282,7 @@ class UnifiedCases:
                 and (protocol is None or r.get("protocol") == protocol)
                 and (not exact_scope or (r.get("target"), r.get("protocol")) == (target, protocol))
                 and (not native_only or r.get("source") != "dream")
-                and (conditions is None or (r["data"].get("protein") or {}).get("conditions") == conditions)
+                and conditions_match((r["data"].get("protein") or {}).get("conditions"), conditions)
             }
         rankings = []
         if text:
@@ -305,7 +313,10 @@ class UnifiedCases:
             sequence_queries = sequence if isinstance(sequence, list) else [sequence]
             if len(sequence_queries) > 16:
                 raise ValueError("At most sixteen query sequences")
-            for lane, query in [*(("sequence", q) for q in sequence_queries), ("structure", structure_path)]:
+            for lane, query in [
+                *(("sequence", q) for q in sequence_queries),
+                ("structure", structure_path),
+            ]:
                 if not query:
                     continue
                 if lane == "sequence":
@@ -344,34 +355,37 @@ class UnifiedCases:
                 top_k=top_k,
                 has_biology=biology and protocol is not None and conditions is not None,
                 native_only=native_only,
+                query=text,
             )
         return [hit if include_record else card(hit) for hit in hits]
 
-    def with_skills(self, hits, originals, *, top_k, has_biology, native_only=False):
-        matched = {
-            h["case_id"]
-            for h in hits
-            if h["case_id"] in originals and any(m["lane"] in {"sequence", "structure"} for m in h.get("matches", []))
-        }
+    def with_skills(self, hits, originals, *, top_k, has_biology, native_only=False, query=None):
         cases = {h["case_id"] for h in hits if h["memory_type"] == "agent_case"}
-        added = []
-        for row in self.extracted.active_records("agent", memory_type="agent_skill"):
+        query_embedding = None
+        if query and query.strip():
+            try:
+                query_embedding = self.memory.embedder.embed_query(query)
+            except Exception:
+                query_embedding = None
+        added, texts = [], []
+        # Bounded, newest-first scan. Beyond the bound older skills are not
+        # candidates; that is a documented limit, not a silent relevance cut.
+        skill_rows = self.extracted.active_records("agent", memory_type="agent_skill", limit=RECORDS_LIMIT_MAX)
+        if len(skill_rows) >= RECORDS_LIMIT_MAX:
+            logging.getLogger(__name__).warning(
+                "Skill lookup reached its %d-product bound; older skills are not candidates", RECORDS_LIMIT_MAX
+            )
+        for row in skill_rows:
             if native_only and row.get("source") == "dream":
                 continue
             skill = row["data"]
             bound = skill.get("applicability", {})
             sources = set(skill["source_case_ids"])
-            dream = row.get("source") == "dream"
-            if dream or bound.get("domain") == "protein_design":
-                eligible = sources & matched if has_biology else set()
-                if dream:
-                    versions = bound.get("source_case_versions", {})
-                    eligible = {
-                        i
-                        for i in eligible
-                        if versions.get(i) == originals[i]["id"]
-                        and originals[i]["data"]["protein"].get("conditions", {}) in bound.get("conditions", [])
-                    }
+            if bound.get("domain") == "protein_design":
+                # Inject by query scope (target/protocol/conditions), not by the
+                # source case being re-ranked into the biology top_k this recall.
+                # originals are already filtered to the query scope.
+                eligible = sources & set(originals) if has_biology else set()
             else:
                 eligible = sources & cases
             if not eligible:
@@ -384,13 +398,38 @@ class UnifiedCases:
                     score=0.0,
                     record=row,
                     memory_type="agent_skill",
-                    match_type="dream_source_case_binding" if dream else "source_case_binding",
+                    match_type="source_case_binding",
                     matches=[],
                 )
             )
-            if len(added) == top_k:
-                break
-        return hits + added
+            texts.append(
+                " ".join(
+                    skill.get(k, "") for k in ("name", "description", "content") if isinstance(skill.get(k), str)
+                ).strip()
+                or text
+            )
+        if query_embedding is not None and added:
+            # One batched call: per-skill inference would add seconds to every recall.
+            try:
+                vectors = self.memory.embedder.embed_documents(texts)
+            except Exception:
+                vectors = []
+            if len(vectors) == len(added):
+                for item, vector in zip(added, vectors, strict=True):
+                    if len(vector) == len(query_embedding):
+                        item["score"] = sum(a * b for a, b in zip(query_embedding, vector))
+        added.sort(key=lambda h: h["score"], reverse=True)
+        return hits + added[:top_k]
+
+
+def _compact_applicability(app):
+    """Project scope identifiers without dumping hundreds of sequence/structure hashes into prompt cards."""
+    if not isinstance(app, dict):
+        return app
+    summary = {k: app[k] for k in ("domain", "target", "protocol") if k in app and app[k] is not None}
+    if isinstance(app.get("source_case_ids"), list):
+        summary["source_cases"] = len(app["source_case_ids"])
+    return summary or app
 
 
 def skill_card(row):
@@ -400,7 +439,15 @@ def skill_card(row):
     title = "Advisory skill: " + skill["name"]
     if len(title.encode()) > 512:
         title = "Advisory skill"
-    full = title + "\n" + skill["content"] + "\nApplicability: " + canonical(skill["applicability"]) + "\n" + footer
+    full = (
+        title
+        + "\n"
+        + skill["content"]
+        + "\nApplicability: "
+        + canonical(_compact_applicability(skill["applicability"]))
+        + "\n"
+        + footer
+    )
     if len(full.encode()) <= MAX_SKILL_RENDER_BYTES:
         return full
     parts = [title, "Summary; consult the full skill for conditions and limitations."]

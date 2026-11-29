@@ -301,7 +301,7 @@
       "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/skill.py",
       "local": "src/protea/memory/agent/skill.py",
       "upstream_sha256": "f15d4a0814c559b05bc215989945aeb8df3295799e1d8f459c691139668f178a",
-      "fork_sha256": "d678009922b2eb4939cdf1a8715f064bf0b198389fa042e1d9f55cfa16910371"
+      "fork_sha256": "1349e6af8aa56c03b8359abe40a9bad5b619b2ccce9f939ac2556af09b8cf95b"
     },
     {
       "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/boundary.py",
@@ -355,7 +355,7 @@
       "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/case.py",
       "local": "src/protea/memory/agent/case.py",
       "upstream_sha256": "cd4acb14d99e80860338062234f2954294bd5c3826a4013586ee796e47a67d20",
-      "fork_sha256": "365962b5248f8ba209b4bc57e157ee82f2d07ff56c56aede41f0b45182a78ae4"
+      "fork_sha256": "d92d1c0bb3c1d2fb91d5b03a41d34a33f78a82ac8ada32aea64bae057ff898a0"
     },
     {
       "upstream": "packages/everalgo-agent-memory/src/everalgo/agent_memory/prompts/skill_maturity.py",

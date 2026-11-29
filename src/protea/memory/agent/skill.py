@@ -23,7 +23,9 @@ from protea.memory.agent._replies import (
     _SkillUpdateOp,
 )
 from protea.memory.agent.gate import admitted_case, should_extract_skill
-from protea.memory.agent.prompts.skill_failure import AGENT_SKILL_FAILURE_EXTRACT_SYSTEM_PROMPT
+from protea.memory.agent.prompts.skill_failure import (
+    AGENT_SKILL_FAILURE_EXTRACT_SYSTEM_PROMPT,
+)
 from protea.memory.agent.prompts.skill_success import (
     AGENT_SKILL_ADMITTED_EXTRACT_SYSTEM_PROMPT,
     AGENT_SKILL_SUCCESS_EXTRACT_SYSTEM_PROMPT,
@@ -229,28 +231,9 @@ class AgentSkillExtractor:
             max_content_tokens=cfg.max_content_tokens,
         )
 
-        # Success-vs-failure prompt selection based on case.quality_score
+        # Base EverOS prompt selection by admission / quality_score, then append protein constraints if applicable.
         max_quality = case.quality_score
-        if getattr(case, "protein", None):
-            from protea.memory.agent.prompts.protein_evidence import SKILL_PRINCIPLES
-
-            system = (
-                SKILL_PRINCIPLES
-                + """
-Extract bounded protein-design hypotheses from the supplied AgentCase and its protein evidence.
-Never use quality_score or confidence as biological success. Bind advice to the supplied candidates,
-structure associations, target, evaluation protocol and conditions. Do not generalize to an entire
-structural class from membership alone. Preserve failed and missing outcomes.
-Return {"operations": [...], "update_note": "..."}.
-An add is {"action":"add","data":{"name":"...","description":"...","content":"...","confidence":0.5}}.
-An update is {"action":"update","index":0,"data":{"content":"...","confidence":0.5}};
-only fields actually changed belong in update data. Use confidence below 0.1 to retire.
-Content should include actionable prospective Steps, Applicability, and Limitations in Markdown.
-Keep stable skills by updating matching existing entries. Empty operations is valid.
-No raw sequences or invented measurements. Confidence measures advisory maintenance, not validated function.
-"""
-            )
-        elif admission is not None:
+        if admission is not None:
             system = AGENT_SKILL_ADMITTED_EXTRACT_SYSTEM_PROMPT
         elif max_quality < cfg.failure_quality_threshold:
             system = AGENT_SKILL_FAILURE_EXTRACT_SYSTEM_PROMPT
@@ -258,6 +241,13 @@ No raw sequences or invented measurements. Confidence measures advisory maintena
         else:
             system = AGENT_SKILL_SUCCESS_EXTRACT_SYSTEM_PROMPT
             logger.debug("using success prompt (max_quality=%.2f >= %.2f)", max_quality, cfg.failure_quality_threshold)
+
+        if getattr(case, "protein", None):
+            from protea.memory.agent.prompts.protein_evidence import (
+                PROTEIN_SKILL_CONSTRAINTS,
+            )
+
+            system = f"{system}\n\n{PROTEIN_SKILL_CONSTRAINTS}"
 
         # Single LLM call (no retry per ADR 012)
         user = render_prompt(

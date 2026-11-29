@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "protea-mv2"
-version = "2.0.160+protea.2"
+version = "2.0.160+protea.3"
 description = "Offline fork of memvid-sdk 2.0.160 for Protea: no capacity tiers, tickets, control-plane calls or telemetry."
 authors = [{name = "Memvid Inc."}]
 readme = "README.md"

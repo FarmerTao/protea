@@ -169,6 +169,35 @@ class AgentCaseExtractor:
             return CaseExtractionResult([], CaseSkipReason.EMPTY_MEMCELL, {})
 
         if protein_evidence is not None:
+            events = protein_evidence.get("events", [])
+            if events and all(e.get("source_kind") == "user_attachment" for e in events):
+                ids = [c["candidate_id"] for c in protein_evidence["candidates"]]
+                narrative = {
+                    key: dict(text=text, evidence_ids=ids)
+                    for key, text in dict(
+                        problem="Retain the user-supplied protein attachment with its recorded source.",
+                        actions="Archived the candidate fields supplied in the source messages.",
+                        outcomes="Retained the candidate records as reported in the source messages.",
+                        structural_insight="No structural interpretation is inferred from this archive.",
+                        design_advice="No design recommendation is derived from this attachment record.",
+                        applicability="Applies only to the attached candidate IDs and recorded source messages. No transfer to other candidates is asserted.",
+                        limitations="Uploaded data and quoted metadata are not independent experimental validation. Missing measurements remain unknown.",
+                    ).items()
+                }
+                case = AgentCase(
+                    id=uuid.uuid4().hex,
+                    timestamp=memcell.timestamp,
+                    task_intent=narrative["problem"]["text"],
+                    approach=narrative["actions"]["text"],
+                    key_insight=narrative["structural_insight"]["text"],
+                    quality_score=0.5,
+                    case_kind="protein_design",
+                    product_intent="attachment_archive",
+                    narrative=narrative,
+                    quality_semantics="attachment_retention_not_validated_agent_experience",
+                )
+                # Preparation, source binding and the existing evidence audit still run in MemoryWriter.
+                return CaseExtractionResult([case], None, {"extraction": "declared-chat-protein-archive-v1"})
             import json
 
             from protea.memory.agent.evidence_replies import case_summary_schema
@@ -176,9 +205,12 @@ class AgentCaseExtractor:
             allowed = {c["candidate_id"] for c in protein_evidence["candidates"]}
             summary = await self.aextract_evidence(
                 system=(
+                    "For user_attachment events, this is archival data retention, not a design experiment. "
+                    "For such events keep EVERY field under250 characters, record supplied metadata and unknowns, "
+                    "and do not manufacture design edits, optimization or mechanistic advice. "
                     "Extract ONE agent experience case from the verified protein products and recorded events. "
                     "Write a compact protein design experience card, not a numerical experiment log. "
-                    "Spend most prose on structural_insight and design_advice (at most 500 characters each). "
+                    "Use one short sentence per field. Aim for 60 characters in short fields and 180 in long fields. "
                     "problem/actions/applicability: at most 150 characters each; outcomes/limitations: at most 250. "
                     "outcomes: summarize improvement or regression versus the immediate parent and gate pass/fail; "
                     "keep only the decisive comparison, at most two metric values, rounded for readability. "
@@ -198,7 +230,10 @@ class AgentCaseExtractor:
                     "Candidate IDs belong in evidence_ids; cite only the candidates needed to support each statement. "
                     "Each field must cite candidate IDs from the evidence. Use only the supplied evidence; do not infer action motives from outcome labels. "
                     "Report objective change versus the immediate parent separately from gate status and admission. "
-                    "A gate failure can accompany a lower loss. Use all evaluated variants for statements about all variants. "
+                    "A gate failure can accompany a lower loss. protein_evidence.candidates includes both the input "
+                    "parent baseline (role='input') and evaluated child variants (role='evaluated'); distinguish the "
+                    "input parent from the evaluated child count instead of calling N evaluated variants 'all N "
+                    "candidates', and cite all evaluated variant IDs for statements about all evaluated variants. "
                     "Do not invent measurements or successful outcomes. Keep each field under 500 characters. "
                     "A sequence or structure is a product, not proof of biological function. "
                     "A structural cluster is a similarity association, not evidence of transfer. "

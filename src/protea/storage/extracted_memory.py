@@ -266,7 +266,7 @@ class ExtractedMemoryStore:
             raise ValueError(f"top_k must be in {SEARCH_TOP_K_MIN}..{SEARCH_TOP_K_MAX}")
         if memory_type is not None and memory_type not in PRODUCTS:
             raise ValueError("Unknown memory_type")
-        from ..memory.query_filters import accepts, validate_filters
+        from ..memory.query_filters import accepts, conditions_match, validate_filters
 
         validate_filters(case_filters)
         active = self._active(owner)
@@ -281,7 +281,7 @@ class ExtractedMemoryStore:
                     or not (row.get("data", {}).get("applicability", {}).get("domain") == "protein_design")
                 )
                 and (memory_type is None or row["memory_type"] == memory_type)
-                and (conditions is None or (row["data"].get("protein") or {}).get("conditions") == conditions)
+                and conditions_match((row["data"].get("protein") or {}).get("conditions"), conditions)
                 and (not exact_scope or (row.get("target"), row.get("protocol")) == (target, protocol))
             )
 
@@ -344,14 +344,86 @@ class ExtractedMemoryStore:
         if not isinstance(request, dict) or request.get("version") != VERSION:
             raise ValueError("Native extraction version required")
         session_id = safe_id(request["session_id"])
+        repair = request.get("repair_of_job_id")
+        if repair:
+            original = self._get("job", safe_id(repair))
+            if not original or not self._get("commit", repair) or original["request"].get("action") != "ingest":
+                raise ValueError("Protein repair requires a committed source ingestion")
+            if session_id != original["request"]["session_id"] or canonical(request["messages"]) != canonical(
+                original["request"]["messages"]
+            ):
+                raise ValueError("Protein repair must retain exact original source messages")
+            if request.get("scope") != original["request"].get("scope"):
+                raise ValueError("Protein repair must retain the original scope")
+            if (request.get("scope") or {}).get("synthetic"):
+                decisions = self._get("commit", repair).get("diagnostics", {}).get("case_decisions", [])
+                if not decisions or not all(d.get("reason") == "case_output_incomplete" for d in decisions):
+                    raise ValueError("Design repair requires an incomplete case extraction")
+                if request.get("repair_message_ids") is not None:
+                    raise ValueError("Design repair requires the complete design cycle")
+                current_id = "ingest-" + digest(request)[:32]
+                if any(
+                    c["id"] != current_id
+                    and c.get("diagnostics", {}).get("repair_of_job_id") == repair
+                    and any(r["memory_type"] == "agent_case" for r in c["records"])
+                    for c in self.commits()
+                ):
+                    raise ValueError("A case was already published for this design repair")
+            if not request.get("is_final"):
+                raise ValueError("Protein repair must be final")
+            if request.get("repair_message_ids") is not None:
+                selected = request["repair_message_ids"]
+                from ..memory.chat_protein import chat_manifests
+                from ..memory.extraction import conversation_items
+
+                wires = conversation_items(
+                    request["messages"],
+                    session_id=session_id,
+                    user_id=self.identities["user"],
+                    agent_id=self.identities["agent"],
+                    ingested_at_ms=1,
+                )
+                known = {g["source_message_id"] for g in chat_manifests([m.model_dump(mode="json") for m in wires])}
+                if (
+                    not isinstance(selected, list)
+                    or not selected
+                    or any(not isinstance(v, str) for v in selected)
+                    or len(set(selected)) != len(selected)
+                    or set(selected) - known
+                ):
+                    raise ValueError("Invalid repair message selection")
         if self._session_forgotten(session_id):
             raise ValueError("MCP session was forgotten")
         if len(canonical(request).encode()) > MODEL_REQUEST_MAX_BYTES:
             raise ValueError(f"Extraction input exceeds {MODEL_REQUEST_MAX_BYTES} bytes; no silent truncation")
         ident = "ingest-" + digest(request)[:32]
+        retry = request.get("retry_of_job_id")
+        if retry is not None:
+            original_request = dict(request)
+            del original_request["retry_of_job_id"]
+            if request["action"] != "ingest" or retry != "ingest-" + digest(original_request)[:32]:
+                raise ValueError("Retry requires the exact original ingestion")
+            failure = self._get("failure", retry) or {}
+            receipts = failure.get("receipts") or []
+            last = receipts[-1] if receipts else {}
+            error_type = failure.get("error", {}).get("type")
+            truncated = error_type == "IncompleteModelReply" and last.get("finish_reason") == "length"
+            malformed = (
+                error_type == "LLMOutputError" and last.get("finish_reason") == "stop" and last.get("schema_error")
+            )
+            if not (truncated or malformed) or self._get("publication", retry) or self._get("commit", retry):
+                raise ValueError("Retry requires a confirmed output-length or schema failure")
         previous = self._get("job", ident)
         if previous:
             result = self._get("commit", ident) or self._get("failure", ident)
+            if result and result.get("status") == "failed" and retry is None:
+                successor = "ingest-" + digest(dict(request, retry_of_job_id=ident))[:32]
+                recovered = self._get("commit", successor)
+                if recovered:
+                    return dict(claimed=False, id=successor, status="completed", result=recovered)
+            pending = self._get("publication", ident)
+            if result is None and pending is not None:
+                result = self._finish_publication(ident, pending)
             return dict(
                 claimed=False,
                 id=ident,
@@ -361,7 +433,8 @@ class ExtractedMemoryStore:
         for job in self._rows("job"):
             prior = job.get("request", {})
             if (
-                (request.get("immutable_event") or prior.get("immutable_event"))
+                job["id"] != retry
+                and (request.get("immutable_event") or prior.get("immutable_event"))
                 and request.get("source_id")
                 and (request["session_id"], request["source_id"]) == (prior.get("session_id"), prior.get("source_id"))
             ):
@@ -408,6 +481,13 @@ class ExtractedMemoryStore:
         TypeAdapter(list[ConversationItem]).validate_python(tail)
         generation = job["base_generation"] + 1
         scope = job["request"].get("scope") or {}
+        if job["request"].get("repair_of_job_id") and (
+            tail
+            or any(
+                item.get("memory_type") != "agent_case" or not item.get("data", {}).get("protein") for item in outputs
+            )
+        ):
+            raise ValueError("Protein repair may publish agent protein cases only")
         prepared, seen = [], set()
         for item in outputs:
             kind, logical = item["memory_type"], safe_id(item["logical_id"])
@@ -524,8 +604,39 @@ class ExtractedMemoryStore:
             diagnostics=diagnostics,
             result_digest=digest(dict(outputs=outputs, tail=tail, receipts=receipts, diagnostics=diagnostics)),
         )
-        for owner, row in prepared:
-            self.publish(owner, row)
+        # Persist the complete validated batch and model receipts before publishing
+        # any product. Immutable product IDs make replay after a process exit safe.
+        publication = dict(prepared=prepared, result=result)
+        self._put("publication", job_id, publication)
+        return self._finish_publication(job_id, publication)
+
+    def _finish_publication(self, job_id, publication):
+        result = publication["result"]
+        old = self._get("commit", job_id)
+        if old is not None:
+            if old != result:
+                raise ValueError("Publication differs from completed extraction")
+            return old
+        job = self._get("job", job_id)
+        if not job or self._get("failure", job_id):
+            raise ValueError("Publication has no live extraction job")
+        if self._session_forgotten(job["request"]["session_id"]):
+            raise ValueError("MCP session was forgotten; cannot recover publication")
+        if self.state()["generation"] != job["base_generation"]:
+            raise ValueError("Extraction state changed before recovery")
+        self.archive.put_batch(
+            [
+                dict(
+                    owner_type=owner,
+                    owner_id=self.identities[owner],
+                    kind="memory",
+                    ident=row["id"],
+                    record=row,
+                    text=row["content"],
+                )
+                for owner, row in publication["prepared"]
+            ]
+        )
         with self._index_lock:
             self._put("commit", job_id, result)
             # Publish the new generation to the derived caches before returning.
@@ -542,15 +653,31 @@ class ExtractedMemoryStore:
         old = self._get("failure", job_id)
         if old:
             return old
+        publication = self._get("publication", job_id)
+        if publication is not None:
+            return self._finish_publication(job_id, publication)
         record = dict(id=job_id, status="failed", error=error, receipts=receipts)
         self._put("failure", job_id, record)
         return record
 
     def jobs(self):
+        repaired = {
+            c["diagnostics"]["repair_of_job_id"]
+            for c in self.commits()
+            if c.get("diagnostics", {}).get("repair_of_job_id")
+            and any(r["memory_type"] == "agent_case" for r in c["records"])
+        }
         jobs = []
         for job in self._rows("job"):
             commit = self._get("commit", job["id"])
-            pending = (commit or {}).get("diagnostics", {}).get("budget_pending", [])
+            diagnostics = (commit or {}).get("diagnostics", {})
+            pending = diagnostics.get("budget_pending", [])
+            incomplete = [
+                decision
+                for decision in diagnostics.get("case_decisions", [])
+                if decision.get("reason") == "case_output_incomplete"
+            ]
+            repaired_case = (job["request"].get("repair_of_job_id") or job["id"]) in repaired
             jobs.append(
                 dict(
                     id=job["id"],
@@ -560,7 +687,8 @@ class ExtractedMemoryStore:
                     else "failed"
                     if self._get("failure", job["id"])
                     else "running_or_interrupted",
-                    needs_attention=bool(pending),
+                    needs_attention=bool(pending or (incomplete and not repaired_case)),
+                    incomplete_cases=incomplete,
                     budget_pending=pending,
                 )
             )

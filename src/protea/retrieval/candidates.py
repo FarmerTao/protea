@@ -72,6 +72,14 @@ class CandidateView:
                     match_type="sequence",
                     matched_sequence_sha256=h["id"],
                 )
+                if all(field in h for field in ("qcov", "tcov", "alnlen")):
+                    hit["alignment"] = dict(
+                        method="mmseqs2",
+                        query_coverage=h["qcov"],
+                        target_coverage=h["tcov"],
+                        aligned_residues=h["alnlen"],
+                        identity=h["fident"],
+                    )
                 if ident not in best or hit["score"] > best[ident]["score"]:
                     best[ident] = hit
         return sorted(best.values(), key=lambda h: (-h["score"], h["case_id"]))[:top_k]
@@ -138,7 +146,22 @@ class CandidateView:
                 scores[ident] = scores.get(ident, 0) + 1 / (k + rank)
                 records.setdefault(ident, row)
                 matches.setdefault(ident, []).append(
-                    dict(lane=row.get("match_type"), rank=rank, score=row.get("score"))
+                    dict(
+                        lane=row.get("match_type"),
+                        rank=rank,
+                        score=row.get("score"),
+                        **{
+                            k: row[k]
+                            for k in (
+                                "matched_candidate_id",
+                                "identity",
+                                "alignment",
+                                "matched_sequence_sha256",
+                                "matched_structure_sha256",
+                            )
+                            if k in row
+                        },
+                    )
                 )
         return [
             {**records[i], "score": scores[i], "match_type": "multi_modal", "matches": matches[i]}

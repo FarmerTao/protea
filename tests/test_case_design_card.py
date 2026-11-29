@@ -29,7 +29,7 @@ def test_dynamic_schema_enforces_context_budget_and_citations():
     schema = case_summary_schema(["candidate-parent", "candidate-edit"])
     value = summary()
     assert schema.model_validate(value).structural_insight.text == value["structural_insight"]["text"]
-    for key, limit in [("problem", 150), ("outcomes", 250), ("structural_insight", 500), ("design_advice", 500)]:
+    for key, limit in [("problem", 300), ("outcomes", 500), ("structural_insight", 500), ("design_advice", 500)]:
         bad = copy.deepcopy(value)
         bad[key]["text"] = "x" * (limit + 1)
         with pytest.raises(ValidationError):

@@ -6,6 +6,7 @@ import csv
 import json
 import logging
 import os
+import sys
 import tempfile
 import threading
 from functools import wraps
@@ -34,6 +35,15 @@ def _serialized(lock_name):
     return decorate
 
 
+def _resolve_tool(env_var: str, name: str) -> str:
+    if configured := os.environ.get(env_var):
+        return configured
+    for candidate in (Path(__file__).resolve().parent / "_bin" / name, Path(sys.executable).parent / name):
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+    return name
+
+
 class ProteaMemory:
     def __init__(
         self,
@@ -57,8 +67,8 @@ class ProteaMemory:
         # direct callers with a flat archive keep blobs and views beneath that root.
         self.storage_root = self.root.parent if self.root.name == "archive" else self.root
         self.blobs = BlobStore(self.storage_root / "blobs")
-        self.foldseek_bin = os.environ.get("PROTEA_FOLDSEEK", "foldseek")
-        self.mmseqs_bin = os.environ.get("PROTEA_MMSEQS", "mmseqs")
+        self.foldseek_bin = _resolve_tool("PROTEA_FOLDSEEK", "foldseek")
+        self.mmseqs_bin = _resolve_tool("PROTEA_MMSEQS", "mmseqs")
 
     @property
     def namespace(self):
@@ -103,17 +113,7 @@ class ProteaMemory:
             record["_artifacts"] = artifacts
         return record
 
-    @_serialized("write_lock")
-    def _put(self, kind, record):
-        ident = safe_id(record["id"])
-        self.archive.put(
-            self.owner_type,
-            self.owner_id,
-            kind,
-            ident,
-            record,
-            text="",
-        )
+    def _render_markdown(self, record):
         markdown = (
             record.get("markdown")
             or record.get("content")
@@ -125,10 +125,45 @@ class ProteaMemory:
         )
         if not isinstance(markdown, str):
             markdown = canonical(markdown)
-        self.archive.project_markdown(self.owner_type, self.owner_id, kind, ident, markdown)
+        return markdown
+
+    @_serialized("write_lock")
+    def _put(self, kind, record):
+        ident = safe_id(record["id"])
+        self.archive.put(
+            self.owner_type,
+            self.owner_id,
+            kind,
+            ident,
+            record,
+            text="",
+        )
+        self.archive.project_markdown(self.owner_type, self.owner_id, kind, ident, self._render_markdown(record))
         return ident
 
-    def record_observation(self, observation):
+    @_serialized("write_lock")
+    def _put_batch(self, kind, records):
+        entries = []
+        idents = []
+        for record in records:
+            ident = safe_id(record["id"])
+            idents.append(ident)
+            entries.append(
+                dict(
+                    owner_type=self.owner_type,
+                    owner_id=self.owner_id,
+                    kind=kind,
+                    ident=ident,
+                    record=record,
+                    text="",
+                )
+            )
+        self.archive.put_batch(entries)
+        for ident, record in zip(idents, records, strict=True):
+            self.archive.project_markdown(self.owner_type, self.owner_id, kind, ident, self._render_markdown(record))
+        return idents
+
+    def _prepare_observation(self, observation):
         record = self._pack(observation)
         record["schema"] = "design-observation-v1"
         record["id"] = observation.get("id") or "observation-" + digest(record)[:24]
@@ -137,8 +172,16 @@ class ProteaMemory:
         record_size = len(canonical(record).encode("utf-8"))
         if record_size > PROTEIN_ARTIFACT_SIZE_LIMIT:
             raise ValueError(f"Observation record size {record_size} exceeds limit {PROTEIN_ARTIFACT_SIZE_LIMIT}")
+        return record
 
-        return self._put("observation", record)
+    def record_observation(self, observation):
+        return self._put("observation", self._prepare_observation(observation))
+
+    def record_observations(self, observations):
+        records = [self._prepare_observation(observation) for observation in observations]
+        if not records:
+            return []
+        return self._put_batch("observation", records)
 
     def _materialize(self, record, source):
         asset = record.get("_artifacts", {}).get(source)

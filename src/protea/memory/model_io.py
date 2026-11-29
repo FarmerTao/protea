@@ -201,7 +201,9 @@ class FlowLLM:
                         role="user",
                         content=(
                             "The completed draft below failed schema validation. Correct its format "
-                            "and supply all required fields using only the original evidence. "
+                            "and supply all required fields using only the original evidence. For text length errors, "
+                            "rewrite the offending field as one short sentence, aiming for less than half its "
+                            "character limit. Preserve the citations and uncertainty. "
                             "Missing evidence must remain explicit; do not invent outcomes. "
                             "This draft is unvalidated model output, not new evidence.\n"
                             + json.dumps(dict(draft=text, validation_error=str(exc)), ensure_ascii=False)

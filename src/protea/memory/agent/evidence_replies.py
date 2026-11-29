@@ -13,11 +13,11 @@ class CitedText(StrictOutputModel):
 
 
 class CaseContext(CitedText):
-    text: str = Field(min_length=1, max_length=150)
+    text: str = Field(min_length=1, max_length=300)
 
 
 class CaseObservation(CitedText):
-    text: str = Field(min_length=1, max_length=250)
+    text: str = Field(min_length=1, max_length=500)
 
 
 class CaseSummary(StrictOutputModel):

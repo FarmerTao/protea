@@ -272,10 +272,11 @@ impl VecIndex {
                 Box::new(std::iter::empty())
             }
             #[cfg(any(feature = "vec", feature = "hnsw_bench"))]
-            VecIndex::Hnsw(_) => {
-                // HNSW graph doesn't easily iterate all embeddings
-                Box::new(std::iter::empty())
-            }
+            VecIndex::Hnsw(index) => Box::new(
+                index.ids.iter().enumerate().map(move |(position, frame_id)| {
+                    (*frame_id, index.graph.feature(position).as_slice())
+                }),
+            ),
         }
     }
 
@@ -491,6 +492,30 @@ mod tests {
     fn l2_distance_behaves() {
         let d = l2_distance(&[0.0, 0.0], &[3.0, 4.0]);
         assert!((d - 5.0).abs() < 1e-6);
+    }
+
+    #[test]
+    #[cfg(any(feature = "vec", feature = "hnsw_bench"))]
+    fn hnsw_entries_survive_incremental_rebuild() {
+        let mut builder = VecIndexBuilder::new();
+        for i in 0..HNSW_THRESHOLD {
+            builder.add_document(i as FrameId, vec![i as f32, 1.0, 0.0]);
+        }
+        let index = VecIndex::decode(&builder.finish().expect("build").bytes).expect("decode");
+        assert!(matches!(index, VecIndex::Hnsw(_)));
+        let mut rebuilt = VecIndexBuilder::new();
+        let mut count = 0;
+        for (id, embedding) in index.entries() {
+            assert_eq!(embedding, &[id as f32, 1.0, 0.0]);
+            rebuilt.add_document(id, embedding.to_vec());
+            count += 1;
+        }
+        assert_eq!(count, HNSW_THRESHOLD, "HNSW must expose stored vectors to writers");
+        rebuilt.add_document(HNSW_THRESHOLD as FrameId, vec![1000.0, 1.0, 0.0]);
+        let artifact = rebuilt.finish().expect("rebuild");
+        assert_eq!(artifact.vector_count as usize, HNSW_THRESHOLD + 1);
+        let roundtrip = VecIndex::decode(&artifact.bytes).expect("decode rebuilt");
+        assert_eq!(roundtrip.entries().count(), HNSW_THRESHOLD + 1);
     }
 
     /// Test that HNSW is used for indices with >1000 vectors (HNSW_THRESHOLD)

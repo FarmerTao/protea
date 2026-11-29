@@ -419,8 +419,8 @@ def test_uncertain_commit_recovers_without_reextracting(service, monkeypatch, af
             raise OSError("injected before publication")
         return original_put(frames, **kwargs)
 
-    def read(uri):
-        row = original_read(uri)
+    def read(uri, **kwargs):
+        row = original_read(uri, **kwargs)
         if after_publication and row["kind"] == "memory_commit":
             calls_at_failure.append(len(provider.calls))
             raise OSError("injected lost acknowledgement")
@@ -432,7 +432,14 @@ def test_uncertain_commit_recovers_without_reextracting(service, monkeypatch, af
     assert result["status"] == "completed"
     assert calls_at_failure == [len(provider.calls)]
     assert rpc(service, "memory_jobs") == [
-        dict(id=result["id"], session_id="recover", status="completed", needs_attention=False, budget_pending=[])
+        dict(
+            id=result["id"],
+            session_id="recover",
+            status="completed",
+            needs_attention=False,
+            incomplete_cases=[],
+            budget_pending=[],
+        )
     ]
     assert len(service.archive.records("agent", "a", "memory_commit")) == 1
     assert len(result["records"]) == sum(

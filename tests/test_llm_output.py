@@ -100,7 +100,9 @@ def test_parse_reply_names_the_operator_the_model_and_each_error(reply: str, err
     with pytest.raises(LLMOutputError) as raised:
         parse_reply(_Parent, reply, operator="profile init")
 
-    assert str(raised.value) == f"profile init reply is not a valid _Parent: {errors}"
+    prefix = "profile init reply is not a valid _Parent: "
+    assert str(raised.value).startswith(prefix)
+    assert set(str(raised.value).removeprefix(prefix).split("; ")) == set(errors.split("; "))
     assert isinstance(raised.value.__cause__, ValidationError)
 
 

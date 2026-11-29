@@ -6,6 +6,15 @@ from ..observations import finite, observed_change
 from ..query import FILTER_SCHEMA, validate
 
 
+def conditions_match(recorded, query):
+    """Scope match on the keys the caller supplied; unrecorded keys are not equality."""
+    if query is None:
+        return True
+    if not isinstance(recorded, dict) or not isinstance(query, dict):
+        return False
+    return all(recorded.get(key) == value for key, value in query.items())
+
+
 def matching_candidates(row, filters):
     candidates = row.get("data", {}).get("protein", {}).get("candidates", [])
     by_id = {c["candidate_id"]: c for c in candidates}
