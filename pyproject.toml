@@ -74,7 +74,12 @@ exclude = ["**/*.a", "**/*.so", "**/*.dylib", "**/*.dll", "/src/protea/storage/m
 
 [tool.uv.sources]
 # Offline fork without capacity tiers, tickets or telemetry; see src/protea/storage/mv2/NOTICE.
-protea-mv2 = { path = "src/protea/storage/mv2" }
+# Use prebuilt wheels from GitHub Releases on supported platforms; fall back to local Rust build elsewhere.
+protea-mv2 = [
+    { url = "https://github.com/FarmerTao/protea/releases/download/protea-mv2-v2.0.160-protea.3/protea_mv2-2.0.160%2Bprotea.3-cp312-abi3-linux_x86_64.whl", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
+    { url = "https://github.com/FarmerTao/protea/releases/download/protea-mv2-v2.0.160-protea.3/protea_mv2-2.0.160%2Bprotea.3-cp312-abi3-macosx_11_0_arm64.whl", marker = "sys_platform == 'darwin' and platform_machine == 'arm64'" },
+    { path = "src/protea/storage/mv2", marker = "(sys_platform != 'linux' or platform_machine != 'x86_64') and (sys_platform != 'darwin' or platform_machine != 'arm64')" },
+]
 
 [tool.uv]
 # Keep the numerical runtime used for the Python 3.12 compatibility validation.

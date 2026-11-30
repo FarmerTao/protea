@@ -38,8 +38,19 @@ def check(write_manifest=False):
     for legacy in ("vendor", "src/protea/_vendor"):
         if (ROOT / legacy).exists():
             errors.append(f"Legacy source directory must not exist: {legacy}")
-    if metadata["tool"]["uv"]["sources"]["protea-mv2"]["path"] != "src/protea/storage/mv2":
-        errors.append("Native storage must resolve from src/protea/storage/mv2")
+    mv2_sources = metadata["tool"]["uv"]["sources"]["protea-mv2"]
+    source_entries = mv2_sources if isinstance(mv2_sources, list) else [mv2_sources]
+    has_local_source = any(entry.get("path") == "src/protea/storage/mv2" for entry in source_entries)
+    unexpected_entries = [
+        entry
+        for entry in source_entries
+        if entry.get("path") != "src/protea/storage/mv2"
+        and not str(entry.get("url", "")).startswith("https://github.com/FarmerTao/protea/releases/download/")
+    ]
+    if not has_local_source or unexpected_entries:
+        errors.append(
+            "Native storage must resolve from src/protea/storage/mv2 or official FarmerTao/protea release wheels"
+        )
     version = metadata["project"]["version"]
     plugin = tomllib.loads((ROOT / "opendde-harness-plugin.toml").read_text())
     init = ast.parse((ROOT / "src/protea/__init__.py").read_text())

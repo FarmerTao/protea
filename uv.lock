@@ -1,6 +1,11 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.12.*"
+resolution-markers = [
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "platform_machine == 'arm64' and sys_platform == 'darwin'",
+    "(platform_machine != 'arm64' and sys_platform == 'darwin') or (platform_machine != 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux')",
+]
 
 [manifest]
 constraints = [
@@ -663,11 +668,75 @@ wheels = [
 ]
 
 [[package]]
+name = "protea"
+version = "0.5.0"
+source = { editable = "." }
+dependencies = [
+    { name = "asgiref" },
+    { name = "biotite" },
+    { name = "fastembed" },
+    { name = "httpx" },
+    { name = "jsonschema" },
+    { name = "protea-mv2", version = "2.0.160+protea.3", source = { url = "https://github.com/FarmerTao/protea/releases/download/protea-mv2-v2.0.160-protea.3/protea_mv2-2.0.160%2Bprotea.3-cp312-abi3-linux_x86_64.whl" }, marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "protea-mv2", version = "2.0.160+protea.3", source = { url = "https://github.com/FarmerTao/protea/releases/download/protea-mv2-v2.0.160-protea.3/protea_mv2-2.0.160%2Bprotea.3-cp312-abi3-macosx_11_0_arm64.whl" }, marker = "platform_machine == 'arm64' and sys_platform == 'darwin'" },
+    { name = "protea-mv2", version = "2.0.160+protea.3", source = { directory = "src/protea/storage/mv2" }, marker = "(platform_machine != 'arm64' and sys_platform == 'darwin') or (platform_machine != 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux')" },
+    { name = "pydantic" },
+    { name = "tiktoken" },
+]
+
+[package.optional-dependencies]
+mcp = [
+    { name = "mcp" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "maturin" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "asgiref", specifier = ">=3.8,<4" },
+    { name = "biotite", specifier = "==2.0.0" },
+    { name = "fastembed", specifier = "==0.9.1" },
+    { name = "httpx", specifier = ">=0.27,<1" },
+    { name = "jsonschema", specifier = ">=4,<5" },
+    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.27,<2" },
+    { name = "protea-mv2", marker = "(platform_machine != 'arm64' and sys_platform == 'darwin') or (platform_machine != 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux')", directory = "src/protea/storage/mv2" },
+    { name = "protea-mv2", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'", url = "https://github.com/FarmerTao/protea/releases/download/protea-mv2-v2.0.160-protea.3/protea_mv2-2.0.160%2Bprotea.3-cp312-abi3-macosx_11_0_arm64.whl" },
+    { name = "protea-mv2", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", url = "https://github.com/FarmerTao/protea/releases/download/protea-mv2-v2.0.160-protea.3/protea_mv2-2.0.160%2Bprotea.3-cp312-abi3-linux_x86_64.whl" },
+    { name = "pydantic", specifier = ">=2.12,<3" },
+    { name = "tiktoken", specifier = ">=0.9,<1" },
+]
+provides-extras = ["mcp"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "fastapi", specifier = ">=0.115,<1" },
+    { name = "httpx", specifier = ">=0.27,<1" },
+    { name = "maturin", specifier = "==1.9.6" },
+    { name = "pytest", specifier = ">=9.1.1" },
+    { name = "pytest-asyncio", specifier = ">=0.24,<2" },
+    { name = "ruff", specifier = ">=0.16.7" },
+]
+
+[[package]]
 name = "protea-mv2"
-version = "2.0.160+protea.2"
-source = { directory = "src/protea/storage/mv2" }
+version = "2.0.160+protea.3"
+source = { url = "https://github.com/FarmerTao/protea/releases/download/protea-mv2-v2.0.160-protea.3/protea_mv2-2.0.160%2Bprotea.3-cp312-abi3-linux_x86_64.whl" }
+resolution-markers = [
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
+]
 dependencies = [
     { name = "typing-extensions" },
+]
+wheels = [
+    { url = "https://github.com/FarmerTao/protea/releases/download/protea-mv2-v2.0.160-protea.3/protea_mv2-2.0.160%2Bprotea.3-cp312-abi3-linux_x86_64.whl", hash = "sha256:415c6928bbcd6f9c523ef04af5129c10d3fff2ef401785e9322b0f69248063da" },
 ]
 
 [package.metadata]
@@ -703,58 +772,93 @@ requires-dist = [
 provides-extras = ["langchain", "llamaindex", "openai", "crewai", "vercel-ai", "autogen", "haystack", "langgraph", "semantic-kernel", "documents", "full"]
 
 [[package]]
-name = "protea"
-version = "0.5.0"
-source = { editable = "." }
+name = "protea-mv2"
+version = "2.0.160+protea.3"
+source = { url = "https://github.com/FarmerTao/protea/releases/download/protea-mv2-v2.0.160-protea.3/protea_mv2-2.0.160%2Bprotea.3-cp312-abi3-macosx_11_0_arm64.whl" }
+resolution-markers = [
+    "platform_machine == 'arm64' and sys_platform == 'darwin'",
+]
 dependencies = [
-    { name = "asgiref" },
-    { name = "biotite" },
-    { name = "fastembed" },
-    { name = "httpx" },
-    { name = "jsonschema" },
-    { name = "protea-mv2" },
-    { name = "pydantic" },
-    { name = "tiktoken" },
+    { name = "typing-extensions" },
 ]
-
-[package.optional-dependencies]
-mcp = [
-    { name = "mcp" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "fastapi" },
-    { name = "httpx" },
-    { name = "maturin" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "ruff" },
+wheels = [
+    { url = "https://github.com/FarmerTao/protea/releases/download/protea-mv2-v2.0.160-protea.3/protea_mv2-2.0.160%2Bprotea.3-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:f5a031e8da507c1f0b96f32e8245047806b85c4dca9f4b58f8e9adfe82be4e24" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "asgiref", specifier = ">=3.8,<4" },
-    { name = "biotite", specifier = "==2.0.0" },
-    { name = "fastembed", specifier = "==0.9.1" },
-    { name = "httpx", specifier = ">=0.27,<1" },
-    { name = "jsonschema", specifier = ">=4,<5" },
-    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.27,<2" },
-    { name = "protea-mv2", directory = "src/protea/storage/mv2" },
-    { name = "pydantic", specifier = ">=2.12,<3" },
-    { name = "tiktoken", specifier = ">=0.9,<1" },
+    { name = "ai", marker = "extra == 'full'", specifier = ">=4.0,<6.0" },
+    { name = "ai", marker = "extra == 'vercel-ai'", specifier = ">=4.0,<6.0" },
+    { name = "autogen-agentchat", marker = "extra == 'autogen'", specifier = ">=0.4,<1.0" },
+    { name = "autogen-agentchat", marker = "extra == 'full'", specifier = ">=0.4,<1.0" },
+    { name = "crewai", marker = "extra == 'crewai'", specifier = ">=0.70,<3.0" },
+    { name = "crewai", marker = "extra == 'full'", specifier = ">=0.70,<3.0" },
+    { name = "haystack-ai", marker = "extra == 'full'", specifier = ">=2.8,<4.0" },
+    { name = "haystack-ai", marker = "extra == 'haystack'", specifier = ">=2.8,<4.0" },
+    { name = "langchain-core", marker = "extra == 'full'", specifier = ">=0.3,<3.0" },
+    { name = "langchain-core", marker = "extra == 'langchain'", specifier = ">=0.3,<3.0" },
+    { name = "langgraph", marker = "extra == 'full'", specifier = ">=0.2,<3.0" },
+    { name = "langgraph", marker = "extra == 'langgraph'", specifier = ">=0.2,<3.0" },
+    { name = "llama-index", marker = "extra == 'full'", specifier = ">=0.12,<1.0" },
+    { name = "llama-index", marker = "extra == 'llamaindex'", specifier = ">=0.12,<1.0" },
+    { name = "openai", marker = "extra == 'full'", specifier = ">=1.0,<3.0" },
+    { name = "openai", marker = "extra == 'openai'", specifier = ">=1.0,<3.0" },
+    { name = "openpyxl", marker = "extra == 'documents'", specifier = ">=3.1,<4.0" },
+    { name = "openpyxl", marker = "extra == 'full'", specifier = ">=3.1,<4.0" },
+    { name = "pypdf", marker = "extra == 'documents'", specifier = ">=4.0,<7.0" },
+    { name = "pypdf", marker = "extra == 'full'", specifier = ">=4.0,<7.0" },
+    { name = "python-docx", marker = "extra == 'documents'", specifier = ">=1.1,<2.0" },
+    { name = "python-docx", marker = "extra == 'full'", specifier = ">=1.1,<2.0" },
+    { name = "python-pptx", marker = "extra == 'documents'", specifier = ">=1.0,<2.0" },
+    { name = "python-pptx", marker = "extra == 'full'", specifier = ">=1.0,<2.0" },
+    { name = "semantic-kernel", marker = "extra == 'full'", specifier = ">=1.17,<2.0" },
+    { name = "semantic-kernel", marker = "extra == 'semantic-kernel'", specifier = ">=1.17,<2.0" },
+    { name = "typing-extensions", specifier = ">=4.0.0" },
 ]
-provides-extras = ["mcp"]
+provides-extras = ["langchain", "llamaindex", "openai", "crewai", "vercel-ai", "autogen", "haystack", "langgraph", "semantic-kernel", "documents", "full"]
 
-[package.metadata.requires-dev]
-dev = [
-    { name = "fastapi", specifier = ">=0.115,<1" },
-    { name = "httpx", specifier = ">=0.27,<1" },
-    { name = "maturin", specifier = "==1.9.6" },
-    { name = "pytest", specifier = ">=9.1.1" },
-    { name = "pytest-asyncio", specifier = ">=0.24,<2" },
-    { name = "ruff", specifier = ">=0.16.7" },
+[[package]]
+name = "protea-mv2"
+version = "2.0.160+protea.3"
+source = { directory = "src/protea/storage/mv2" }
+resolution-markers = [
+    "(platform_machine != 'arm64' and sys_platform == 'darwin') or (platform_machine != 'x86_64' and sys_platform == 'linux') or (sys_platform != 'darwin' and sys_platform != 'linux')",
 ]
+dependencies = [
+    { name = "typing-extensions" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "ai", marker = "extra == 'full'", specifier = ">=4.0,<6.0" },
+    { name = "ai", marker = "extra == 'vercel-ai'", specifier = ">=4.0,<6.0" },
+    { name = "autogen-agentchat", marker = "extra == 'autogen'", specifier = ">=0.4,<1.0" },
+    { name = "autogen-agentchat", marker = "extra == 'full'", specifier = ">=0.4,<1.0" },
+    { name = "crewai", marker = "extra == 'crewai'", specifier = ">=0.70,<3.0" },
+    { name = "crewai", marker = "extra == 'full'", specifier = ">=0.70,<3.0" },
+    { name = "haystack-ai", marker = "extra == 'full'", specifier = ">=2.8,<4.0" },
+    { name = "haystack-ai", marker = "extra == 'haystack'", specifier = ">=2.8,<4.0" },
+    { name = "langchain-core", marker = "extra == 'full'", specifier = ">=0.3,<3.0" },
+    { name = "langchain-core", marker = "extra == 'langchain'", specifier = ">=0.3,<3.0" },
+    { name = "langgraph", marker = "extra == 'full'", specifier = ">=0.2,<3.0" },
+    { name = "langgraph", marker = "extra == 'langgraph'", specifier = ">=0.2,<3.0" },
+    { name = "llama-index", marker = "extra == 'full'", specifier = ">=0.12,<1.0" },
+    { name = "llama-index", marker = "extra == 'llamaindex'", specifier = ">=0.12,<1.0" },
+    { name = "openai", marker = "extra == 'full'", specifier = ">=1.0,<3.0" },
+    { name = "openai", marker = "extra == 'openai'", specifier = ">=1.0,<3.0" },
+    { name = "openpyxl", marker = "extra == 'documents'", specifier = ">=3.1,<4.0" },
+    { name = "openpyxl", marker = "extra == 'full'", specifier = ">=3.1,<4.0" },
+    { name = "pypdf", marker = "extra == 'documents'", specifier = ">=4.0,<7.0" },
+    { name = "pypdf", marker = "extra == 'full'", specifier = ">=4.0,<7.0" },
+    { name = "python-docx", marker = "extra == 'documents'", specifier = ">=1.1,<2.0" },
+    { name = "python-docx", marker = "extra == 'full'", specifier = ">=1.1,<2.0" },
+    { name = "python-pptx", marker = "extra == 'documents'", specifier = ">=1.0,<2.0" },
+    { name = "python-pptx", marker = "extra == 'full'", specifier = ">=1.0,<2.0" },
+    { name = "semantic-kernel", marker = "extra == 'full'", specifier = ">=1.17,<2.0" },
+    { name = "semantic-kernel", marker = "extra == 'semantic-kernel'", specifier = ">=1.17,<2.0" },
+    { name = "typing-extensions", specifier = ">=4.0.0" },
+]
+provides-extras = ["langchain", "llamaindex", "openai", "crewai", "vercel-ai", "autogen", "haystack", "langgraph", "semantic-kernel", "documents", "full"]
 
 [[package]]
 name = "protobuf"
