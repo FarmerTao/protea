@@ -170,6 +170,14 @@ class MemoryWriter:
             output_language=language,
             source_id=metadata.get("source_id", metadata.get("turn_id")),
         )
+        if metadata.get("retry_of_job_id"):
+            request["retry_of_job_id"] = safe_id(metadata["retry_of_job_id"])
+        if metadata.get("repair_of_job_id"):
+            request["repair_of_job_id"] = safe_id(metadata["repair_of_job_id"])
+            if metadata.get("repair_message_ids") is not None:
+                request["repair_message_ids"] = metadata["repair_message_ids"]
+            if not request["is_final"]:
+                raise ValueError("Protein attachment repair must be final")
         if metadata.get("immutable_event"):
             if not request["is_final"] or not request["source_id"]:
                 raise ValueError("Immutable event ingestion requires a final event and source_id")
@@ -268,7 +276,36 @@ class MemoryWriter:
                     known.add(call.id)
             elif isinstance(item, ToolCallResult) and item.tool_call_id not in known:
                 raise ValueError("Tool result has no preceding call in this session slice")
-        if scope["synthetic"] and items and not any(isinstance(m, ChatMessage) for m in items):
+        if request.get("repair_of_job_id") and not scope["synthetic"]:
+            from protea.memory.boundary import DetectionResult
+
+            from .chat_protein import chat_manifests
+
+            groups = chat_manifests([m.model_dump(mode="json") for m in items])
+            if request.get("repair_message_ids") is not None:
+                selected = request["repair_message_ids"]
+                if (
+                    not isinstance(selected, list)
+                    or not selected
+                    or any(not isinstance(v, str) for v in selected)
+                    or len(set(selected)) != len(selected)
+                    or set(selected) - {g["source_message_id"] for g in groups}
+                ):
+                    raise ValueError("Invalid repair message selection")
+                groups = [g for g in groups if g["source_message_id"] in selected]
+            if not groups:
+                raise ValueError("No explicit chat protein attachments to repair")
+            detected = DetectionResult(
+                cells=[
+                    MemCell(
+                        items=TypeAdapter(list[ConversationItem]).validate_python(g["source_messages"]),
+                        timestamp=g["source_messages"][-1]["timestamp"],
+                    )
+                    for g in groups
+                ],
+                tail=[],
+            )
+        elif scope["synthetic"] and items and not any(isinstance(m, ChatMessage) for m in items):
             from protea.memory.boundary import DetectionResult
 
             # A completed protein tool event is a publishable episode now,
@@ -289,6 +326,8 @@ class MemoryWriter:
             raise ValueError("Too many extracted cells in one batch")
         outputs = {}
         diagnostics = dict(
+            repair_of_job_id=request.get("repair_of_job_id"),
+            product_scope="agent_protein_only" if request.get("repair_of_job_id") else "dual_track",
             skill_extractor="AgentSkillExtractor",
             cells=len(cells),
             tail_items=len(detected.tail),
@@ -311,7 +350,7 @@ class MemoryWriter:
             human = any(
                 isinstance(m, ChatMessage) and m.role == "user" and m.sender_id == self.user_id for m in cell.items
             )
-            if human and not scope["synthetic"]:
+            if human and not scope["synthetic"] and not request.get("repair_of_job_id"):
                 user_cells.append(cell)
                 episode = await EpisodeExtractor(llm=llm).aextract(
                     cell, sender_id=self.user_id, output_language=request["output_language"]
@@ -385,6 +424,8 @@ class MemoryWriter:
                         continue
                 new_cases[case.id] = case
                 emit("agent_case", case.id, case, [cid])
+                if request.get("repair_of_job_id") or getattr(case, "product_intent", None) == "attachment_archive":
+                    continue
                 hits = await self.rpc(
                     "memory_search",
                     dict(

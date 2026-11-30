@@ -36,6 +36,7 @@ NATIVE_WRITE_OPS = frozenset(
         "memory_prepare_protein",
         "memory_forget_mcp_session",
         "observation_record",
+        "observation_record_batch",
         "rebuild_structure_view",
         "reopen",
     }

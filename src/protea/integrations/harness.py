@@ -170,13 +170,18 @@ class HarnessBackend:
             raise ValueError("Agent mismatch")
         return await self._recall(query, owner="user" if user_id is not None else "agent", top_k=top_k)
 
-    async def _recall(self, query, *, owner, top_k, target=None, protocol=None):
+    async def recall_skills(self, query, *, agent_id, top_k):
+        if agent_id != self.agent_id:
+            raise ValueError("Agent mismatch")
+        return await self._recall(query, owner="agent", top_k=top_k, memory_type="agent_skill", generic_only=True)
+
+    async def _recall(self, query, *, owner, top_k, target=None, protocol=None, **filters):
         from opendde_harness.memory_engine.backend import Memory
 
         hits = await asyncio.to_thread(
             self._rpc,
             "memory_search",
-            dict(query=query, top_k=top_k, target=target, protocol=protocol),
+            dict(query=query, top_k=top_k, target=target, protocol=protocol, **filters),
             owner=owner,
         )
         from ..memory.unified_cases import render_case
@@ -196,6 +201,7 @@ class HarnessBackend:
                 metadata=dict(
                     id=h["case_id"],
                     type=h["memory_type"],
+                    name=(h.get("record") or {}).get("data", {}).get("name"),
                     owner_type=owner,
                     record=h["record"],
                 ),
@@ -467,14 +473,16 @@ def make_tool(ctx, operation):
             return {
                 "type": "object",
                 "properties": fields,
-                "required": ["query"] if operation == "recall" else (["id"] if operation == "get" else []),
+                "required": ["id"] if operation == "get" else [],
                 "additionalProperties": False,
             }
 
         async def execute(self, **kwargs):
             if operation == "recall":
                 args = dict(kwargs)
-                args["text"] = args.pop("query")
+                args["text"] = args.pop("query", None)
+                if not any(args.get(k) for k in ("text", "sequence", "structure_path")):
+                    raise ValueError("Provide query, sequence or structure_path")
                 result = await backend.search_multi_modal(**args)
             elif operation == "get":
                 result = await asyncio.to_thread(

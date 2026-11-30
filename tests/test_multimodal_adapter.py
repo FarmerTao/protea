@@ -47,9 +47,13 @@ async def _scoped_recall_and_tool_route():
         SimpleNamespace(config={"enabled": True}, services=SimpleNamespace(memory_backend=backend)), "recall"
     )
     assert tool.parameters["properties"]["top_k"] == {"type": "integer", "minimum": 1, "maximum": 50}
-    assert tool.parameters["required"] == ["query"]
+    assert "query" not in tool.parameters["required"]
     assert {"structure_path", "chain_roles", "sequence", "target", "protocol"} <= set(tool.parameters["properties"])
     assert json.loads(await tool.execute(query="q", top_k=10, **args)) == hits
     assert backend.search_multi_modal.call_args.kwargs == dict(text="q", top_k=10, **args)
     await tool.execute(query="text only")
     assert backend.search_multi_modal.call_args.kwargs == dict(text="text only")
+    await tool.execute(sequence="ACDEFGHIK")
+    assert backend.search_multi_modal.call_args.kwargs == dict(text=None, sequence="ACDEFGHIK")
+    with pytest.raises(ValueError, match="Provide"):
+        await tool.execute()

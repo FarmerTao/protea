@@ -53,6 +53,12 @@ def ingest(tmp_path, monkeypatch, parent, children):
         if op == "observation_record":
             saved[args["observation"]["id"]] = copy.deepcopy(args["observation"])
             return dict(id=args["observation"]["id"])
+        if op == "observation_record_batch":
+            out = []
+            for obs in args["observations"]:
+                saved[obs["id"]] = copy.deepcopy(obs)
+                out.append(dict(id=obs["id"]))
+            return out
         raise AssertionError(op)
 
     b._rpc = rpc

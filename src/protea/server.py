@@ -204,6 +204,11 @@ class LocalService:
                     raise ValueError("Design observations are agent-scoped")
                 ident = memory.record_observation(args["observation"])
                 return dict(id=ident, record=memory.observation(ident))
+            if op == "observation_record_batch":
+                if owner != "agent":
+                    raise ValueError("Design observations are agent-scoped")
+                idents = memory.record_observations(args["observations"])
+                return [dict(id=ident, record=memory.observation(ident)) for ident in idents]
             if op == "observation_get":
                 if owner != "agent":
                     raise ValueError("Design observations are agent-scoped")

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 from pathlib import Path
 
 from ..observations import finite as _finite
@@ -153,8 +154,8 @@ async def record_cycle(self, *, task_id, cycle, config, parent, candidates, skil
             continue
         pending.append(case)
     # Validate the complete batch before persisting any new observations.
-    for case in pending:
-        receipts.append(await asyncio.to_thread(self._rpc, "observation_record", {"observation": case}))
+    if pending:
+        receipts.extend(await asyncio.to_thread(self._rpc, "observation_record_batch", {"observations": pending}))
     # Raw evaluation observations remain evidence; only the unified extractor publishes AgentCases.
     observed = [await asyncio.to_thread(self._rpc, "observation_get", {"id": r["id"]}) for r in receipts]
     manifests = []
@@ -198,7 +199,7 @@ async def record_cycle(self, *, task_id, cycle, config, parent, candidates, skil
         ),
         dict(role="tool", tool_call_id=call_id, content=json.dumps(dict(protein_artifacts=manifest))),
     ]
-    await self.extract_conversation(
+    extraction = await self.extract_conversation(
         task_id,
         event,
         metadata=dict(
@@ -209,4 +210,14 @@ async def record_cycle(self, *, task_id, cycle, config, parent, candidates, skil
             source_id=f"{task_id}:cycle:{cycle}",
         ),
     )
+    decisions = (extraction or {}).get("diagnostics", {}).get("case_decisions", [])
+    if any(d.get("reason") == "case_output_incomplete" for d in decisions):
+        # The native commit includes the request, model receipts, validation error and source IDs.
+        # Repair runs independently against that immutable request.
+        logging.getLogger(__name__).warning(
+            "AgentCase pending repair for %s cycle %s, extraction receipt %s",
+            task_id,
+            cycle,
+            (extraction or {}).get("id"),
+        )
     return receipts
