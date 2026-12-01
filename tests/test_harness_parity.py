@@ -269,3 +269,29 @@ def test_harness_recall_skills_forwards_generic_only_and_name_metadata(tmp_path,
     assert hits[0].metadata["name"] == "Reader"
     with pytest.raises(ValueError, match="Agent mismatch"):
         asyncio.run(backend.recall_skills("query", agent_id="wrong", top_k=1))
+
+
+def test_protein_scope_bounds_hash_lists_while_preserving_source_cases_and_clusters():
+    from protea.memory.protein_case import MAX_APPLICABILITY_HASHES, protein_scope
+
+    values = [
+        dict(
+            target="CCL24_EPI01",
+            protocol="proto",
+            source_case_ids=[f"case-{i}"],
+            source_case_versions={f"case-{i}": f"v-{i}"},
+            sequence_sha256=[f"seq-{i:04d}"],
+            structure_sha256=[f"str-{i:04d}"],
+            cluster_refs=["interface-stable-1"],
+            conditions=[{"design_type": "antibody"}],
+        )
+        for i in range(95)
+    ]
+    bound = protein_scope(values)
+    assert len(bound["source_case_ids"]) == 95
+    assert bound["cluster_refs"] == ["interface-stable-1"]
+    assert len(bound["sequence_sha256"]) == MAX_APPLICABILITY_HASHES
+    assert len(bound["structure_sha256"]) == MAX_APPLICABILITY_HASHES
+    incremental = protein_scope([protein_scope(values[:70]), protein_scope(values[70:])])
+    assert incremental == bound
+    assert protein_scope(list(reversed(values))) == bound
