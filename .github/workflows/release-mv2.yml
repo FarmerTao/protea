@@ -1,0 +1,147 @@
+name: Release protea-mv2
+
+on:
+  push:
+    tags:
+      - "protea-mv2-v*"
+  workflow_dispatch:
+    inputs:
+      publish_pypi:
+        description: "Publish built distributions to PyPI"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            target: x86_64
+          - runner: ubuntu-24.04-arm
+            target: aarch64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build manylinux wheel
+        uses: PyO3/maturin-action@v1
+        with:
+          working-directory: src/protea/storage/mv2
+          target: ${{ matrix.target }}
+          args: --release --out dist --strip -i python3.12
+          manylinux: 2_28
+          before-script-linux: dnf install -y openssl-devel perl-IPC-Cmd || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-linux-${{ matrix.target }}
+          path: src/protea/storage/mv2/dist/*.whl
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build macOS arm64 wheel
+        uses: PyO3/maturin-action@v1
+        with:
+          working-directory: src/protea/storage/mv2
+          target: aarch64-apple-darwin
+          args: --release --out dist --strip -i python3.12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-macos-arm64
+          path: src/protea/storage/mv2/dist/*.whl
+
+  sdist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build source distribution
+        uses: PyO3/maturin-action@v1
+        with:
+          working-directory: src/protea/storage/mv2
+          command: sdist
+          args: --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: src/protea/storage/mv2/dist/*.tar.gz
+
+  verify-and-release:
+    needs: [linux, macos, sdist]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify distributions with twine
+        run: |
+          ls -lh dist/
+          python -m pip install --quiet twine
+          twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: protea-mv2-dist
+          path: dist/*
+      - name: Upload to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/protea-mv2-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber --repo "${{ github.repository }}"
+          else
+            gh release create "$TAG" dist/* \
+              --repo "${{ github.repository }}" \
+              --title "$TAG" \
+              --notes "PyPI-compliant Python 3.12+ (abi3) wheels (manylinux_2_28 x86_64/aarch64, macos arm64) and sdist for protea-mv2."
+          fi
+
+  publish-pypi:
+    needs: [verify-and-release]
+    if: startsWith(github.ref, 'refs/tags/protea-mv2-v') || inputs.publish_pypi == true
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: protea-mv2-dist
+          path: dist
+      - id: auth
+        env:
+          TOKEN: ${{ secrets.PYPI_API_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish to PyPI (API token)
+        if: steps.auth.outputs.has_token == 'true'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          password: ${{ secrets.PYPI_API_TOKEN }}
+          packages-dir: dist
+      - name: Publish to PyPI (Trusted Publishing)
+        if: steps.auth.outputs.has_token != 'true'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist
